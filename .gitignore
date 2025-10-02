@@ -1,0 +1,30 @@
+# data, tables, images and reports
+*.csv
+*.html
+*.png
+*.jpg
+*.jpeg
+
+# renv related
+/renv/library/
+
+# Quarto temporary files
+.quarto/
+
+# NONMEM files (except .mod and .lst)
+# *.coi
+# *.cor
+# *.cov
+# *.ext
+# *.cnv
+# *.phi
+# *.shk
+# *.rmt
+# *.dta
+# *tab
+
+# PsN folders
+modelfit_dir*/
+
+# folder appearance
+desktop.ini

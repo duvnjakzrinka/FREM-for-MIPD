@@ -1,0 +1,25 @@
+project:
+  output-dir: output
+
+author: "Zrinka Duvnjak"
+date: "today"
+
+format:
+  html:
+    toc: true
+    toc-depth: 4
+    toc-float: true
+    toc-collapsed: false
+    theme: lumen
+    number-sections: true
+    code-fold: true
+    embed-resources: true
+    
+execute:
+  echo: true
+  comment: ""
+  fig-width: 4
+  fig-height: 3
+  message: false
+  warning: false
+  error: true
