@@ -1,0 +1,93 @@
+---
+title: "Scenario definition"
+---
+
+
+```{r}
+library(here)
+library(knitr)
+library(dplyr)
+
+source(here("src/utils_conversions.R"))
+source(here("config/true_mod_params/01_base.R"))
+```
+
+# FREM (joint MVN distribution) definition
+
+```{r}
+# PK parameters - always assumed to be log-normally distributed
+CL_var <- trans_cv_to_var(CL_cv)
+VC_var <- trans_cv_to_var(VC_cv)
+CL_VC_cov <- trans_corr_to_cov(CL_VC_corr, CL_var, VC_var)
+
+# for log-normal distribution of individual params, sampling is happening from distribution of ETAs
+# ETAs are normally distributed with the mean of 0 and variance defined above
+CL_mean <- 0
+VC_mean <- 0
+
+# covariates
+COV1_var <- ifelse(COV1_dist == "lognorm",
+                   trans_cv_to_var(COV1_spread),
+                   COV1_spread^2 # default is normal distribution
+                   )
+
+COV1_mean <- ifelse(COV1_dist == "lognorm", # for lognorm, sampling from distribution of ETAs
+                    0, # ETAs have mean of 0
+                    COV1_center # for normal distribution, sampling directly from covariate distribution
+                    )
+
+COV2_var <- ifelse(COV2_dist == "lognorm",
+                   trans_cv_to_var(COV2_spread),
+                   COV2_spread^2 # default is normal distribution
+                   )
+
+COV2_mean <- ifelse(COV2_dist == "lognorm", # for lognorm, sampling from distribution of ETAs
+                    0, # ETAs have mean of 0
+                    COV2_center # for normal distribution, sampling directly from covariate distribution
+                    )
+
+COV1_COV2_cov <- trans_corr_to_cov(COV1_COV2_corr, COV1_var, COV2_var)
+
+# eta value to be conditioned on
+COV2_cond <- case_when(
+  COV2_missing_cat == "mean" ~ COV2_mean,
+  COV2_missing_cat == "+1sd" ~ COV2_mean + 2 * sqrt(COV2_var), # 2.5th percentile
+  COV2_missing_cat == "+2sd"  ~ COV2_center + COV2_spread
+)
+
+COV2_missing_value <- ifelse(COV2_dist == "lognorm",
+                             COV2_center * exp(COV2_cond), # transform from eta to covariate scale
+                             COV2_cond # normal distribution
+)
+
+# covariate-parameter relationships
+CL_COV1_cov   <- trans_corr_to_cov(COV1_CL_corr, CL_var, COV1_var)
+CL_COV2_cov   <- trans_corr_to_cov(COV2_CL_corr, CL_var, COV2_var)
+VC_COV1_cov   <- trans_corr_to_cov(COV1_VC_corr, VC_var, COV1_var)
+VC_COV2_cov   <- trans_corr_to_cov(COV2_VC_corr, VC_var, COV2_var)
+
+# vector of typical values (not necessarily from which random effects are sampled)
+frem_tvs <- c(CL_median, VC_median, COV1_center, COV2_center)
+names(frem_tvs) <- c("CL", "VC", "COV1", "COV2")
+
+# vector of means for sampling random effects
+frem_means <- c(CL_mean, VC_mean, COV1_mean, COV2_mean)
+names(frem_means) <- c("CL", "VC", "COV1", "COV2")
+
+# construct FREM (omega, covariance) matrix
+frem_matrix <- matrix(c(
+  CL_var,       CL_VC_cov,     CL_COV1_cov,   CL_COV2_cov,
+  CL_VC_cov,    VC_var,        VC_COV1_cov,   VC_COV2_cov,
+  CL_COV1_cov,  VC_COV1_cov,   COV1_var,      COV1_COV2_cov,
+  CL_COV2_cov,  VC_COV2_cov,   COV1_COV2_cov, COV2_var
+), nrow = 4, byrow = TRUE)
+
+colnames(frem_matrix) <- c("CL", "VC", "COV1", "COV2")
+rownames(frem_matrix) <- colnames(frem_matrix)
+
+
+kable(as.data.frame(t(frem_tvs)), digits = 4, caption = "Typical parameter values")
+
+kable(as.data.frame(t(frem_means)), digits = 4, caption = "FREM (joint MVN) means of random effects (ETAs)")
+kable(frem_matrix, digits = 4, caption = "FREM (joint MVN) covariance matrix")
+```
