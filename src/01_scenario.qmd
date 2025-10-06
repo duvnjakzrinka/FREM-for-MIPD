@@ -5,7 +5,11 @@ params:
 ---
 
 ```{r}
+# only during script development for dynamic execution:
+params <- list(scenario_source_file = "config/true_mod_params/01_base.R")
+```
 
+```{r}
 print(paste("Using scenario source file:", params$scenario_source_file))
 
 library(here)
@@ -133,4 +137,21 @@ kable(as.data.frame(t(frem_tvs)), digits = 4, caption = "Typical parameter value
 
 kable(as.data.frame(t(frem_means)), digits = 4, caption = "FREM (joint MVN) means of random effects (ETAs)")
 kable(frem_matrix, digits = 4, caption = "FREM (joint MVN) covariance matrix")
+```
+
+
+# Simulation setup: conditional MVN distribution
+
+```{r}
+cond <- compute_conditional_mvnorm(
+    joint_mean = frem_means,
+    joint_cov = frem_matrix,
+    target_vars = c("CL", "VC", "COV1"), # random parameters and covariates to be simulated
+    known_vars = c("COV2"), # covariate which exact value will be defined (and later set to missing)
+    known_values = c("COV2" = COV2_missing_value) # value to condition on (in eta scale if log-normal distribution assumed)
+)
+
+kable(as.data.frame(t(cond$conditional_mean)), digits = 4, caption = "Conditional means of random effects (ETAs)")
+kable(as.data.frame(cond$conditional_cov), digits = 4, caption = "Conditional covariance matrix")
+kable(as.data.frame(t(cond$coefficients)), digits = 4, caption = "Covariate-parameter coeficcients (slopes)")
 ```

@@ -5,11 +5,11 @@
 
 ### compute conditional distribution parameters from multivariate normal distribution
 compute_conditional_mvnorm <- function(
-    joint_mean,
-    joint_cov,
-    target_vars,
-    known_vars,
-    known_values
+    joint_mean, # named vector
+    joint_cov, # named matrix
+    target_vars, # vector of names
+    known_vars, # vector of names
+    known_values # named vector
 ) {
   
   # Extract relevant submatrices and vectors
