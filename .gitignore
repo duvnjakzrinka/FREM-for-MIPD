@@ -8,9 +8,6 @@
 # renv related
 /renv/library/
 
-# Quarto temporary files
-.quarto/
-
 # NONMEM files (except .mod and .lst)
 # *.coi
 # *.cor
@@ -28,3 +25,6 @@ modelfit_dir*/
 
 # folder appearance
 desktop.ini
+
+# Quarto temporary files
+/.quarto/

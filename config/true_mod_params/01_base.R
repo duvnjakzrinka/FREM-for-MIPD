@@ -1,3 +1,6 @@
+# Define scenario description
+scenario_description <- "Base"
+
 # Definition of true PK parameters
 CL_median <- 4 # L/h
 VC_median <- 40 # L

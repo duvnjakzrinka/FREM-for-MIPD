@@ -1,0 +1,6 @@
+# A list of scenarios to be executed sequentially by the controller.
+# The controller script will loop through this list.
+
+scenario_to_run_no: 
+  - "01"
+

@@ -1,19 +1,62 @@
 ---
 title: "Scenario definition"
+params:
+  scenario_source_file: "config/true_mod_params/01_base.R"
 ---
 
-
 ```{r}
+
+print(paste("Using scenario source file:", params$scenario_source_file))
+
 library(here)
 library(knitr)
 library(dplyr)
 
 source(here("src/utils_conversions.R"))
-source(here("config/true_mod_params/01_base.R"))
+source(here(params$scenario_source_file))
 ```
 
-# FREM (joint MVN distribution) definition
+# Input parameters
+The following parameters were defined for the **`r scenario_description`** scenario:
 
+**PK parameters (and their total IIV)** - assumed to be log-normally distributed:
+
+- Median CL: `r CL_median` L/h
+- IIV for CL (CV): `r CL_cv`%
+- Median VC: `r VC_median` L
+- IIV for VC (CV): `r VC_cv`%
+- Correlation CL–VC: `r CL_VC_corr*100`%
+
+---
+
+**Covariate 1 (COV1)** - never missing, **`r COV1_dist` distribution assumed**:
+
+- Center: `r COV1_center`
+- Spread: `r COV1_spread`
+- Correlation with CL: `r COV1_CL_corr*100`%
+- Correlation with VC: `r COV1_VC_corr*100`%
+
+---
+
+**Covariate 2 (COV2)** - will be missing for all subjects, **`r COV2_dist` distribution assumed**:
+
+- Center: `r COV2_center`
+- Spread: `r COV2_spread`
+- Value to be made missing (from teh center of random variable): `r COV2_missing_cat`.
+- Correlation with CL: `r COV2_CL_corr*100`%
+- Correlation with VC: `r COV2_VC_corr*100`%
+- Correlation between covariates (COV1–COV2): `r COV1_COV2_corr*100`%
+
+---
+
+**Residual Unexplained Variability (RUV)**
+
+- RUV for PK (Proportional, CV): `r RUV_PK_cv`%
+- RUV for COV2 (Additive, SD): `r RUV_COV2_cv`
+
+
+
+# FREM (joint MVN distribution) definition
 ```{r}
 # PK parameters - always assumed to be log-normally distributed
 CL_var <- trans_cv_to_var(CL_cv)
