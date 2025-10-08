@@ -28,3 +28,6 @@ desktop.ini
 
 # Quarto temporary files
 /.quarto/
+
+# drawio diagrams
+*.drawio
