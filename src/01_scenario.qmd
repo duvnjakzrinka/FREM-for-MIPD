@@ -15,6 +15,7 @@ print(paste("Using scenario source file:", params$scenario_source_file))
 library(here)
 library(knitr)
 library(dplyr)
+library(tidyr)
 
 source(here("src/utils_conversions.R"))
 source(here(params$scenario_source_file))
@@ -139,6 +140,32 @@ kable(as.data.frame(t(frem_means)), digits = 4, caption = "FREM (joint MVN) mean
 kable(frem_matrix, digits = 4, caption = "FREM (joint MVN) covariance matrix")
 ```
 
+## FREM code
+Results would be identical to the adjusted FFEM
+
+
+code for now, edited manually
+
+## FFEM code
+Joint distribution conditioned on all the covariates 
+
+code for now, edited manually
+
+```{r}
+FFEM <- compute_conditional_mvnorm(
+    joint_mean = frem_means,
+    joint_cov = frem_matrix,
+    target_vars = c("CL", "VC"), # random parameters and covariates to be simulated
+    known_vars = c("COV1", "COV2"), # covariate which exact value will be defined (and later set to missing)
+    known_values = c("COV1" = frem_means[["COV1"]], 
+                    "COV2" = frem_means[["COV2"]]) # value to condition on (in eta scale if log-normal distribution assumed)
+)
+
+kable(as.data.frame(t(FFEM$conditional_mean)), digits = 4, caption = "Conditional means of random effects (ETAs)")
+kable(as.data.frame(FFEM$conditional_cov), digits = 4, caption = "Conditional covariance matrix")
+kable(as.data.frame(t(FFEM$coefficients)), digits = 4, caption = "Covariate-parameter coeficcients (slopes)")
+```
+
 
 # Simulation setup: conditional MVN distribution
 
@@ -154,4 +181,69 @@ cond <- compute_conditional_mvnorm(
 kable(as.data.frame(t(cond$conditional_mean)), digits = 4, caption = "Conditional means of random effects (ETAs)")
 kable(as.data.frame(cond$conditional_cov), digits = 4, caption = "Conditional covariance matrix")
 kable(as.data.frame(t(cond$coefficients)), digits = 4, caption = "Covariate-parameter coeficcients (slopes)")
+```
+
+## Scaffold data
+parameters defined here can later be defined in some of the config files
+```{r}
+
+dose_amt <- 300
+dosing_times <- c(0, 24, 48, 72)
+obs_times <- c(23.999, 47.999, 71.999, 95.999)
+no_id <- 1000
+no_cov <- 2
+
+# create dosing dataset
+dose_data <- expand_grid(
+  ID = seq(1:no_id),
+  TIME = dosing_times
+)  %>% 
+  mutate(
+    EVID = 1,
+    AMT = as.character(dose_amt),
+    DV = ".",
+    FREMTYPE = 0
+  )
+
+# create PK observation dataset
+PK_data <- expand_grid(
+  ID = seq(1:no_id),
+  TIME = obs_times
+)  %>% 
+  mutate(
+    EVID = 0,
+    AMT = ".",
+    DV = ".",
+    FREMTYPE = 0
+  )
+
+# create covariate observation dataset
+COV_data <- expand_grid(
+  ID = seq(1:no_id),
+  FREMTYPE = (1:no_cov)
+)  %>% 
+  mutate(
+    TIME = 0,
+    EVID = 0,
+    AMT = ".",
+    DV = "."
+  )  
+
+# Combine datasets
+scaffold_data <- bind_rows(dose_data, PK_data) %>%
+  bind_rows(COV_data) %>%
+  arrange(ID, TIME, FREMTYPE) %>% # trough observation before dosing because of different time
+  mutate(COV2 = COV2_missing_value)
+
+kable(head(scaffold_data))
+
+write.csv(scaffold_data, here("artifacts/data/scaffold_data.csv"), row.names = FALSE, quote = FALSE)
+
+```
+
+
+## Simulation FREM code
+for now, edited manually
+```{r}
+
 ```
