@@ -1,38 +1,38 @@
 ;; 1. Based on: 
-;; 2. Description: FREM - Scenario 1
+;; 2. Description: 
 
-$PROBLEM Proof of concept - FREM for MIPD
+$PROBLEM Simulation study - FREM for MIPD
 
 $INPUT 
-  ID TIME EVID AMT DV TRUECL TRUEV TRUECOV1 TRUECOV2 TRUEIPRED FREMTYPE MDV
+  ID TIME EVID AMT DV FREMTYPE COV2
 
-$DATA ../data/data_FREM_scenario_1.csv IGNORE=@
+$DATA ../data/scaffold_data.csv IGNORE=@
 
 $SUBROUTINES 
   ADVAN1 TRANS2 ; 1 - compartment iv model
 
 $PK
-  CL = THETA(1) * EXP(ETA(1))
-  V = THETA(2) * EXP(ETA(2))
+  CL = THETA(1) * EXP(ETA(1) + 0.4923) ; shift is a conditional mean of eta (NONMEM assumes mean of 0 when simulating)
+  V = THETA(2) * EXP(ETA(2) + 0.0792)
   COV1 = THETA(3) + ETA(3)
-  COV2 = THETA(4) + ETA(4)
+;  COV2 = THETA(4) + ETA(4)
 
   S1 = V
 
 $THETA
   (0, 4) ; CL
   (0, 40) ; V
-  (50) ; COV1
-  (70) ; COV2
+  (45) ; COV1 ; here I changed the value of mean from 50 to 45
+;  (70) ; COV2
 
-$OMEGA BLOCK(4)
-  0.640 ; IIV - CL
-  0.064 0.040 ; IIV - V
-  -2.4  -0.6  100 ; IIV - COV1
-  14  2  -125  625 ; IIV - COV2
+$OMEGA BLOCK(3)
+  0.2523 ; IIV - CL
+  0.0167 0.0329 ; IIV - V
+  0.3517  -0.3961  75 ; IIV - COV1
+;  14  2  -125  625 ; IIV - COV2
 
 $SIGMA
-  0.03922071 ; RUV_PROP (20% CV)
+  0.0392207 ; RUV_PROP (20% CV)
   0.0000001 FIX ; EPSCOV
 
 $ERROR
@@ -48,12 +48,12 @@ $ERROR
     IPRED = COV1
   END IF
 
-  ; COV1
+  ; COV2
   IF (FREMTYPE.EQ.2) THEN
     Y = COV2 + EPS(2)
     IPRED = COV2
   END IF
 
-$ESTIMATION METHOD=1 INTER MAXEVAL=0
+$SIMULATION (123) ONLYSIMULATION NSUBPROBLEMS=1
 
-$TABLE ID TIME EVID FREMTYPE AMT DV CL V COV1 IPRED TRUECL TRUEV TRUECOV1 TRUECOV2 TRUEIPRED ETAS(1:LAST) MDV NOAPPEND NOPRINT ONEHEADER FILE=run31.tab
+$TABLE ID TIME EVID AMT DV FREMTYPE IPRED CL V COV1 COV2 ETAS(1:LAST) MDV NOAPPEND NOPRINT ONEHEADER FILE=01_sim.tab

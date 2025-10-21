@@ -56,8 +56,8 @@ The following parameters were defined for the **`r scenario_description`** scena
 
 **Residual Unexplained Variability (RUV)**
 
-- RUV for PK (Proportional, CV): `r RUV_PK_cv`%
-- RUV for COV2 (Additive, SD): `r RUV_COV2_cv`
+- RUV for PK (Proportional, CV, sigma): `r RUV_PK_cv`%, `r trans_cv_to_var(RUV_PK_cv)`
+- RUV for COV2 (Additive, variance = sigma): `r RUV_COV2_sigma`
 
 
 

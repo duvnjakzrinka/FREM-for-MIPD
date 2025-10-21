@@ -1,0 +1,20 @@
+---
+title: "Scenario definition"
+params:
+  scenario_source_file: "config/true_mod_params/01_base.R"
+---
+
+
+```{r}
+
+true_raw <- read.table(
+  here("artifacts/NONMEM/01_sim.tab"), # PLACEHOLDER FOR MAKING IT DYNAMIC
+  sep = "",
+  skip = 1,
+  header = T
+)
+
+kable(head(true_raw), caption = "True dataset")
+
+
+```

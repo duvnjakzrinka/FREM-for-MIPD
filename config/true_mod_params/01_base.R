@@ -44,4 +44,4 @@ COV1_CL_corr <- -0.3
 RUV_PK_cv <- 20 # %, CV
 
 # additive RUV for covariate two (that will be missing)
-RUV_COV2_cv <- "0.0000001 FIX" # SD
+RUV_COV2_sigma <- "0.0000001 FIX" # SD

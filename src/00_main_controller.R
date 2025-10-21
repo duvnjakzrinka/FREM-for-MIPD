@@ -25,4 +25,16 @@ for (scenario_id in scenario_list) {
     )
   )
 
+  # execute simulation
+  ### PLACEHOLDER ###
+
+  # execute true dataset postprocessing
+  quarto_render(
+    input = "src/02_scenario_data.qmd",
+    output_file = paste0("01_scenario_", scenario_id, ".html"), # path not allowed
+    execute_params = list(
+      "scenario_source_file" = scenario_config_path
+    )
+  )
+
 }
