@@ -2,8 +2,19 @@
 title: "Scenario definition"
 params:
   scenario_source_file: "config/true_mod_params/01_base.R"
+  design_source_file: "config/study_design/01_q1d.R"
 ---
 
+```{r}
+# only during script development for dynamic execution:
+params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
+               design_source_file = "config/study_design/01_q1d.R")
+```
+
+```{r}
+source(here(params$design_source_file))
+source(here(params$scenario_source_file))
+```
 
 ```{r}
 
@@ -16,5 +27,94 @@ true_raw <- read.table(
 
 kable(head(true_raw), caption = "True dataset")
 
+```
 
+Same dataset for FREM and non-adjusted FFEM will be used. Using ignore statement, FREM rows will be filtered out for FFEM
+
+# A priori prediction
+```{r}
+
+a_priori <- true_raw |> 
+    rename(
+        TRUEIPRED = IPRED,
+        TRUECL = CL,
+        TRUEV = V,
+        TRUECOV1 = COV1,
+        TRUECOV2 = COV2
+    ) |> 
+    mutate(
+        DV = ifelse(FREMTYPE != 1, ".", DV),
+        COV2 = TRUECOV2 # COV2 will be provided for non-adjusted FFEM
+    ) |> 
+    mutate(MDV = ifelse(DV == ".", 1, 0))
+
+
+kable(head(a_priori), caption = "Dataset for a priori predictions")
+    
+```
+
+# A posteriori prediction - 1 concentration available
+```{r}
+
+a_posteriori_1 <- true_raw |> 
+    rename(
+        TRUEIPRED = IPRED,
+        TRUECL = CL,
+        TRUEV = V,
+        TRUECOV1 = COV1,
+        TRUECOV2 = COV2
+    ) |> 
+    mutate(
+        DV = ifelse(FREMTYPE != 1 & TIME != obs_times[1], ".", DV),
+        COV2 = TRUECOV2 # COV2 will be provided for non-adjusted FFEM
+    ) |> 
+    mutate(MDV = ifelse(DV == ".", 1, 0))
+
+
+kable(head(a_posteriori_1), caption = "Dataset for a posteriori predictions - 1 concentration available")
+```
+
+# A posteriori prediction - 2 concentratios available
+```{r}
+
+a_posteriori_2 <- true_raw |> 
+    rename(
+        TRUEIPRED = IPRED,
+        TRUECL = CL,
+        TRUEV = V,
+        TRUECOV1 = COV1,
+        TRUECOV2 = COV2
+    ) |> 
+    mutate(
+        DV = ifelse(FREMTYPE != 1 & TIME != obs_times[1] & TIME != obs_times[2], ".", DV),
+        COV2 = TRUECOV2 # COV2 will be provided for non-adjusted FFEM
+    ) |> 
+    mutate(MDV = ifelse(DV == ".", 1, 0))
+
+
+kable(head(a_posteriori_2), caption = "Dataset for a posteriori predictions -2 concentrations available")
+```
+
+```{r}
+
+write.csv(
+  a_priori,
+  here(paste0("artifacts/data/data_)", scenario_no, design_no, "_0.csv"), 
+  row.names = FALSE,
+  quote = FALSE
+)
+
+write.csv(
+  a_posteriori_1,
+  here(paste0("artifacts/data/data_)", scenario_no, design_no, "_1.csv"), 
+  row.names = FALSE,
+  quote = FALSE
+)
+
+write.csv(
+  a_posteriori_2,
+  here(paste0("artifacts/data/data_)", scenario_no, design_no, "_2.csv"), 
+  row.names = FALSE,
+  quote = FALSE
+)
 ```

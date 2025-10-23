@@ -1,6 +1,13 @@
 # A list of scenarios to be executed sequentially by the controller.
-# The controller script will loop through this list.
+# The controller script will loop through this list
+# to run multiple scenarios, add another number to the list, e.g.
+# scenario_to_run_no: 
+#   - "01"
+#   - "02"
 
+design_to_run_no:
+  - "01"
 scenario_to_run_no: 
   - "01"
+
 

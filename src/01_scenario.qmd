@@ -184,14 +184,8 @@ kable(as.data.frame(t(cond$coefficients)), digits = 4, caption = "Covariate-para
 ```
 
 ## Scaffold data
-parameters defined here can later be defined in some of the config files
-```{r}
 
-dose_amt <- 300
-dosing_times <- c(0, 24, 48, 72)
-obs_times <- c(23.999, 47.999, 71.999, 95.999)
-no_id <- 1000
-no_cov <- 2
+```{r}
 
 # create dosing dataset
 dose_data <- expand_grid(
