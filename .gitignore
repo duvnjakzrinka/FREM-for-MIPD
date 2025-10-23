@@ -12,13 +12,14 @@
 # *.coi
 # *.cor
 # *.cov
-# *.ext
+ *.ext
 # *.cnv
 # *.phi
 # *.shk
 # *.rmt
 # *.dta
-# *tab
+ *tab
+ *pirana.dir
 
 # PsN folders
 modelfit_dir*/

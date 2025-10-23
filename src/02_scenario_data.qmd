@@ -1,6 +1,8 @@
 ---
-title: "Scenario definition"
+title: "Scenario data generation"
+subtitle: "`r params$subtitle`"
 params:
+  subtitle: "Scenario number:"
   scenario_source_file: "config/true_mod_params/01_base.R"
   design_source_file: "config/study_design/01_q1d.R"
 ---
@@ -12,6 +14,12 @@ params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
 ```
 
 ```{r}
+library(here)
+library(knitr)
+library(dplyr)
+library(tidyr)
+
+
 source(here(params$design_source_file))
 source(here(params$scenario_source_file))
 ```
@@ -19,7 +27,7 @@ source(here(params$scenario_source_file))
 ```{r}
 
 true_raw <- read.table(
-  here("artifacts/NONMEM/01_sim.tab"), # PLACEHOLDER FOR MAKING IT DYNAMIC
+  here(paste0("artifacts/NONMEM/", scenario_no, "_", design_no, "_sim.tab")),
   sep = "",
   skip = 1,
   header = T
@@ -99,21 +107,21 @@ kable(head(a_posteriori_2), caption = "Dataset for a posteriori predictions -2 c
 
 write.csv(
   a_priori,
-  here(paste0("artifacts/data/data_)", scenario_no, design_no, "_0.csv"), 
+  here(paste0("artifacts/data/data_0_", scenario_no, "_", design_no, ".csv")), 
   row.names = FALSE,
   quote = FALSE
 )
 
 write.csv(
   a_posteriori_1,
-  here(paste0("artifacts/data/data_)", scenario_no, design_no, "_1.csv"), 
+  here(paste0("artifacts/data/data_1_", scenario_no, "_", design_no, ".csv")), 
   row.names = FALSE,
   quote = FALSE
 )
 
 write.csv(
   a_posteriori_2,
-  here(paste0("artifacts/data/data_)", scenario_no, design_no, "_2.csv"), 
+  here(paste0("artifacts/data/data_2_", scenario_no, "_", design_no, ".csv")), 
   row.names = FALSE,
   quote = FALSE
 )

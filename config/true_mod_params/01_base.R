@@ -1,5 +1,6 @@
 # Define scenario description
 scenario_description <- "Base"
+scenario_no <- "01"
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h

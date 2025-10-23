@@ -1,12 +1,16 @@
 ---
 title: "Scenario definition"
+subtitle: "`r params$subtitle`"
 params:
+  subtitle: 
   scenario_source_file: "config/true_mod_params/01_base.R"
+  design_source_file: "config/study_design/01_q1d.R"
 ---
 
 ```{r}
 # only during script development for dynamic execution:
-params <- list(scenario_source_file = "config/true_mod_params/01_base.R")
+params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
+               design_source_file = "config/study_design/01_q1d.R")
 ```
 
 ```{r}
@@ -18,6 +22,7 @@ library(dplyr)
 library(tidyr)
 
 source(here("src/utils_conversions.R"))
+source(here(params$design_source_file))
 source(here(params$scenario_source_file))
 ```
 
@@ -231,7 +236,8 @@ scaffold_data <- bind_rows(dose_data, PK_data) %>%
 
 kable(head(scaffold_data))
 
-write.csv(scaffold_data, here("artifacts/data/scaffold_data.csv"), row.names = FALSE, quote = FALSE)
+write.csv(scaffold_data, here(paste0("artifacts/data/scaffold_data_", scenario_no, "_", design_no, ".csv")), 
+  row.names = FALSE, quote = FALSE)
 
 ```
 
