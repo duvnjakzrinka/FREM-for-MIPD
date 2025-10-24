@@ -35,7 +35,7 @@ execute_nonmem <- function(model_type, scenario_id, design_id, conc_av) {
   model_file <- paste0(scenario_id, "_", design_id, "_", conc_av, "_", model_type, ".mod")
   
   # Create the simple command string
-  command_to_run <- paste("execute", model_file) # assumes PsN is in your system PATH
+  command_to_run <- paste("execute -nm_output=", model_file) # assumes PsN is in your system PATH
   
   # Execute PsN (it does not work with system2() function)
   withr::with_dir( # run the command in the correct location
