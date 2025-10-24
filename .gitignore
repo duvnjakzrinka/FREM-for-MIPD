@@ -8,7 +8,7 @@
 # renv related
 /renv/library/
 
-# NONMEM files (except .mod and .lst)
+# NONMEM files (except .mod)
 # *.coi
 # *.cor
 # *.cov
@@ -19,6 +19,7 @@
 # *.rmt
 # *.dta
  *tab
+ *.lst
  *pirana.dir
 
 # PsN folders

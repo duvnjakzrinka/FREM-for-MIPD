@@ -48,7 +48,8 @@ for (scenario_id in scenario_list) {
   execute_nonmem(
     model_type = "sim",
     scenario_id = scenario_id,
-    design_id = design
+    design_id = design,
+    conc_av = "all"
   )
 
   
@@ -72,7 +73,8 @@ for (scenario_id in scenario_list) {
   execute_nonmem(
     model_type = "FREM",
     scenario_id = scenario_id,
-    design_id = design
+    design_id = design,
+    conc_av = 0
   )
 
 
@@ -82,7 +84,8 @@ for (scenario_id in scenario_list) {
   execute_nonmem(
     model_type = "FEM",
     scenario_id = scenario_id,
-    design_id = design
+    design_id = design,
+    conc_av = 0
   )
 
 }

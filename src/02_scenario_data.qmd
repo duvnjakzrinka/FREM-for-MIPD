@@ -107,21 +107,21 @@ kable(head(a_posteriori_2), caption = "Dataset for a posteriori predictions -2 c
 
 write.csv(
   a_priori,
-  here(paste0("artifacts/data/data_0_", scenario_no, "_", design_no, ".csv")), 
+  here(paste0("artifacts/data/data_", scenario_no, "_", design_no, "_0.csv")), 
   row.names = FALSE,
   quote = FALSE
 )
 
 write.csv(
   a_posteriori_1,
-  here(paste0("artifacts/data/data_1_", scenario_no, "_", design_no, ".csv")), 
+  here(paste0("artifacts/data/data_", scenario_no, "_", design_no, "_1.csv")), 
   row.names = FALSE,
   quote = FALSE
 )
 
 write.csv(
   a_posteriori_2,
-  here(paste0("artifacts/data/data_2_", scenario_no, "_", design_no, ".csv")), 
+  here(paste0("artifacts/data/data_", scenario_no, "_", design_no, "_2.csv")), 
   row.names = FALSE,
   quote = FALSE
 )
