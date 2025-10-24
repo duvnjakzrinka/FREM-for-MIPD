@@ -52,7 +52,7 @@ a_priori <- true_raw |>
     ) |> 
     mutate(
         DV = ifelse(FREMTYPE != 1, ".", DV),
-        COV2 = TRUECOV2 # COV2 will be provided for non-adjusted FFEM
+        COV1 = TRUECOV1 # COV1 will be provided for non-adjusted FFEM
     ) |> 
     mutate(MDV = ifelse(DV == ".", 1, 0))
 
@@ -74,7 +74,7 @@ a_posteriori_1 <- true_raw |>
     ) |> 
     mutate(
         DV = ifelse(FREMTYPE != 1 & TIME != obs_times[1], ".", DV),
-        COV2 = TRUECOV2 # COV2 will be provided for non-adjusted FFEM
+        COV1 = TRUECOV1 # COV1 will be provided for non-adjusted FFEM
     ) |> 
     mutate(MDV = ifelse(DV == ".", 1, 0))
 
@@ -95,7 +95,7 @@ a_posteriori_2 <- true_raw |>
     ) |> 
     mutate(
         DV = ifelse(FREMTYPE != 1 & TIME != obs_times[1] & TIME != obs_times[2], ".", DV),
-        COV2 = TRUECOV2 # COV2 will be provided for non-adjusted FFEM
+        COV1 = TRUECOV1 # COV1 will be provided for non-adjusted FFEM
     ) |> 
     mutate(MDV = ifelse(DV == ".", 1, 0))
 
