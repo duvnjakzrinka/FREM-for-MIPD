@@ -19,6 +19,10 @@ library(knitr)
 library(dplyr)
 library(tidyr)
 
+# there is probably a smarter way how to load which concenentrations scenarios to create
+library(yaml)
+config <- read_yaml(here("config/run_control.yml"))
+conc_av_list <- config$conc_av
 
 source(here(params$design_source_file))
 source(here(params$scenario_source_file))
@@ -41,88 +45,94 @@ Same dataset for FREM and non-adjusted FFEM will be used. Using ignore statement
 
 # A priori prediction
 ```{r}
+if (0 %in% conc_av_list) {
+  a_priori <- true_raw |> 
+      rename(
+          TRUEIPRED = IPRED,
+          TRUECL = CL,
+          TRUEV = V,
+          TRUECOV1 = COV1,
+          TRUECOV2 = COV2
+      ) |> 
+      mutate(
+          DV = ifelse(FREMTYPE != 1, ".", DV),
+          COV1 = TRUECOV1 # COV1 will be provided for non-adjusted FFEM
+      ) |> 
+      mutate(MDV = ifelse(DV == ".", 1, 0))
 
-a_priori <- true_raw |> 
-    rename(
-        TRUEIPRED = IPRED,
-        TRUECL = CL,
-        TRUEV = V,
-        TRUECOV1 = COV1,
-        TRUECOV2 = COV2
-    ) |> 
-    mutate(
-        DV = ifelse(FREMTYPE != 1, ".", DV),
-        COV1 = TRUECOV1 # COV1 will be provided for non-adjusted FFEM
-    ) |> 
-    mutate(MDV = ifelse(DV == ".", 1, 0))
 
+  kable(head(a_priori), caption = "Dataset for a priori predictions")
 
-kable(head(a_priori), caption = "Dataset for a priori predictions")
-    
+  
+  write.csv(
+    a_priori,
+    here(paste0("artifacts/data/data_", scenario_no, "_", design_no, "_0.csv")), 
+    row.names = FALSE,
+    quote = FALSE
+  )
+}    
 ```
 
 # A posteriori prediction - 1 concentration available
 ```{r}
+if (1 %in% conc_av_list) {
+  a_posteriori_1 <- true_raw |> 
+      rename(
+          TRUEIPRED = IPRED,
+          TRUECL = CL,
+          TRUEV = V,
+          TRUECOV1 = COV1,
+          TRUECOV2 = COV2
+      ) |> 
+      mutate(
+          DV = ifelse(FREMTYPE != 1 & TIME != obs_times[1], ".", DV),
+          COV1 = TRUECOV1 # COV1 will be provided for non-adjusted FFEM
+      ) |> 
+      mutate(MDV = ifelse(DV == ".", 1, 0))
 
-a_posteriori_1 <- true_raw |> 
-    rename(
-        TRUEIPRED = IPRED,
-        TRUECL = CL,
-        TRUEV = V,
-        TRUECOV1 = COV1,
-        TRUECOV2 = COV2
-    ) |> 
-    mutate(
-        DV = ifelse(FREMTYPE != 1 & TIME != obs_times[1], ".", DV),
-        COV1 = TRUECOV1 # COV1 will be provided for non-adjusted FFEM
-    ) |> 
-    mutate(MDV = ifelse(DV == ".", 1, 0))
 
+  kable(head(a_posteriori_1), caption = "Dataset for a posteriori predictions - 1 concentration available")
 
-kable(head(a_posteriori_1), caption = "Dataset for a posteriori predictions - 1 concentration available")
+  write.csv(
+    a_posteriori_1,
+    here(paste0("artifacts/data/data_", scenario_no, "_", design_no, "_1.csv")), 
+    row.names = FALSE,
+    quote = FALSE
+  )
+}    
+
 ```
 
 # A posteriori prediction - 2 concentratios available
 ```{r}
+if (2 %in% conc_av_list) {
+  a_posteriori_2 <- true_raw |> 
+      rename(
+          TRUEIPRED = IPRED,
+          TRUECL = CL,
+          TRUEV = V,
+          TRUECOV1 = COV1,
+          TRUECOV2 = COV2
+      ) |> 
+      mutate(
+          DV = ifelse(FREMTYPE != 1 & TIME != obs_times[1] & TIME != obs_times[2], ".", DV),
+          COV1 = TRUECOV1 # COV1 will be provided for non-adjusted FFEM
+      ) |> 
+      mutate(MDV = ifelse(DV == ".", 1, 0))
 
-a_posteriori_2 <- true_raw |> 
-    rename(
-        TRUEIPRED = IPRED,
-        TRUECL = CL,
-        TRUEV = V,
-        TRUECOV1 = COV1,
-        TRUECOV2 = COV2
-    ) |> 
-    mutate(
-        DV = ifelse(FREMTYPE != 1 & TIME != obs_times[1] & TIME != obs_times[2], ".", DV),
-        COV1 = TRUECOV1 # COV1 will be provided for non-adjusted FFEM
-    ) |> 
-    mutate(MDV = ifelse(DV == ".", 1, 0))
 
+  kable(head(a_posteriori_2), caption = "Dataset for a posteriori predictions -2 concentrations available")
 
-kable(head(a_posteriori_2), caption = "Dataset for a posteriori predictions -2 concentrations available")
+  write.csv(
+    a_posteriori_2,
+    here(paste0("artifacts/data/data_", scenario_no, "_", design_no, "_2.csv")), 
+    row.names = FALSE,
+    quote = FALSE
+  )
+}
 ```
 
 ```{r}
 
-write.csv(
-  a_priori,
-  here(paste0("artifacts/data/data_", scenario_no, "_", design_no, "_0.csv")), 
-  row.names = FALSE,
-  quote = FALSE
-)
 
-write.csv(
-  a_posteriori_1,
-  here(paste0("artifacts/data/data_", scenario_no, "_", design_no, "_1.csv")), 
-  row.names = FALSE,
-  quote = FALSE
-)
-
-write.csv(
-  a_posteriori_2,
-  here(paste0("artifacts/data/data_", scenario_no, "_", design_no, "_2.csv")), 
-  row.names = FALSE,
-  quote = FALSE
-)
 ```

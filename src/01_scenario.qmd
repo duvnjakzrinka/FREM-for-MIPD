@@ -147,14 +147,16 @@ kable(frem_matrix, digits = 4, caption = "FREM (joint MVN) covariance matrix")
 
 ## FREM code
 Results would be identical to the adjusted FFEM
-
-
 code for now, edited manually
+
+It should be taken into account which subscenarios are tested: number of concentrations available - each dataset separate model
+
 
 ## FFEM code
 Joint distribution conditioned on all the covariates 
-
 code for now, edited manually
+
+It should be taken into account which subscenarios are tested: number of concentrations available - each dataset separate model
 
 ```{r}
 FFEM <- compute_conditional_mvnorm(
@@ -188,7 +190,7 @@ kable(as.data.frame(cond$conditional_cov), digits = 4, caption = "Conditional co
 kable(as.data.frame(t(cond$coefficients)), digits = 4, caption = "Covariate-parameter coeficcients (slopes)")
 ```
 
-## Scaffold data
+# Scaffold data
 
 ```{r}
 

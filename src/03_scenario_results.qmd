@@ -24,7 +24,7 @@ library(ggplot2)
 
 source(here("config/ggplot_theme_FU.R"))
 source(here(params$design_source_file))
-source(here(params$scenario_source_file)) # find a better way or loading scenario number and description (it not necessary that all other variables are loaded here)
+source(here(params$scenario_source_file)) # find a better way or loading scenario number and description (it not necessary that all other variables are loaded here) - or actually keep it since it will help with plotting e.g. typical value and it would actually be nice to have the overview here
 ```
 
 ```{r}
@@ -124,3 +124,7 @@ print(p_V)
 
 # FREM estimated missing covariate
 Comparison to true missing value and the assumed one in FEM (typical)
+
+# Appendix
+## FREM model code
+## FEM model code

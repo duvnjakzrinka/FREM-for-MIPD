@@ -6,6 +6,7 @@ source("src/utils_execute_NONMEM.R")
 config <- read_yaml("config/run_control.yml")
 scenario_list <- config$scenario_to_run_no
 design <- config$design_to_run_no
+conc_av_list <- config$conc_av
 
 
 # Execute scenarios sequentially
@@ -70,37 +71,47 @@ for (scenario_id in scenario_list) {
   ######################################
   ### FREM PREDICTION ###
 
-  execute_nonmem(
-    model_type = "FREM",
-    scenario_id = scenario_id,
-    design_id = design,
-    conc_av = 0
-  )
+  for (conc_av in conc_av_list) {
+    execute_nonmem(
+      model_type = "FREM",
+      scenario_id = scenario_id,
+      design_id = design,
+      conc_av = conc_av
+    )
+  }
 
 
   ######################################
   ### FEM PREDICTION ###
 
-  execute_nonmem(
-    model_type = "FEM",
-    scenario_id = scenario_id,
-    design_id = design,
-    conc_av = 0
-  )
-
+  for (conc_av in conc_av_list) {
+    execute_nonmem(
+      model_type = "FEM",
+      scenario_id = scenario_id,
+      design_id = design,
+      conc_av = conc_av
+    )
+  }
 
   ######################################
   ### SCRIPT 3 ###
-  # results processing for one scenario
-  quarto_render(
-    input = "src/03_scenario_results.qmd",
-    output_file = paste0("03_scenario_results_", scenario_id, "_", design, ".html"),
-    execute_params = list(
-      "scenario_source_file" = scenario_config_path,
-      "design_source_file" = design_config_path,
-      "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
+  # results processing for one scenario and subscenario
+  for (conc_av in conc_av_list) {
+    quarto_render(
+      input = "src/03_scenario_results.qmd",
+      output_file = paste0("03_scenario_results_", scenario_id, "_", design, "_", conc_av, ".html"),
+      execute_params = list(
+        "scenario_source_file" = scenario_config_path,
+        "design_source_file" = design_config_path,
+        "subtitle" = paste0(
+          "Scenario ID: ", scenario_id, 
+          "<br>Study design: ", design,
+          "<br>Number of concentrations available: ", conc_av
+        )
+      )
     )
-  )
+  }
+  
 
 
 
