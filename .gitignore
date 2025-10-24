@@ -9,18 +9,20 @@
 /renv/library/
 
 # NONMEM files (except .mod)
-# *.coi
-# *.cor
-# *.cov
- *.ext
-# *.cnv
-# *.phi
-# *.shk
-# *.rmt
-# *.dta
- *tab
- *.lst
- *pirana.dir
+*ext
+*tab
+*lst
+*phi
+#*.coi
+#*.cor
+#*.cov
+#*.cnv
+#*.phi
+#*.shk
+#*.rmt
+#*.dta
+
+*pirana.dir
 
 # PsN folders
 modelfit_dir*/

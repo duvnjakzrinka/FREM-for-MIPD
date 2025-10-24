@@ -1,0 +1,126 @@
+---
+title: "Scenario results"
+subtitle: "`r params$subtitle`"
+params:
+  subtitle: "Scenario number:"
+  scenario_source_file: "config/true_mod_params/01_base.R"
+  design_source_file: "config/study_design/01_q1d.R"
+---
+
+```{r}
+conc_av <- 0 # will be set as a parameter later and script executed for each value
+
+# only during script development for dynamic execution:
+params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
+               design_source_file = "config/study_design/01_q1d.R")
+```
+
+```{r}
+library(here)
+library(knitr)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+
+source(here("config/ggplot_theme_FU.R"))
+source(here(params$design_source_file))
+source(here(params$scenario_source_file)) # find a better way or loading scenario number and description (it not necessary that all other variables are loaded here)
+```
+
+```{r}
+# Load scenario results
+FREM <- read.table(
+    here("artifacts/NONMEM", 
+        paste0(scenario_no, "_", design_no, "_", conc_av, "_FREM.tab")), 
+    sep = "", skip = 1, header = T)
+
+FEM <- read.table(
+    here("artifacts/NONMEM", 
+        paste0(scenario_no, "_", design_no, "_", conc_av, "_FEM.tab")), 
+    sep = "", skip = 1, header = T)
+
+```
+
+# IPRED analysis
+
+# Distributions of PK parameters
+## CL
+```{r fig.width=4, fig.height=8}
+
+CL_FREM <- FREM |> 
+  select(ID, TRUECL, CL_FREM = CL) |> 
+  unique()
+
+CL_FEM <- FEM |> 
+  select(ID, TRUECL, CL_FEM = CL) |> 
+  unique()
+
+CL_data <- full_join(CL_FREM, CL_FEM, by = c("ID", "TRUECL")) |> 
+  pivot_longer(
+    cols = c(TRUECL, CL_FREM, CL_FEM),
+    names_to = "type",
+    values_to = "CL"
+  ) |> 
+  mutate(type = factor(type, 
+                       levels = c("TRUECL", "CL_FREM", "CL_FEM"),
+                       labels = c("True", "FREM", "FEM")))
+
+
+p_CL <- ggplot(CL_data, aes(x = CL)) +
+  geom_density() + 
+
+  geom_vline(data = FEM, aes(xintercept = POPCL)) +
+
+  facet_wrap(~ type, ncol = 1) +
+  
+  labs(
+    title = "Distribution of predicted CL by model type",
+    x = "Individual clearance",
+    y = "Density"
+  ) +
+  theme_FU()
+
+print(p_CL)
+```
+
+## V
+```{r fig.width=4, fig.height=8}
+
+V_FREM <- FREM |> 
+  select(ID, TRUEV, V_FREM = V) |> 
+  unique()
+
+V_FEM <- FEM |> 
+  select(ID, TRUEV, V_FEM = V) |> 
+  unique()
+
+V_data <- full_join(V_FREM, V_FEM, by = c("ID", "TRUEV")) |> 
+  pivot_longer(
+    cols = c(TRUEV, V_FREM, V_FEM),
+    names_to = "type",
+    values_to = "V"
+  ) |> 
+  mutate(type = factor(type, 
+                       levels = c("TRUEV", "V_FREM", "V_FEM"),
+                       labels = c("True", "FREM", "FEM")))
+
+
+p_V <- ggplot(V_data, aes(x = V)) +
+  geom_density() + 
+
+  geom_vline(data = FEM, aes(xintercept = POPV)) +
+
+  facet_wrap(~ type, ncol = 1) +
+  
+  labs(
+    title = "Distribution of predicted V by model type",
+    x = "Individual volume of distribution",
+    y = "Density"
+  ) +
+  theme_FU()
+
+print(p_V)
+```
+
+# FREM estimated missing covariate
+Comparison to true missing value and the assumed one in FEM (typical)

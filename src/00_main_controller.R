@@ -39,7 +39,7 @@ for (scenario_id in scenario_list) {
       "scenario_source_file" = scenario_config_path,
       "design_source_file" = design_config_path,
       "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
-  )
+    )
   )
 
   ######################################
@@ -63,7 +63,7 @@ for (scenario_id in scenario_list) {
       "scenario_source_file" = scenario_config_path,
       "design_source_file" = design_config_path,
       "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
-  )
+    )
   )
 
 
@@ -88,4 +88,32 @@ for (scenario_id in scenario_list) {
     conc_av = 0
   )
 
+
+  ######################################
+  ### SCRIPT 3 ###
+  # results processing for one scenario
+  quarto_render(
+    input = "src/03_scenario_results.qmd",
+    output_file = paste0("03_scenario_results_", scenario_id, "_", design, ".html"),
+    execute_params = list(
+      "scenario_source_file" = scenario_config_path,
+      "design_source_file" = design_config_path,
+      "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
+    )
+  )
+
+
+
 }
+
+
+######################################
+### SCRIPT 4 ###
+# synthesis of results across scenarios
+quarto_render(
+  input = "src/04_results_all.qmd",
+  output_file = "04_results_all.html", 
+  execute_params = list(
+  
+  )
+)
