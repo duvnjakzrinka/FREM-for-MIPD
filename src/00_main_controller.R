@@ -103,6 +103,7 @@ for (scenario_id in scenario_list) {
       execute_params = list(
         "scenario_source_file" = scenario_config_path,
         "design_source_file" = design_config_path,
+        "conc_av" = conc_av,
         "subtitle" = paste0(
           "Scenario ID: ", scenario_id, 
           "<br>Study design: ", design,

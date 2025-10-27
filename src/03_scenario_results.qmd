@@ -5,14 +5,16 @@ params:
   subtitle: "Scenario number:"
   scenario_source_file: "config/true_mod_params/01_base.R"
   design_source_file: "config/study_design/01_q1d.R"
+  conc_av: 2
 ---
 
 ```{r}
-conc_av <- 0 # will be set as a parameter later and script executed for each value
+conc_av <- 2 # will be set as a parameter later and script executed for each value
 
 # only during script development for dynamic execution:
 params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
-               design_source_file = "config/study_design/01_q1d.R")
+               design_source_file = "config/study_design/01_q1d.R",
+               conc_av = conc_av)
 ```
 
 ```{r}
@@ -39,6 +41,95 @@ FEM <- read.table(
         paste0(scenario_no, "_", design_no, "_", conc_av, "_FEM.tab")), 
     sep = "", skip = 1, header = T)
 
+all_data_raw <- bind_rows(
+  FEM = FEM,
+  FREM = FREM,
+  .id = "model_type"
+)
+
+```
+
+
+
+```{r}
+IPRED <- all_data_raw |> 
+  filter(MDV == 1,
+         EVID == 0,
+         FREMTYPE == 0) |> 
+  group_by(ID, model_type) |>
+  slice(1) |> 
+  ungroup() |>
+  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1) |> 
+  mutate(
+    parameter = "Drug concentration",
+    rel_err = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
+    abs_rel_err = abs(rel_err)
+  ) |> 
+  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV1)
+
+CL <- all_data_raw |> 
+  select(model_type, ID, CL, TRUECL, TRUECOV1) |> 
+  group_by(ID, model_type) |>
+  unique() |> 
+  ungroup() |> 
+  mutate(
+    parameter = "CL",
+    rel_err = 100 * (CL - TRUECL) / TRUECL,
+    abs_rel_err = abs(rel_err)
+  ) |> 
+  select(model_type, ID, parameter, rel_err, abs_rel_err, value = CL, true_value = TRUECL, TRUECOV1)
+
+V <- all_data_raw |> 
+  select(model_type, ID, V, TRUEV, TRUECOV1) |> 
+  group_by(ID, model_type) |>
+  unique() |> 
+  ungroup() |> 
+  mutate(
+    parameter = "V",
+    rel_err = 100 * (V - TRUEV) / TRUEV,
+    abs_rel_err = abs(rel_err)
+  ) |> 
+  select(model_type, ID, parameter, rel_err, abs_rel_err, value = V, true_value = TRUEV, TRUECOV1)
+
+
+FEM_COV2 <- data.frame(
+  ID = seq(1, no_id),
+  IPRED = COV2_center, ### DANGER #### THIS NEEDS TO BE CORRECTED DYNAMICALLY BASED ON WHICH DISTRIBUTION OF COVARIATES IS TESTED
+  model_type = "FEM",
+  TRUEIPRED = NA, 
+  TRUECOV1 = NA
+)
+
+COV2 <- all_data_raw |> 
+  filter(MDV == 1,
+         EVID == 0,
+         FREMTYPE == 2) |> 
+  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1) |> 
+  bind_rows(FEM_COV2) |>
+  arrange(ID, model_type) |>
+  group_by(ID) |> 
+  fill(TRUEIPRED, TRUECOV1, .direction = "updown") |>
+  ungroup() |>
+  mutate(
+    parameter = "Missing covariate",
+    rel_err = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
+    abs_rel_err = abs(rel_err)
+  )  |> 
+  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV1)
+
+
+all_data <- bind_rows(IPRED, CL, V, COV2) |> 
+  mutate(
+        scenario = scenario_description,
+        design = design_description,
+        avilable_concentrations = round(conc_av, digits = 0),
+        scenario_code = paste(scenario_no, design_no, conc_av, sep = "_")) |> 
+        arrange(ID, model_type, parameter)
+
+kable(head(all_data))
+
+write.csv(all_data, here(paste0("output/results/raw_results_", scenario_no, "_", design_no, "_", conc_av, ".csv")), 
+          row.names = FALSE, quote = FALSE)
 ```
 
 # IPRED analysis
