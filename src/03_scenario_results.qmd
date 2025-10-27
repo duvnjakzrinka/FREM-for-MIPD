@@ -5,11 +5,11 @@ params:
   subtitle: "Scenario number:"
   scenario_source_file: "config/true_mod_params/01_base.R"
   design_source_file: "config/study_design/01_q1d.R"
-  conc_av: 2
+  conc_av: 1
 ---
 
 ```{r}
-conc_av <- 2 # will be set as a parameter later and script executed for each value
+conc_av <- 1 # will be set as a parameter later and script executed for each value
 
 # only during script development for dynamic execution:
 params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
@@ -59,16 +59,16 @@ IPRED <- all_data_raw |>
   group_by(ID, model_type) |>
   slice(1) |> 
   ungroup() |>
-  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1) |> 
+  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1, TRUECL, TRUEV) |> 
   mutate(
     parameter = "Drug concentration",
     rel_err = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
     abs_rel_err = abs(rel_err)
   ) |> 
-  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV1)
+  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV1, TRUECL, TRUEV)
 
 CL <- all_data_raw |> 
-  select(model_type, ID, CL, TRUECL, TRUECOV1) |> 
+  select(model_type, ID, CL, TRUECL, TRUECOV1, TRUECL, TRUEV) |> 
   group_by(ID, model_type) |>
   unique() |> 
   ungroup() |> 
@@ -77,10 +77,10 @@ CL <- all_data_raw |>
     rel_err = 100 * (CL - TRUECL) / TRUECL,
     abs_rel_err = abs(rel_err)
   ) |> 
-  select(model_type, ID, parameter, rel_err, abs_rel_err, value = CL, true_value = TRUECL, TRUECOV1)
+  select(model_type, ID, parameter, rel_err, abs_rel_err, value = CL, true_value = TRUECL, TRUECOV1, TRUECL, TRUEV)
 
 V <- all_data_raw |> 
-  select(model_type, ID, V, TRUEV, TRUECOV1) |> 
+  select(model_type, ID, V, TRUEV, TRUECOV1, TRUECL, TRUEV) |> 
   group_by(ID, model_type) |>
   unique() |> 
   ungroup() |> 
@@ -89,33 +89,20 @@ V <- all_data_raw |>
     rel_err = 100 * (V - TRUEV) / TRUEV,
     abs_rel_err = abs(rel_err)
   ) |> 
-  select(model_type, ID, parameter, rel_err, abs_rel_err, value = V, true_value = TRUEV, TRUECOV1)
+  select(model_type, ID, parameter, rel_err, abs_rel_err, value = V, true_value = TRUEV, TRUECOV1, TRUECL, TRUEV)
 
-
-FEM_COV2 <- data.frame(
-  ID = seq(1, no_id),
-  IPRED = COV2_center, ### DANGER #### THIS NEEDS TO BE CORRECTED DYNAMICALLY BASED ON WHICH DISTRIBUTION OF COVARIATES IS TESTED
-  model_type = "FEM",
-  TRUEIPRED = NA, 
-  TRUECOV1 = NA
-)
 
 COV2 <- all_data_raw |> 
   filter(MDV == 1,
          EVID == 0,
          FREMTYPE == 2) |> 
-  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1) |> 
-  bind_rows(FEM_COV2) |>
-  arrange(ID, model_type) |>
-  group_by(ID) |> 
-  fill(TRUEIPRED, TRUECOV1, .direction = "updown") |>
-  ungroup() |>
+  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1, TRUECL, TRUEV) |> 
   mutate(
     parameter = "Missing covariate",
     rel_err = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
     abs_rel_err = abs(rel_err)
   )  |> 
-  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV1)
+  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV1, TRUECL, TRUEV)
 
 
 all_data <- bind_rows(IPRED, CL, V, COV2) |> 
@@ -133,72 +120,70 @@ write.csv(all_data, here(paste0("output/results/raw_results_", scenario_no, "_",
 ```
 
 # IPRED analysis
+        
+```{r}
+
+IPRED_wide <- all_data |> 
+  filter(parameter == "Drug concentration") |>
+  pivot_wider(
+    names_from = model_type,
+    values_from = c(rel_err, abs_rel_err, value),
+    names_glue = "{model_type}_{.value}"
+  ) |> 
+    mutate(improvement = FEM_abs_rel_err - FREM_abs_rel_err)
+
+IPRED_summary <- IPRED_wide |> 
+  summarise(
+    scenario_code = unique(scenario_code),
+    scenario = unique(scenario),
+    design = unique(design),
+    avilable_concentrations = unique(avilable_concentrations),
+    parameter = unique(parameter),
+    min = min(improvement),
+    max = max(improvement),
+    mean = mean(improvement),
+    median = median(improvement),
+    sd = sd(improvement),
+    Q90 = quantile(improvement, probs = 0.90),
+    Q95 = quantile(improvement, probs = 0.95)
+  )
+
+kable(IPRED_summary)
+
+write.csv(summary, here(paste0("output/results/summary_", scenario_no, "_", design_no, "_", conc_av, ".csv")), 
+          row.names = FALSE, quote = FALSE)
+
+```
 
 ```{r}
 
-FREM_res <- FREM |> 
-
-  filter(MDV == 1,
-         EVID == 0,
-         FREMTYPE == 0) |> 
-  group_by(ID) |>
-  slice(1) |> 
-  ungroup() |> 
-        
-  mutate(IPRED_FREM_rel_abs_diff = abs(100*(IPRED - TRUEIPRED)/TRUEIPRED),
-         CL_FREM_rel_abs_diff = abs(100*(CL - TRUECL)/TRUECL),
-         V_FREM_rel_abs_diff = abs(100*(V - TRUEV)/TRUEV),
-         IPRED_FREM_rel_diff = (100*(IPRED - TRUEIPRED)/TRUEIPRED),
-         CL_FREM_rel_diff = (100*(CL - TRUECL)/TRUECL),
-         V_FREM_rel_diff = (100*(V - TRUEV)/TRUEV))|> 
-  select(ID, ends_with("diff")) |> 
-  mutate(
-        scenario = scenario_description,
-        design = design_description,
-        avilable_concentrations = round(conc_av, digits = 0),
-        scenario_code = paste(scenario_no, design_no, conc_av, sep = "_"))
-
-
-FEM_res <- FEM |> 
-
-  filter(MDV == 1,
-         EVID == 0,
-         FREMTYPE == 0) |> 
-  group_by(ID) |>
-  slice(1) |> 
-  ungroup() |> 
-        
-  mutate(IPRED_FEM_rel_abs_diff = abs(100*(IPRED - TRUEIPRED)/TRUEIPRED),
-         CL_FEM_rel_abs_diff = abs(100*(CL - TRUECL)/TRUECL),
-         V_FEM_rel_abs_diff = abs(100*(V - TRUEV)/TRUEV),
-         IPRED_FEM_rel_diff = (100*(IPRED - TRUEIPRED)/TRUEIPRED),
-         CL_FEM_rel_diff = (100*(CL - TRUECL)/TRUECL),
-         V_FEM_rel_diff = (100*(V - TRUEV)/TRUEV)) |> 
-  select(ID, ends_with("diff")) |> 
-  mutate(
-        scenario = scenario_description,
-        design = design_description,
-        avilable_concentrations = round(conc_av, digits = 0),
-        scenario_code = paste(scenario_no, design_no, conc_av, sep = "_"))
-
-res <- full_join(FREM_res, FEM_res) |> 
-  mutate(improvement_abs_IPRED = IPRED_FEM_rel_abs_diff - IPRED_FREM_rel_abs_diff,
-         improvement_abs_CL = CL_FEM_rel_abs_diff - CL_FREM_rel_abs_diff,
-         improvement_abs_V = V_FEM_rel_abs_diff - V_FREM_rel_abs_diff)
-```         
-```{r}
-p <- ggplot(res |> filter(IPRED_FEM_rel_abs_diff < 1000), aes(x = IPRED_FEM_rel_abs_diff, y = IPRED_FREM_rel_abs_diff)) +
+p <- ggplot(IPRED_wide, aes(x = FEM_rel_err, y = FREM_rel_err, color = TRUECL)) +
   geom_point(alpha = 0.5) +
   geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
   labs(
     title = "Comparison of relative absolute difference in IPRED between FREM and FEM",
-    x = "FEM relative absolute difference in IPRED (%)",
-    y = "FREM relative absolute difference in IPRED (%)"
+    x = "FEM relative difference in IPRED (%)",
+    y = "FREM relative difference in IPRED (%)"
+  ) +
+  theme_FU()
+
+print(p)
+
+
+
+p <- ggplot(IPRED_wide, aes(x = FEM_abs_rel_err, y = FREM_abs_rel_err, color = TRUECL)) +
+  geom_point(alpha = 0.5) +
+  geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
+  labs(
+    title = "Comparison of relative absolute difference in IPRED between FREM and FEM",
+    x = "FEM absolute relative difference in IPRED (%)",
+    y = "FREM absolute relative difference in IPRED (%)"
   ) +
   theme_FU()
 
 print(p)
 ```
+
 
 ```{r}
 res_summary <- res |> 
@@ -232,31 +217,12 @@ kable(res_summary)
 ## CL
 ```{r fig.width=4, fig.height=8}
 
-CL_FREM <- FREM |> 
-  select(ID, TRUECL, CL_FREM = CL) |> 
-  unique()
-
-CL_FEM <- FEM |> 
-  select(ID, TRUECL, CL_FEM = CL) |> 
-  unique()
-
-CL_data <- full_join(CL_FREM, CL_FEM, by = c("ID", "TRUECL")) |> 
-  pivot_longer(
-    cols = c(TRUECL, CL_FREM, CL_FEM),
-    names_to = "type",
-    values_to = "CL"
-  ) |> 
-  mutate(type = factor(type, 
-                       levels = c("TRUECL", "CL_FREM", "CL_FEM"),
-                       labels = c("True", "FREM", "FEM")))
-
-
-p_CL <- ggplot(CL_data, aes(x = CL)) +
+p_CL <- ggplot(CL, aes(x = value)) +
   geom_density() + 
 
-  geom_vline(data = FEM, aes(xintercept = POPCL)) +
+  geom_vline(xintercept = CL_median) +
 
-  facet_wrap(~ type, ncol = 1) +
+  facet_wrap(~ model_type, ncol = 1) +
   
   labs(
     title = "Distribution of predicted CL by model type",
@@ -271,35 +237,16 @@ print(p_CL)
 ## V
 ```{r fig.width=4, fig.height=8}
 
-V_FREM <- FREM |> 
-  select(ID, TRUEV, V_FREM = V) |> 
-  unique()
-
-V_FEM <- FEM |> 
-  select(ID, TRUEV, V_FEM = V) |> 
-  unique()
-
-V_data <- full_join(V_FREM, V_FEM, by = c("ID", "TRUEV")) |> 
-  pivot_longer(
-    cols = c(TRUEV, V_FREM, V_FEM),
-    names_to = "type",
-    values_to = "V"
-  ) |> 
-  mutate(type = factor(type, 
-                       levels = c("TRUEV", "V_FREM", "V_FEM"),
-                       labels = c("True", "FREM", "FEM")))
-
-
-p_V <- ggplot(V_data, aes(x = V)) +
+p_V <- ggplot(V, aes(x = value)) +
   geom_density() + 
 
-  geom_vline(data = FEM, aes(xintercept = POPV)) +
+  geom_vline(xintercept = VC_median) +
 
-  facet_wrap(~ type, ncol = 1) +
+  facet_wrap(~ model_type, ncol = 1) +
   
   labs(
     title = "Distribution of predicted V by model type",
-    x = "Individual volume of distribution",
+    x = "Individual volume",
     y = "Density"
   ) +
   theme_FU()
@@ -308,7 +255,22 @@ print(p_V)
 ```
 
 # FREM estimated missing covariate
-Comparison to true missing value and the assumed one in FEM (typical)
+```{r fig.width=4, fig.height=8}
+
+p_COV2 <- ggplot(COV2, aes(x = value)) +
+  geom_density() + 
+
+  geom_vline(xintercept = COV2_center) +
+  
+  labs(
+    title = "Estimated value of missing covariate by FREM",
+    x = "Missing covariate",
+    y = "Density"
+  ) +
+  theme_FU()
+
+print(p_COV2)
+```
 
 # Appendix
 ## FREM model code
