@@ -1,0 +1,29 @@
+---
+title: "Results summary from all scenarios"
+---
+
+```{r}
+library(here)
+library(knitr)
+library(dplyr)
+library(readr)
+
+```
+
+```{r}
+# find al the summary results files
+
+files_to_merge <- list.files(
+  path = here("output/results/"),
+  pattern = "^summary.*\\.csv$",  # Regex: ^ means "starts with"
+  full.names = TRUE              # Get the full file path
+)
+
+
+combined_results <- files_to_merge |> 
+  lapply(read_csv) |> 
+  bind_rows()
+
+kable(combined_results)
+
+```

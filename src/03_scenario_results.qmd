@@ -9,14 +9,12 @@ params:
 ---
 
 ```{r}
-conc_av <- 1 # will be set as a parameter later and script executed for each value
-
 # only during script development for dynamic execution:
-params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
-               design_source_file = "config/study_design/01_q1d.R",
-               conc_av = conc_av)
+#params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
+#               design_source_file = "config/study_design/01_q1d.R",
+#              conc_av = 1)
 ```
-
+k
 ```{r}
 library(here)
 library(knitr)
@@ -33,12 +31,12 @@ source(here(params$scenario_source_file)) # find a better way or loading scenari
 # Load scenario results
 FREM <- read.table(
     here("artifacts/NONMEM", 
-        paste0(scenario_no, "_", design_no, "_", conc_av, "_FREM.tab")), 
+        paste0(scenario_no, "_", design_no, "_", params$conc_av, "_FREM.tab")), 
     sep = "", skip = 1, header = T)
 
 FEM <- read.table(
     here("artifacts/NONMEM", 
-        paste0(scenario_no, "_", design_no, "_", conc_av, "_FEM.tab")), 
+        paste0(scenario_no, "_", design_no, "_", params$conc_av, "_FEM.tab")), 
     sep = "", skip = 1, header = T)
 
 all_data_raw <- bind_rows(
@@ -109,13 +107,13 @@ all_data <- bind_rows(IPRED, CL, V, COV2) |>
   mutate(
         scenario = scenario_description,
         design = design_description,
-        avilable_concentrations = round(conc_av, digits = 0),
-        scenario_code = paste(scenario_no, design_no, conc_av, sep = "_")) |> 
+        avilable_concentrations = round(params$conc_av, digits = 0),
+        scenario_code = paste(scenario_no, design_no, params$conc_av, sep = "_")) |> 
         arrange(ID, model_type, parameter)
 
 kable(head(all_data))
 
-write.csv(all_data, here(paste0("output/results/raw_results_", scenario_no, "_", design_no, "_", conc_av, ".csv")), 
+write.csv(all_data, here(paste0("output/results/raw_results_", scenario_no, "_", design_no, "_", params$conc_av, ".csv")), 
           row.names = FALSE, quote = FALSE)
 ```
 
@@ -150,7 +148,7 @@ IPRED_summary <- IPRED_wide |>
 
 kable(IPRED_summary)
 
-write.csv(summary, here(paste0("output/results/summary_", scenario_no, "_", design_no, "_", conc_av, ".csv")), 
+write.csv(IPRED_summary, here(paste0("output/results/summary_", scenario_no, "_", design_no, "_", params$conc_av, ".csv")), 
           row.names = FALSE, quote = FALSE)
 
 ```
@@ -255,7 +253,7 @@ print(p_V)
 ```
 
 # FREM estimated missing covariate
-```{r fig.width=4, fig.height=8}
+```{r fig.width=4, fig.height=4}
 
 p_COV2 <- ggplot(COV2, aes(x = value)) +
   geom_density() + 

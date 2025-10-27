@@ -9,8 +9,8 @@ params:
 
 ```{r}
 # only during script development for dynamic execution:
-params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
-               design_source_file = "config/study_design/01_q1d.R")
+#params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
+#               design_source_file = "config/study_design/01_q1d.R")
 ```
 
 ```{r}
