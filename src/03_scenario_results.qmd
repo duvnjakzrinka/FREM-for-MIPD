@@ -43,6 +43,100 @@ FEM <- read.table(
 
 # IPRED analysis
 
+```{r}
+
+FREM_res <- FREM |> 
+
+  filter(MDV == 1,
+         EVID == 0,
+         FREMTYPE == 0) |> 
+  group_by(ID) |>
+  slice(1) |> 
+  ungroup() |> 
+        
+  mutate(IPRED_FREM_rel_abs_diff = abs(100*(IPRED - TRUEIPRED)/TRUEIPRED),
+         CL_FREM_rel_abs_diff = abs(100*(CL - TRUECL)/TRUECL),
+         V_FREM_rel_abs_diff = abs(100*(V - TRUEV)/TRUEV),
+         IPRED_FREM_rel_diff = (100*(IPRED - TRUEIPRED)/TRUEIPRED),
+         CL_FREM_rel_diff = (100*(CL - TRUECL)/TRUECL),
+         V_FREM_rel_diff = (100*(V - TRUEV)/TRUEV))|> 
+  select(ID, ends_with("diff")) |> 
+  mutate(
+        scenario = scenario_description,
+        design = design_description,
+        avilable_concentrations = round(conc_av, digits = 0),
+        scenario_code = paste(scenario_no, design_no, conc_av, sep = "_"))
+
+
+FEM_res <- FEM |> 
+
+  filter(MDV == 1,
+         EVID == 0,
+         FREMTYPE == 0) |> 
+  group_by(ID) |>
+  slice(1) |> 
+  ungroup() |> 
+        
+  mutate(IPRED_FEM_rel_abs_diff = abs(100*(IPRED - TRUEIPRED)/TRUEIPRED),
+         CL_FEM_rel_abs_diff = abs(100*(CL - TRUECL)/TRUECL),
+         V_FEM_rel_abs_diff = abs(100*(V - TRUEV)/TRUEV),
+         IPRED_FEM_rel_diff = (100*(IPRED - TRUEIPRED)/TRUEIPRED),
+         CL_FEM_rel_diff = (100*(CL - TRUECL)/TRUECL),
+         V_FEM_rel_diff = (100*(V - TRUEV)/TRUEV)) |> 
+  select(ID, ends_with("diff")) |> 
+  mutate(
+        scenario = scenario_description,
+        design = design_description,
+        avilable_concentrations = round(conc_av, digits = 0),
+        scenario_code = paste(scenario_no, design_no, conc_av, sep = "_"))
+
+res <- full_join(FREM_res, FEM_res) |> 
+  mutate(improvement_abs_IPRED = IPRED_FEM_rel_abs_diff - IPRED_FREM_rel_abs_diff,
+         improvement_abs_CL = CL_FEM_rel_abs_diff - CL_FREM_rel_abs_diff,
+         improvement_abs_V = V_FEM_rel_abs_diff - V_FREM_rel_abs_diff)
+```         
+```{r}
+p <- ggplot(res |> filter(IPRED_FEM_rel_abs_diff < 1000), aes(x = IPRED_FEM_rel_abs_diff, y = IPRED_FREM_rel_abs_diff)) +
+  geom_point(alpha = 0.5) +
+  geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
+  labs(
+    title = "Comparison of relative absolute difference in IPRED between FREM and FEM",
+    x = "FEM relative absolute difference in IPRED (%)",
+    y = "FREM relative absolute difference in IPRED (%)"
+  ) +
+  theme_FU()
+
+print(p)
+```
+
+```{r}
+res_summary <- res |> 
+  pivot_longer(
+    cols = -c(ID, scenario, design, avilable_concentrations, scenario_code),
+    names_to = "parameter", # New column for the original column names
+    values_to = "value"       # New column for the values
+  ) %>%
+  
+  # Group by the parameter name
+  group_by(parameter) %>%
+  
+  # Calculate all your specified statistics
+  summarise(
+    min = min(value, na.rm = TRUE),
+    max = max(value, na.rm = TRUE),
+    mean = mean(value, na.rm = TRUE),
+    median = median(value, na.rm = TRUE),
+    sd = sd(value, na.rm = TRUE),
+    Q90 = quantile(value, probs = 0.90, na.rm = TRUE),
+    Q95 = quantile(value, probs = 0.95, na.rm = TRUE),
+    n = n() # Also good to count the observations
+  ) %>%
+  ungroup()
+
+kable(res_summary)
+```
+
+
 # Distributions of PK parameters
 ## CL
 ```{r fig.width=4, fig.height=8}
