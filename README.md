@@ -50,11 +50,9 @@ Follow these steps to execute the simulation:
 
 
 Workflow:
-- the scenarios script calculates:
-1. joint multivariate normal distribution of PK parameters and covariates, based on config file with the user input. This serves as a true model that will be used finally for deriving MAP estimates (FREM).
-2. 
 
- conditional distribution of PK parameters and covariates, conditioned on a covariate the will be missing in the final dataset.
+
+
 
 
 ---

@@ -14,7 +14,7 @@ params:
 #               design_source_file = "config/study_design/01_q1d.R",
 #              conc_av = 1)
 ```
-k
+
 ```{r}
 library(here)
 library(knitr)
@@ -47,7 +47,7 @@ all_data_raw <- bind_rows(
 
 ```
 
-
+rel_err = 100 * (IPRED - TRUEIPRED) / TRUEIPRED
 
 ```{r}
 IPRED <- all_data_raw |> 
@@ -55,7 +55,7 @@ IPRED <- all_data_raw |>
          EVID == 0,
          FREMTYPE == 0) |> 
   group_by(ID, model_type) |>
-  slice(1) |> 
+  slice(1) |> # the earliest time-point with missing concentration value
   ungroup() |>
   select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1, TRUECL, TRUEV) |> 
   mutate(
@@ -111,7 +111,7 @@ all_data <- bind_rows(IPRED, CL, V, COV2) |>
         scenario_code = paste(scenario_no, design_no, params$conc_av, sep = "_")) |> 
         arrange(ID, model_type, parameter)
 
-kable(head(all_data))
+kable(head(all_data), caption = "First 6 rows of the results dataset")
 
 write.csv(all_data, here(paste0("output/results/raw_results_", scenario_no, "_", design_no, "_", params$conc_av, ".csv")), 
           row.names = FALSE, quote = FALSE)
@@ -146,7 +146,7 @@ IPRED_summary <- IPRED_wide |>
     Q95 = quantile(improvement, probs = 0.95)
   )
 
-kable(IPRED_summary)
+kable(IPRED_summary, caption = "Summary statistics for IPRED improvement (FEM absolute relative error - FREM absolute relative error)")
 
 write.csv(IPRED_summary, here(paste0("output/results/summary_", scenario_no, "_", design_no, "_", params$conc_av, ".csv")), 
           row.names = FALSE, quote = FALSE)
@@ -180,34 +180,6 @@ p <- ggplot(IPRED_wide, aes(x = FEM_abs_rel_err, y = FREM_abs_rel_err, color = T
   theme_FU()
 
 print(p)
-```
-
-
-```{r}
-res_summary <- res |> 
-  pivot_longer(
-    cols = -c(ID, scenario, design, avilable_concentrations, scenario_code),
-    names_to = "parameter", # New column for the original column names
-    values_to = "value"       # New column for the values
-  ) %>%
-  
-  # Group by the parameter name
-  group_by(parameter) %>%
-  
-  # Calculate all your specified statistics
-  summarise(
-    min = min(value, na.rm = TRUE),
-    max = max(value, na.rm = TRUE),
-    mean = mean(value, na.rm = TRUE),
-    median = median(value, na.rm = TRUE),
-    sd = sd(value, na.rm = TRUE),
-    Q90 = quantile(value, probs = 0.90, na.rm = TRUE),
-    Q95 = quantile(value, probs = 0.95, na.rm = TRUE),
-    n = n() # Also good to count the observations
-  ) %>%
-  ungroup()
-
-kable(res_summary)
 ```
 
 

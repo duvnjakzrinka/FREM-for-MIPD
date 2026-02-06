@@ -20,16 +20,11 @@ $PK
   TVV = POPV * EXP(-0.0053 * (COV1 - 50)) ;* EXP(0.0021 * (COV2 - 70))
   V = THETA(2) * EXP(ETA(2))
 
-  ;COV1 = THETA(3) + ETA(3)
-  ;COV2 = THETA(4) + ETA(4)
-
   S1 = V
 
 $THETA
   (4) ; CL
   (40) ; V
-  ;(50) ; COV1
-  ;(70) ; COV2
 
 $OMEGA BLOCK(2)
   0.2506 ; IIV - CL
@@ -37,7 +32,6 @@ $OMEGA BLOCK(2)
 
 $SIGMA
   0.0392207 ; RUV_PROP (20% CV)
-;  0.0000001 FIX ; EPSCOV
 
 $ERROR
   IF (FREMTYPE.EQ.0) THEN
@@ -45,18 +39,6 @@ $ERROR
   Y = IPRED * (1 + EPS(1))
   END IF
 
-
-  ; COV1
-  ;IF (FREMTYPE.EQ.1) THEN
-  ;  Y = COV1 + EPS(2)
-  ;  IPRED = COV1
-  ;END IF
-
-  ; COV2
-  ;IF (FREMTYPE.EQ.2) THEN
-  ;  Y = COV2 + EPS(2)
-  ;  IPRED = COV2
-  ;END IF
 
 $ESTIMATION METHOD=1 INTER MAXEVAL=0
 
