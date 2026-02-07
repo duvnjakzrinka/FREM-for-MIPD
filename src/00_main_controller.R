@@ -124,5 +124,5 @@ for (scenario_id in scenario_list) {
 # synthesis of results across scenarios
 quarto_render(
   input = "src/04_results_all.qmd",
-  output_file = "04_results_all.html", 
+  output_file = "04_results_all.html"
 )
