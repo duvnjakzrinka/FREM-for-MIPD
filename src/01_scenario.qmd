@@ -8,8 +8,8 @@ params:
 ---
 
 ```{r}
-# only during script development for dynamic execution:
-#params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
+#only during script development for dynamic execution:
+# params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
 #               design_source_file = "config/study_design/01_q1d.R")
 ```
 
@@ -20,21 +20,34 @@ library(here)
 library(knitr)
 library(dplyr)
 library(tidyr)
+library(stringr)
 
 source(here("src/utils_conversions.R"))
+source(here("src/utils_replace_tokens.R"))
 source(here(params$design_source_file))
 source(here(params$scenario_source_file))
+
+# Unify IIV representation: CL_spread/VC_spread meaning depends on PK_dist
+if (PK_dist == "lognorm") {
+  # CL_spread, VC_spread are CV%
+  CL_iiv_label <- paste0(CL_spread, "% (CV)")
+  VC_iiv_label <- paste0(VC_spread, "% (CV)")
+} else {
+  # CL_spread, VC_spread are SD
+  CL_iiv_label <- paste0(round(CL_spread, 4), " (SD)")
+  VC_iiv_label <- paste0(round(VC_spread, 4), " (SD)")
+}
 ```
 
 # Input parameters
 The following parameters were defined for the **`r scenario_description`** scenario:
 
-**PK parameters (and their total IIV)** - assumed to be log-normally distributed:
+**PK parameters (and their total IIV)** - assumed to be **`r PK_dist`ly** distributed:
 
 - Median CL: `r CL_median` L/h
-- IIV for CL (CV): `r CL_cv`%
+- IIV for CL: `r CL_iiv_label`
 - Median VC: `r VC_median` L
-- IIV for VC (CV): `r VC_cv`%
+- IIV for VC: `r VC_iiv_label`
 - Correlation CL–VC: `r CL_VC_corr*100`%
 
 ---
@@ -64,19 +77,28 @@ The following parameters were defined for the **`r scenario_description`** scena
 - RUV for PK (Proportional, CV, sigma): `r RUV_PK_cv`%, `r trans_cv_to_var(RUV_PK_cv)`
 - RUV for COV2 (Additive, variance = sigma): `r RUV_COV2_sigma`
 
-
+```{r}
+# sigma conversion
+RUV_PK_var <- trans_cv_to_var(RUV_PK_cv)
+```
 
 # FREM (joint MVN distribution) definition
 ```{r}
-# PK parameters - always assumed to be log-normally distributed
-CL_var <- trans_cv_to_var(CL_cv)
-VC_var <- trans_cv_to_var(VC_cv)
+# PK parameters
+if (PK_dist == "lognorm") {
+  # log-normal: CL_spread/VC_spread are CV%, convert to variance in log-domain, ETAs have mean 0
+  CL_var <- trans_cv_to_var(CL_spread)
+  VC_var <- trans_cv_to_var(VC_spread)
+  CL_mean <- 0
+  VC_mean <- 0
+} else {
+  # normal: CL_spread/VC_spread are SD, variance = SD^2, means are the median (typical) values
+  CL_var <- CL_spread^2
+  VC_var <- VC_spread^2
+  CL_mean <- CL_median
+  VC_mean <- VC_median
+}
 CL_VC_cov <- trans_corr_to_cov(CL_VC_corr, CL_var, VC_var)
-
-# for log-normal distribution of individual params, sampling is happening from distribution of ETAs
-# ETAs are normally distributed with the mean of 0 and variance defined above
-CL_mean <- 0
-VC_mean <- 0
 
 # covariates
 COV1_var <- ifelse(COV1_dist == "lognorm",
@@ -143,21 +165,12 @@ kable(as.data.frame(t(frem_tvs)), digits = 4, caption = "Typical parameter value
 
 kable(as.data.frame(t(frem_means)), digits = 4, caption = "FREM (joint MVN) means of random effects (ETAs)")
 kable(frem_matrix, digits = 4, caption = "FREM (joint MVN) covariance matrix")
+
+# order in which NONMEM expects the omega block to be
+omega_block_frem <- paste(as.numeric(frem_matrix[upper.tri(frem_matrix, diag = TRUE)]), collapse = " ")
 ```
 
-## FREM code
-Results would be identical to the adjusted FFEM
-code for now, edited manually
-
-It should be taken into account which subscenarios are tested: number of concentrations available - each dataset separate model
-
-
-## FFEM code
-Joint distribution conditioned on all the covariates 
-code for now, edited manually
-
-It should be taken into account which subscenarios are tested: number of concentrations available - each dataset separate model
-
+# FFEM (conditional MVN distribution conditioned on both covariates)
 ```{r}
 FFEM <- compute_conditional_mvnorm(
     joint_mean = frem_means,
@@ -171,10 +184,15 @@ FFEM <- compute_conditional_mvnorm(
 kable(as.data.frame(t(FFEM$conditional_mean)), digits = 4, caption = "Conditional means of random effects (ETAs)")
 kable(as.data.frame(FFEM$conditional_cov), digits = 4, caption = "Conditional covariance matrix")
 kable(as.data.frame(t(FFEM$coefficients)), digits = 4, caption = "Covariate-parameter coeficcients (slopes)")
+
+COV1_CL_effect <- as.numeric(FFEM$coefficients["CL", "COV1"])
+COV1_VC_effect <- as.numeric(FFEM$coefficients["VC", "COV1"])
+
+omega_block_fem <- paste(as.numeric(FFEM$conditional_cov[upper.tri(FFEM$conditional_cov, diag = TRUE)]), collapse = " ")
 ```
 
 
-# Simulation setup: conditional MVN distribution
+# Simulation setup: conditional MVN distribution conditioned only on COV2 (covariate with missing value)
 
 ```{r}
 cond <- compute_conditional_mvnorm(
@@ -185,10 +203,18 @@ cond <- compute_conditional_mvnorm(
     known_values = c("COV2" = COV2_missing_value) # value to condition on (in eta scale if log-normal distribution assumed)
 )
 
+CL_ln_cond_shift <- cond$conditional_mean[["CL"]]
+VC_ln_cond_shift <- cond$conditional_mean[["VC"]]
+
+COV1_n_cond <- cond$conditional_mean[["COV1"]]
+
 kable(as.data.frame(t(cond$conditional_mean)), digits = 4, caption = "Conditional means of random effects (ETAs)")
 kable(as.data.frame(cond$conditional_cov), digits = 4, caption = "Conditional covariance matrix")
 kable(as.data.frame(t(cond$coefficients)), digits = 4, caption = "Covariate-parameter coeficcients (slopes)")
+
+omega_block_sim <- paste(as.numeric(cond$conditional_cov[upper.tri(cond$conditional_cov, diag = TRUE)]), collapse = " ")
 ```
+
 
 # Scaffold data
 
@@ -238,14 +264,39 @@ scaffold_data <- bind_rows(dose_data, PK_data) %>%
 
 kable(head(scaffold_data))
 
-write.csv(scaffold_data, here(paste0("artifacts/data/scaffold_data_", scenario_no, "_", design_no, ".csv")), 
+scaffold_data_no <- paste0(scenario_no, "_", design_no)
+
+write.csv(scaffold_data, file = here(paste0("artifacts/data/scaffold_data_", scaffold_data_no, ".csv")), 
   row.names = FALSE, quote = FALSE)
 
 ```
 
 
-## Simulation FREM code
-for now, edited manually
+# Generate NONMEM code
 ```{r}
+# load tempaltes based on distributional assumptions
+temp_NM_sim <- case_when(
+  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_all_sim.mod"))
+)
 
+temp_NM_FREM <- case_when(
+  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FREM.mod"))
+)
+
+temp_NM_FEM <- case_when(
+  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FEM.mod"))
+)
+```
+
+```{r}
+# 1 simulation model code for all datasets
+NM_sim_code <- replace_tokens(temp_NM_sim)
+print(NM_sim_code)
+writeLines(NM_sim_code, here("artifacts/NONMEM/", paste0(scenario_no, "_", design_no, "_all_sim.mod")))
+
+# separate model code per number of concentrations available
+for (no_conc_av in 0:2) {
+  writeLines(replace_tokens(temp_NM_FREM), here("artifacts/NONMEM/", paste0(scenario_no, "_", design_no, "_", no_conc_av, "_FREM.mod")))
+  writeLines(replace_tokens(temp_NM_FEM), here("artifacts/NONMEM/", paste0(scenario_no, "_", design_no, "_", no_conc_av, "_FEM.mod")))
+}
 ```

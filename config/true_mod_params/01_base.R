@@ -6,9 +6,15 @@ scenario_no <- "01"
 CL_median <- 4 # L/h
 VC_median <- 40 # L
 
-# IIV in PK parameters (always assumed to be log-normally distributed)
-CL_cv <- 80 #%
-VC_cv <- 20 #%
+
+
+# distribution of CL and VC
+PK_dist <- "lognorm" # "norm" for normal distribution and "lognorm" for log-normal distribution
+
+
+# IIV in PK parameters
+CL_spread <- 80 # CV% for lognorm or sd for norm
+VC_spread <- 20 # CV% for lognorm or sd for norm
 CL_VC_corr <- 0.4
 
 

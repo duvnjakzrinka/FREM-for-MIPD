@@ -1,5 +1,5 @@
 ;; 1. Based on: 
-;; 2. Description: 
+;; 2. Description: Simulation 01_01
 
 $PROBLEM Simulation study - FREM for MIPD
 
@@ -12,24 +12,22 @@ $SUBROUTINES
   ADVAN1 TRANS2 ; 1 - compartment iv model
 
 $PK
-  CL = THETA(1) * EXP(ETA(1) + 0.4923) ; shift is a conditional mean of eta (NONMEM assumes mean of 0 when simulating)
-  V = THETA(2) * EXP(ETA(2) + 0.0792)
+  CL = THETA(1) * EXP(ETA(1) + 0.492342521523068) ; shift is a conditional mean of eta (NONMEM assumes mean of 0 when simulating)
+  V = THETA(2) * EXP(ETA(2) +  0.079216880174146)
   COV1 = THETA(3) + ETA(3)
 
   S1 = V
 
 $THETA
-  (0, 4) ; CL
-  (0, 40) ; V
-  (45) ; COV1 ; here I changed the value of mean from 50 to 45
+  (4) ; CL
+  (40) ; V
+  (45) ; COV1 conditional mean
 
 $OMEGA BLOCK(3)
-  0.2523 ; IIV - CL
-  0.0167 0.0329 ; IIV - V
-  0.3517  -0.3961  75 ; IIV - COV1
+0.252295083336415 0.016715073656627 0.0329453990487563 0.351673229659334 -0.39608440087073 75
 
 $SIGMA
-  0.0392207 ; RUV_PROP (20% CV)
+  0.0392207131532813 ; RUV_PROP
   0.0000001 FIX ; EPSCOV
 
 $ERROR
