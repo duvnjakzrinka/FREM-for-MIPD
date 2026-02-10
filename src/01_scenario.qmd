@@ -203,8 +203,13 @@ cond <- compute_conditional_mvnorm(
     known_values = c("COV2" = COV2_missing_value) # value to condition on (in eta scale if log-normal distribution assumed)
 )
 
+# will be used for lognormal distribution in the $PK block
 CL_ln_cond_shift <- cond$conditional_mean[["CL"]]
 VC_ln_cond_shift <- cond$conditional_mean[["VC"]]
+
+# will be used for normal distribution in $THETA block
+CL_n_cond <- cond$conditional_mean[["CL"]]
+VC_n_cond <- cond$conditional_mean[["VC"]]
 
 COV1_n_cond <- cond$conditional_mean[["COV1"]]
 
@@ -276,15 +281,18 @@ write.csv(scaffold_data, file = here(paste0("artifacts/data/scaffold_data_", sca
 ```{r}
 # load tempaltes based on distributional assumptions
 temp_NM_sim <- case_when(
-  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_all_sim.mod"))
+  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_all_sim.mod")),
+  PK_dist == "norm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_all_sim.mod"))
 )
 
 temp_NM_FREM <- case_when(
-  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FREM.mod"))
+  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FREM.mod")),
+  PK_dist == "norm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FREM.mod"))
 )
 
 temp_NM_FEM <- case_when(
-  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FEM.mod"))
+  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FEM.mod")),
+  PK_dist == "norm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FEM.mod"))
 )
 ```
 
