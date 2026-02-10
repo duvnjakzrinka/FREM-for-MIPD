@@ -8,8 +8,7 @@
 design_to_run_no:
   - "01"
 scenario_to_run_no: 
-  - "01"
-  - "03"
+  - "02"
 conc_av:
   - 0
   - 1
