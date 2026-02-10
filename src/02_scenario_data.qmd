@@ -3,13 +3,13 @@ title: "Scenario data generation"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: "Scenario number:"
-  scenario_source_file: "config/true_mod_params/01_base.R"
+  scenario_source_file: "config/true_mod_params/02_poster.R"
   design_source_file: "config/study_design/01_q1d.R"
 ---
 
 ```{r}
 # only during script development for dynamic execution:
-#params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
+#params <- list(scenario_source_file = "config/true_mod_params/02_poster.R",
 #               design_source_file = "config/study_design/01_q1d.R")
 ```
 
@@ -18,6 +18,7 @@ library(here)
 library(knitr)
 library(dplyr)
 library(tidyr)
+library(ggplot2)
 
 # there is probably a smarter way how to load which concenentrations scenarios to create
 library(yaml)
@@ -39,6 +40,133 @@ true_raw <- read.table(
 
 kable(head(true_raw), caption = "True dataset")
 
+```
+
+```{r}
+# simulated CL distribution
+p <- ggplot(data =  true_raw |> 
+  distinct(ID, .keep_all = TRUE),
+  aes(x = CL)) +
+  geom_density() +
+  labs(title = "Distribution of CL in true dataset")
+
+print(p)
+
+
+# simulated V distribution
+p <- ggplot(data =  true_raw |> 
+  distinct(ID, .keep_all = TRUE),
+  aes(x = V)) +
+  geom_density() +
+  labs(title = "Distribution of VC in true dataset")
+
+print(p)
+
+
+
+# simulated COV1 distribution
+p <- ggplot(data =  true_raw |> 
+  distinct(ID, .keep_all = TRUE),
+  aes(x = COV1)) +
+  geom_density() +
+  labs(title = "Distribution of COV1 in true dataset")
+
+print(p)
+
+
+# simulated COV2 distribution
+p <- ggplot(data =  true_raw |> 
+  distinct(ID, .keep_all = TRUE),
+  aes(x = COV2)) +
+  geom_density() +
+  labs(title = "Distribution of COV1 in true dataset")
+
+print(p)
+
+```
+
+```{r}
+
+# simulated IPRED distribution
+p <- ggplot(data =  true_raw |> 
+  filter(TIME == 23.999),
+  aes(x = IPRED)) +
+  geom_density() +
+  labs(title = "Distribution of IPRED in true dataset - 1st trough")
+
+print(p)
+
+
+# simulated IPRED distribution
+p <- ggplot(data =  true_raw |> 
+  filter(TIME == 47.999),
+  aes(x = IPRED)) +
+  geom_density() +
+  labs(title = "Distribution of IPRED in true dataset - 2nd trough")
+
+print(p)
+
+
+# simulated IPRED distribution
+p <- ggplot(data =  true_raw |> 
+  filter(TIME == 47.999),
+  aes(x = IPRED)) +
+  geom_density() +
+  labs(title = "Distribution of IPRED in true dataset - 3rd trough")
+
+print(p)
+
+
+# simulated IPRED distribution
+p <- ggplot(data =  true_raw |> 
+  filter(TIME == 71.999),
+  aes(x = IPRED)) +
+  geom_density() +
+  labs(title = "Distribution of IPRED in true dataset - 4th trough")
+
+print(p)
+```
+
+```{r}
+
+# simulated DV distribution
+p <- ggplot(data =  true_raw |> 
+  filter(TIME == 23.999),
+  aes(x = DV)) +
+  geom_density() +
+  labs(title = "Distribution of DV in true dataset - 1st trough")
+
+print(p)
+
+
+# simulated DV distribution
+p <- ggplot(data =  true_raw |> 
+  filter(TIME == 47.999),
+  aes(x = DV)) +
+  geom_density() +
+  labs(title = "Distribution of DV in true dataset - 2nd trough")
+
+print(p)
+
+
+# simulated DV distribution
+p <- ggplot(data =  true_raw |> 
+  filter(TIME == 47.999),
+  aes(x = DV)) +
+  geom_density() +
+  labs(title = "Distribution of DV in true dataset - 3rd trough")
+
+print(p)
+
+
+# simulated DV distribution
+p <- ggplot(data =  true_raw |> 
+  filter(TIME == 71.999),
+  aes(x = DV)) +
+  geom_density() +
+  labs(title = "Distribution of DV in true dataset - 4th trough")
+
+print(p)
 ```
 
 Same dataset for FREM and non-adjusted FFEM will be used. Using ignore statement, FREM rows will be filtered out for FFEM
@@ -130,9 +258,6 @@ if (2 %in% conc_av_list) {
     quote = FALSE
   )
 }
-```
-
-```{r}
 
 
 ```

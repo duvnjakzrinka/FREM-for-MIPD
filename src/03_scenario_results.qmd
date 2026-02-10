@@ -3,14 +3,14 @@ title: "Scenario results"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: "Scenario number:"
-  scenario_source_file: "config/true_mod_params/01_base.R"
+  scenario_source_file: "config/true_mod_params/02_poster.R"
   design_source_file: "config/study_design/01_q1d.R"
   conc_av: 1
 ---
 
 ```{r}
 # only during script development for dynamic execution:
-#params <- list(scenario_source_file = "config/true_mod_params/01_base.R",
+# params <- list(scenario_source_file = "config/true_mod_params/02_poster.R",
 #               design_source_file = "config/study_design/01_q1d.R",
 #              conc_av = 1)
 ```
@@ -155,9 +155,16 @@ write.csv(IPRED_summary, here(paste0("output/results/summary_", scenario_no, "_"
 
 ```{r}
 
+```
+
+```{r}
+
+limits_rel <- range(c(IPRED_wide$FEM_rel_err, IPRED_wide$FREM_rel_err), na.rm = TRUE)
+
 p <- ggplot(IPRED_wide, aes(x = FEM_rel_err, y = FREM_rel_err, color = TRUECL)) +
   geom_point(alpha = 0.5) +
   geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
+  coord_fixed(xlim = limits_rel, ylim = limits_rel) +
   labs(
     title = "Comparison of relative absolute difference in IPRED between FREM and FEM",
     x = "FEM relative difference in IPRED (%)",
@@ -168,10 +175,12 @@ p <- ggplot(IPRED_wide, aes(x = FEM_rel_err, y = FREM_rel_err, color = TRUECL)) 
 print(p)
 
 
+limits_abs <- range(c(IPRED_wide$FEM_abs_rel_err, IPRED_wide$FREM_abs_rel_err), na.rm = TRUE)
 
 p <- ggplot(IPRED_wide, aes(x = FEM_abs_rel_err, y = FREM_abs_rel_err, color = TRUECL)) +
   geom_point(alpha = 0.5) +
   geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
+  coord_fixed(xlim = limits_abs, ylim = limits_abs) +
   labs(
     title = "Comparison of relative absolute difference in IPRED between FREM and FEM",
     x = "FEM absolute relative difference in IPRED (%)",
@@ -180,6 +189,20 @@ p <- ggplot(IPRED_wide, aes(x = FEM_abs_rel_err, y = FREM_abs_rel_err, color = T
   theme_FU()
 
 print(p)
+
+
+p_improv <- ggplot(IPRED_wide, aes(x = improvement)) +
+  geom_density(fill = "lightblue", alpha = 0.5) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "red") +
+  labs(
+    title = "Distribution of improvement in IPRED absolute relative error",
+    subtitle = "Positive values indicate FREM performs better than FEM",
+    x = "Improvement (FEM_abs_rel_err - FREM_abs_rel_err)",
+    y = "Density"
+  ) +
+  theme_FU()
+
+print(p_improv)
 ```
 
 
