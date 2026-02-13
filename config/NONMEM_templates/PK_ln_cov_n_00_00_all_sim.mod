@@ -12,8 +12,8 @@ $SUBROUTINES
   ADVAN1 TRANS2 ; 1 - compartment iv model
 
 $PK
-  CL = THETA(1) * EXP(ETA(1) + {{CL_ln_cond_shift}}) ; shift is a conditional mean of eta (NONMEM assumes mean of 0 when simulating)
-  V = THETA(2) * EXP(ETA(2) +  {{VC_ln_cond_shift}})
+  CL = THETA(1) * EXP(ETA(1) + ({{CL_ln_cond_shift}})) ; shift is a conditional mean of eta (NONMEM assumes mean of 0 when simulating)
+  V = THETA(2) * EXP(ETA(2) +  ({{VC_ln_cond_shift}}))
   COV1 = THETA(3) + ETA(3)
 
   S1 = V

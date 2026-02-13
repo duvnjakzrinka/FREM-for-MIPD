@@ -26,4 +26,7 @@ combined_results <- files_to_merge |>
 
 kable(combined_results)
 
+write.csv(combined_results, here("output/tables/summary_scenario_results.csv"), 
+          row.names = FALSE, quote = FALSE)
+
 ```
