@@ -10,9 +10,9 @@ params:
 
 ```{r}
 # only during script development for dynamic execution:
-# params <- list(scenario_source_file = "config/true_mod_params/02_poster.R",
+# params <- list(scenario_source_file = "config/true_mod_params/58_cov_2sd.R",
 #               design_source_file = "config/study_design/01_q1d.R",
-#              conc_av = 1)
+#              conc_av = 0)
 ```
 
 ```{r}
@@ -94,13 +94,13 @@ COV2 <- all_data_raw |>
   filter(MDV == 1,
          EVID == 0,
          FREMTYPE == 2) |> 
-  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1, TRUECL, TRUEV) |> 
+  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV2, TRUECOV1, TRUECL, TRUEV) |> 
   mutate(
     parameter = "Missing covariate",
     rel_err = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
     abs_rel_err = abs(rel_err)
   )  |> 
-  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV1, TRUECL, TRUEV)
+  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV2,TRUECOV1, TRUECL, TRUEV)
 
 
 all_data <- bind_rows(IPRED, CL, V, COV2) |> 
@@ -128,7 +128,8 @@ IPRED_wide <- all_data |>
     values_from = c(rel_err, abs_rel_err, value),
     names_glue = "{model_type}_{.value}"
   ) |> 
-    mutate(improvement = FEM_abs_rel_err - FREM_abs_rel_err)
+    mutate(improvement = FEM_abs_rel_err - FREM_abs_rel_err) |>
+    mutate(impr_pos = improvement > 0)
 
 IPRED_summary <- IPRED_wide |> 
   summarise(
@@ -137,13 +138,30 @@ IPRED_summary <- IPRED_wide |>
     design = unique(design),
     avilable_concentrations = unique(avilable_concentrations),
     parameter = unique(parameter),
-    min = min(improvement),
-    max = max(improvement),
-    mean = mean(improvement),
-    median = median(improvement),
-    sd = sd(improvement),
-    Q90 = quantile(improvement, probs = 0.90),
-    Q95 = quantile(improvement, probs = 0.95)
+    #min = min(improvement),
+    #max = max(improvement),
+    #mean = mean(improvement),
+    median_abs_improvement = median(improvement),
+    #sd = sd(improvement),
+    #Q90 = quantile(improvement, probs = 0.90),
+    #Q95 = quantile(improvement, probs = 0.95),
+    prop_pos = mean(improvement > 0) * 100,
+    FEM_median = median(FEM_abs_rel_err),
+    FREM_median = median(FREM_abs_rel_err),
+    true_value_median = median(true_value),
+    FEM_value_median = median(FEM_value),
+    FREM_value_median = median(FREM_value),
+    COV2_est_median = median(COV2$value),
+    COV2_true_median = median(COV2$TRUECOV2)
+  ) |>
+  mutate(
+    PK_dist = PK_dist,
+    COV2_dist = COV2_dist,
+    CL_spread = CL_spread,
+    COV2_missing_cat = COV2_missing_cat,
+    COV2_CL_corr = COV2_CL_corr,
+    COV1_COV2_corr = COV1_COV2_corr,
+    RUV_PK_cv = RUV_PK_cv
   )
 
 kable(IPRED_summary, caption = "Summary statistics for IPRED improvement (FEM absolute relative error - FREM absolute relative error)")
@@ -154,7 +172,29 @@ write.csv(IPRED_summary, here(paste0("output/results/summary_", scenario_no, "_"
 ```
 
 ```{r}
+# distribution of true value
+p <- ggplot(data = IPRED_wide, aes(x = true_value)) +
+  geom_density(alpha = 0.5) +
+  facet_wrap(~as.factor(impr_pos)) +
+  theme_FU()
 
+print(p)
+
+# distribution of CL
+p <- ggplot(data = IPRED_wide, aes(x = TRUECL)) +
+  geom_density(alpha = 0.5) +
+  facet_wrap(~as.factor(impr_pos)) +
+  theme_FU()
+
+print(p)
+
+# distribution of COV1
+p <- ggplot(data = IPRED_wide, aes(x = TRUECOV1)) +
+  geom_density(alpha = 0.5) +
+  facet_wrap(~as.factor(impr_pos)) +
+  theme_FU()
+
+print(p)
 ```
 
 ```{r}
@@ -264,7 +304,3 @@ p_COV2 <- ggplot(COV2, aes(x = value)) +
 
 print(p_COV2)
 ```
-
-# Appendix
-## FREM model code
-## FEM model code
