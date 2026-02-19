@@ -20,9 +20,26 @@ files_to_merge <- list.files(
 )
 
 
-combined_results <- files_to_merge |> 
-  lapply(read_csv) |> 
-  bind_rows()
+# Read files into a named list
+data_list <- files_to_merge |> 
+  setNames(basename(files_to_merge)) |> 
+  lapply(function(x) {
+    tryCatch(read_csv(x, show_col_types = FALSE), error = function(e) {
+      warning(paste("Error reading file:", x, "-", e$message))
+      return(NULL)
+    })
+  })
+
+# Custom bind with error handling
+combined_results <- data_list[[1]]
+
+for (i in 2:length(data_list)) {
+  tryCatch({
+    combined_results <- bind_rows(combined_results, data_list[[i]])
+  }, error = function(e) {
+    warning(paste("Skipping file due to mismatch:", names(data_list)[i], "-", e$message))
+  })
+}
 
 kable(combined_results)
 

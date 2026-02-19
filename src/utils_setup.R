@@ -1,0 +1,21 @@
+
+setup_project_folders <- function() {
+  # List of required directories
+  required_dirs <- c(
+    "config",
+    "src",
+    "artifacts/data",
+    "artifacts/NONMEM",
+    "output/figures",
+    "output/results",
+    "output/tables",
+    "output/logs" 
+  )
+
+  for (dir in required_dirs) {
+    if (!dir.exists(dir)) {
+      dir.create(dir, recursive = TRUE)
+      message(paste("Created directory:", dir))
+    }
+  }
+}

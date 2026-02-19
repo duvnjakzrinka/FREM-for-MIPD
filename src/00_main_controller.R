@@ -2,15 +2,41 @@ library(yaml)
 library(quarto)
 library(here)
 source("src/utils_execute_NONMEM.R")
+source("src/utils_setup.R")
+source("src/utils_logging.R")
+
+# -------------------------------------------------------------------------
+# INITIALIZATION
+# -------------------------------------------------------------------------
+# Setup folder structure
+setup_project_folders()
+
+# Initialize logging (sets filename, clears buffer)
+init_logging()
+
+# -------------------------------------------------------------------------
+# RUN SETUP
+# -------------------------------------------------------------------------
 
 config <- read_yaml("config/run_control.yml")
 scenario_list <- config$scenario_to_run_no
 design <- config$design_to_run_no
 conc_av_list <- config$conc_av
 
+# Determine which parts to run
+parts_to_run <- config$parts_to_run
+if (is.null(parts_to_run)) parts_to_run <- "all"
+
+log_msg(paste("Run started. Logs (if errors occur) will be saved to:", log_file_path))
+log_msg(paste("Scenarios to run:", paste(scenario_list, collapse = ", ")))
+log_msg(paste("Parts to run:", paste(parts_to_run, collapse = ", ")))
+
 
 # Execute scenarios sequentially
 for (scenario_id in scenario_list) {
+  
+  log_msg(paste("--------------------------------------------------"))
+  log_msg(paste("Starting Scenario ID:", scenario_id))
 
   ######################################
   ### SETUP ###
@@ -33,84 +59,139 @@ for (scenario_id in scenario_list) {
   ######################################
   ### SCRIPT 1 ###
   ### creates the model code and scaffold dataset
-  quarto_render(
-    input = "src/01_scenario.qmd",
-    output_file = paste0("01_scenario_", scenario_id, "_", design, ".html"), # path not allowed
-    execute_params = list(
-      "scenario_source_file" = scenario_config_path,
-      "design_source_file" = design_config_path,
-      "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
-    )
-  )
+  if ("all" %in% parts_to_run) {
+    tryCatch({
+      log_msg(paste("Step 1: Running 01_scenario.qmd for Scenario", scenario_id))
+      
+      quarto_render(
+        input = "src/01_scenario.qmd",
+        output_file = paste0("01_scenario_", scenario_id, "_", design, ".html"), # path not allowed
+        execute_params = list(
+          "scenario_source_file" = scenario_config_path,
+          "design_source_file" = design_config_path,
+          "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
+        )
+      )
+      log_msg("Step 1 completed successfully.")
+      
+    }, error = function(e) {
+      log_msg(paste("Error in Step 1 (01_scenario.qmd) for Scenario", scenario_id, ":", e$message), type = "ERROR")
+    })
+  }
 
   ######################################
   ### DATA SIMULATION ###
 
-  execute_nonmem(
-    model_type = "sim",
-    scenario_id = scenario_id,
-    design_id = design,
-    conc_av = "all"
-  )
+  if ("all" %in% parts_to_run) {
+    tryCatch({
+      log_msg(paste("Step 2: Running Data Simulation (NONMEM) for Scenario", scenario_id))
+      
+      execute_nonmem(
+        model_type = "sim",
+        scenario_id = scenario_id,
+        design_id = design,
+        conc_av = "all"
+      )
+      log_msg("Step 2 completed successfully.")
+      
+    }, error = function(e) {
+      log_msg(paste("Error in Step 2 (Data Simulation) for Scenario", scenario_id, ":", e$message), type = "ERROR")
+    })
+  }
 
   
   ######################################
   ### SCRIPT 2 ###
   # true dataset postprocessing
-  quarto_render(
-    input = "src/02_scenario_data.qmd",
-    output_file = paste0("02_scenario_data_", scenario_id, "_", design, ".html"), # path not allowed
-    execute_params = list(
-      "scenario_source_file" = scenario_config_path,
-      "design_source_file" = design_config_path,
-      "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
-    )
-  )
+  if ("all" %in% parts_to_run) {
+    tryCatch({
+      log_msg(paste("Step 3: Running 02_scenario_data.qmd for Scenario", scenario_id))
+      
+      quarto_render(
+        input = "src/02_scenario_data.qmd",
+        output_file = paste0("02_scenario_data_", scenario_id, "_", design, ".html"), # path not allowed
+        execute_params = list(
+          "scenario_source_file" = scenario_config_path,
+          "design_source_file" = design_config_path,
+          "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
+        )
+      )
+      log_msg("Step 3 completed successfully.")
+      
+    }, error = function(e) {
+      log_msg(paste("Error in Step 3 (02_scenario_data.qmd) for Scenario", scenario_id, ":", e$message), type = "ERROR")
+    })
+  }
 
 
   ######################################
   ### FREM PREDICTION ###
 
-  for (conc_av in conc_av_list) {
-    execute_nonmem(
-      model_type = "FREM",
-      scenario_id = scenario_id,
-      design_id = design,
-      conc_av = conc_av
-    )
+  if ("all" %in% parts_to_run) {
+    log_msg(paste("Step 4: Starting FREM Predictions for Scenario", scenario_id))
+    for (conc_av in conc_av_list) {
+      tryCatch({
+        log_msg(paste("  - FREM run for conc_av:", conc_av))
+        execute_nonmem(
+          model_type = "FREM",
+          scenario_id = scenario_id,
+          design_id = design,
+          conc_av = conc_av
+        )
+      }, error = function(e) {
+        log_msg(paste("Error in FREM prediction (conc_av:", conc_av, ") for Scenario", scenario_id, ":", e$message), type = "ERROR")
+        # NOTE: We do not set scenario_ok -> FALSE here, as other conc_av might succeed
+      })
+    }
   }
 
 
   ######################################
   ### FEM PREDICTION ###
 
-  for (conc_av in conc_av_list) {
-    execute_nonmem(
-      model_type = "FEM",
-      scenario_id = scenario_id,
-      design_id = design,
-      conc_av = conc_av
-    )
+  if ("all" %in% parts_to_run) {
+    log_msg(paste("Step 5: Starting FEM Predictions for Scenario", scenario_id))
+    for (conc_av in conc_av_list) {
+      tryCatch({
+        log_msg(paste("  - FEM run for conc_av:", conc_av))
+        execute_nonmem(
+          model_type = "FEM",
+          scenario_id = scenario_id,
+          design_id = design,
+          conc_av = conc_av
+        )
+      }, error = function(e) {
+        log_msg(paste("Error in FEM prediction (conc_av:", conc_av, ") for Scenario", scenario_id, ":", e$message), type = "ERROR")
+      })
+    }
   }
 
   ######################################
   ### SCRIPT 3 ###
   # results processing for one scenario and subscenario
-  for (conc_av in conc_av_list) {
-    quarto_render(
-      input = "src/03_scenario_results.qmd",
-      output_file = paste0("03_scenario_results_", scenario_id, "_", design, "_", conc_av, ".html"),
-      execute_params = list(
-        "scenario_source_file" = scenario_config_path,
-        "design_source_file" = design_config_path,
-        "conc_av" = conc_av,
-        "subtitle" = paste0(
-          "Scenario ID: ", scenario_id, 
-          "<br>Study design: ", design,
-          "<br>Number of concentrations available: ", conc_av
+  if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+    log_msg(paste("Step 6: Running 03_scenario_results.qmd for Scenario", scenario_id))
+    for (conc_av in conc_av_list) {
+      tryCatch({
+        log_msg(paste("  - Processing results for conc_av:", conc_av))
+        quarto_render(
+          input = "src/03_scenario_results.qmd",
+          output_file = paste0("03_scenario_results_", scenario_id, "_", design, "_", conc_av, ".html"),
+          execute_params = list(
+            "scenario_source_file" = scenario_config_path,
+            "design_source_file" = design_config_path,
+            "conc_av" = conc_av,
+            "subtitle" = paste0(
+              "Scenario ID: ", scenario_id, 
+              "<br>Study design: ", design,
+              "<br>Number of concentrations available: ", conc_av
+            )
+          )
         )
-      )
-    )
+      }, error = function(e) {
+        log_msg(paste("Error in Step 6 (Results) for Scenario", scenario_id, "conc_av", conc_av, ":", e$message), type = "ERROR")
+      })
+    }
   }
   
 
@@ -122,7 +203,17 @@ for (scenario_id in scenario_list) {
 ######################################
 ### SCRIPT 4 ###
 # synthesis of results across scenarios
-quarto_render(
-  input = "src/04_results_all.qmd",
-  output_file = "04_results_all.html"
-)
+if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+  log_msg(paste("Step 7: Running final synthesis (04_results_all.qmd)"))
+  tryCatch({
+    quarto_render(
+      input = "src/04_results_all.qmd",
+      output_file = "04_results_all.html"
+    )
+    log_msg("Final synthesis completed.")
+  }, error = function(e) {
+    log_msg(paste("Error in Step 7 (Final Synthesis):", e$message), type = "ERROR")
+  })
+}
+
+log_msg("Run workflow completed.")

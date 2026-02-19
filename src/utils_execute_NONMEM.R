@@ -34,8 +34,8 @@ execute_nonmem <- function(model_type, scenario_id, design_id, conc_av) {
   # Define the model file name using the function arguments
   model_file <- paste0(scenario_id, "_", design_id, "_", conc_av, "_", model_type, ".mod")
   
-  # Create the simple command string
-  command_to_run <- paste("execute -nm_output=", model_file) # assumes PsN is in your system PATH
+  # Create the simple command string (delete the run directory)
+  command_to_run <- paste("execute -clean=5 -nm_output=", model_file) # assumes PsN is in your system PATH
   
   # Execute PsN (it does not work with system2() function)
   withr::with_dir( # run the command in the correct location
