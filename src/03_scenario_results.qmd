@@ -3,14 +3,14 @@ title: "Scenario results"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: "Scenario number:"
-  scenario_source_file: "config/true_mod_params/02_poster.R"
+  scenario_source_file: "config/true_mod_params/44_cov_mean.R"
   design_source_file: "config/study_design/01_q1d.R"
-  conc_av: 1
+  conc_av: 0
 ---
 
 ```{r}
 # only during script development for dynamic execution:
-# params <- list(scenario_source_file = "config/true_mod_params/58_cov_2sd.R",
+# params <- list(scenario_source_file = "config/true_mod_params/44_cov_mean.R",
 #               design_source_file = "config/study_design/01_q1d.R",
 #              conc_av = 0)
 ```
@@ -47,7 +47,7 @@ all_data_raw <- bind_rows(
 
 ```
 
-rel_err = 100 * (IPRED - TRUEIPRED) / TRUEIPRED
+rel_bias = 100 * (IPRED - TRUEIPRED) / TRUEIPRED
 
 ```{r}
 IPRED <- all_data_raw |> 
@@ -60,10 +60,12 @@ IPRED <- all_data_raw |>
   select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1, TRUECL, TRUEV) |> 
   mutate(
     parameter = "Drug concentration",
-    rel_err = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
-    abs_rel_err = abs(rel_err)
+    bias = IPRED - TRUEIPRED,
+    abs_bias = abs(bias),
+    rel_bias = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
+    abs_rel_bias = abs(rel_bias)
   ) |> 
-  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV1, TRUECL, TRUEV)
+  select(model_type, ID, parameter, bias, abs_bias, rel_bias, abs_rel_bias, value = IPRED, true_value = TRUEIPRED, TRUECOV1, TRUECL, TRUEV)
 
 CL <- all_data_raw |> 
   select(model_type, ID, CL, TRUECL, TRUECOV1, TRUECL, TRUEV) |> 
@@ -72,10 +74,12 @@ CL <- all_data_raw |>
   ungroup() |> 
   mutate(
     parameter = "CL",
-    rel_err = 100 * (CL - TRUECL) / TRUECL,
-    abs_rel_err = abs(rel_err)
+    bias = CL - TRUECL,
+    abs_bias = abs(bias),
+    rel_bias = 100 * (CL - TRUECL) / TRUECL,
+    abs_rel_bias = abs(rel_bias)
   ) |> 
-  select(model_type, ID, parameter, rel_err, abs_rel_err, value = CL, true_value = TRUECL, TRUECOV1, TRUECL, TRUEV)
+  select(model_type, ID, parameter, bias, abs_bias, rel_bias, abs_rel_bias, value = CL, true_value = TRUECL, TRUECOV1, TRUECL, TRUEV)
 
 V <- all_data_raw |> 
   select(model_type, ID, V, TRUEV, TRUECOV1, TRUECL, TRUEV) |> 
@@ -84,10 +88,12 @@ V <- all_data_raw |>
   ungroup() |> 
   mutate(
     parameter = "V",
-    rel_err = 100 * (V - TRUEV) / TRUEV,
-    abs_rel_err = abs(rel_err)
+    bias = V - TRUEV,
+    abs_bias = abs(bias),
+    rel_bias = 100 * (V - TRUEV) / TRUEV,
+    abs_rel_bias = abs(rel_bias)
   ) |> 
-  select(model_type, ID, parameter, rel_err, abs_rel_err, value = V, true_value = TRUEV, TRUECOV1, TRUECL, TRUEV)
+  select(model_type, ID, parameter, bias, abs_bias, rel_bias, abs_rel_bias, value = V, true_value = TRUEV, TRUECOV1, TRUECL, TRUEV)
 
 
 COV2 <- all_data_raw |> 
@@ -97,10 +103,12 @@ COV2 <- all_data_raw |>
   select(model_type, ID, IPRED, TRUEIPRED, TRUECOV2, TRUECOV1, TRUECL, TRUEV) |> 
   mutate(
     parameter = "Missing covariate",
-    rel_err = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
-    abs_rel_err = abs(rel_err)
+    bias = IPRED - TRUEIPRED,
+    abs_bias = abs(bias),
+    rel_bias = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
+    abs_rel_bias = abs(rel_bias)
   )  |> 
-  select(model_type, ID, parameter, rel_err, abs_rel_err, value = IPRED, true_value = TRUEIPRED, TRUECOV2,TRUECOV1, TRUECL, TRUEV)
+  select(model_type, ID, parameter, bias, abs_bias, rel_bias, abs_rel_bias, value = IPRED, true_value = TRUEIPRED, TRUECOV2,TRUECOV1, TRUECL, TRUEV)
 
 
 all_data <- bind_rows(IPRED, CL, V, COV2) |> 
@@ -125,11 +133,13 @@ IPRED_wide <- all_data |>
   filter(parameter == "Drug concentration") |>
   pivot_wider(
     names_from = model_type,
-    values_from = c(rel_err, abs_rel_err, value),
+    values_from = c(bias, abs_bias, rel_bias, abs_rel_bias, value),
     names_glue = "{model_type}_{.value}"
   ) |> 
-    mutate(improvement = FEM_abs_rel_err - FREM_abs_rel_err) |>
-    mutate(impr_pos = improvement > 0)
+    mutate(improvement_rel_bias = FEM_abs_rel_bias - FREM_abs_rel_bias,
+           improvement_abs_bias = FEM_abs_bias - FREM_abs_bias) |>
+    mutate(impr_rel_pos = improvement_rel_bias > 0,
+           impr_abs_pos = improvement_abs_bias > 0)
 
 IPRED_summary <- IPRED_wide |> 
   summarise(
@@ -138,21 +148,25 @@ IPRED_summary <- IPRED_wide |>
     design = unique(design),
     avilable_concentrations = unique(avilable_concentrations),
     parameter = unique(parameter),
-    #min = min(improvement),
-    #max = max(improvement),
-    #mean = mean(improvement),
-    median_abs_improvement = median(improvement),
-    #sd = sd(improvement),
-    #Q90 = quantile(improvement, probs = 0.90),
-    #Q95 = quantile(improvement, probs = 0.95),
-    prop_pos = mean(improvement > 0) * 100,
-    FEM_median = median(FEM_abs_rel_err),
-    FREM_median = median(FREM_abs_rel_err),
+
+    median_improvement_rel_bias = median(improvement_rel_bias),
+    sd_improvement_rel_bias = sd(improvement_rel_bias),
+    prop_pos_rel_bias = mean(improvement_rel_bias > 0) * 100,
+    median_improvement_abs_bias = median(improvement_abs_bias),
+    sd_improvement_abs_bias = sd(improvement_abs_bias),
+    prop_pos_abs_bias = mean(improvement_abs_bias > 0) * 100,
+    FEM_median_rel = median(FEM_abs_rel_bias),
+    FREM_median_rel = median(FREM_abs_rel_bias),
+    FEM_median_abs = median(FEM_abs_bias),
+    FREM_median_abs = median(FREM_abs_bias),
+
     true_value_median = median(true_value),
     FEM_value_median = median(FEM_value),
     FREM_value_median = median(FREM_value),
     COV2_est_median = median(COV2$value),
-    COV2_true_median = median(COV2$TRUECOV2)
+    COV2_true_median = median(COV2$TRUECOV2),
+    COV1_true_median = median(COV2$TRUECOV1),
+    CL_true_median = median(COV2$TRUECL)
   ) |>
   mutate(
     PK_dist = PK_dist,
@@ -164,72 +178,141 @@ IPRED_summary <- IPRED_wide |>
     RUV_PK_cv = RUV_PK_cv
   )
 
-kable(IPRED_summary, caption = "Summary statistics for IPRED improvement (FEM absolute relative error - FREM absolute relative error)")
+kable(IPRED_summary, caption = "Summary statistics for IPRED improvement (FEM - FREM) in absolute relative bias and absolute bias")
 
 write.csv(IPRED_summary, here(paste0("output/results/summary_", scenario_no, "_", design_no, "_", params$conc_av, ".csv")), 
           row.names = FALSE, quote = FALSE)
 
 ```
 
+### Improvement distribution
+
+#### Relative bias
 ```{r}
-# distribution of true value
-p <- ggplot(data = IPRED_wide, aes(x = true_value)) +
-  geom_density(alpha = 0.5) +
-  facet_wrap(~as.factor(impr_pos)) +
+
+p_improv_rel <- ggplot(IPRED_wide, aes(x = improvement_rel_bias)) +
+  geom_density(fill = fu_col$blue, alpha = fu_alpha) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = fu_col$red) +
+  labs(
+    title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+    x = "Improvement (FEM_abs_rel_bias - FREM_abs_rel_bias)",
+    y = "Density"
+  ) +
   theme_FU()
 
-print(p)
+print(p_improv_rel)
 
-# distribution of CL
-p <- ggplot(data = IPRED_wide, aes(x = TRUECL)) +
-  geom_density(alpha = 0.5) +
-  facet_wrap(~as.factor(impr_pos)) +
-  theme_FU()
+p_improv_rel <- p_improv_rel + xlim(c(-100, 100))
+print(p_improv_rel)
 
-print(p)
-
-# distribution of COV1
-p <- ggplot(data = IPRED_wide, aes(x = TRUECOV1)) +
-  geom_density(alpha = 0.5) +
-  facet_wrap(~as.factor(impr_pos)) +
-  theme_FU()
-
-print(p)
 ```
 
+#### Absolute bias
+```{r}
+p_improv_abs <- ggplot(IPRED_wide, aes(x = improvement_abs_bias)) +
+  geom_density(fill = fu_col$green, alpha = fu_alpha) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = fu_col$red) +
+  labs(
+    title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+    x = "Improvement (FEM_abs_bias - FREM_abs_bias)",
+    y = "Density"
+  ) +
+  theme_FU()
+
+print(p_improv_abs)
+```
+
+#### Correlation between FEM and FREM bias
 ```{r}
 
-limits_rel <- range(c(IPRED_wide$FEM_rel_err, IPRED_wide$FREM_rel_err), na.rm = TRUE)
+limits_rel <- range(c(IPRED_wide$FEM_rel_bias, IPRED_wide$FREM_rel_bias), na.rm = TRUE)
 
-p <- ggplot(IPRED_wide, aes(x = FEM_rel_err, y = FREM_rel_err, color = TRUECL)) +
-  geom_point(alpha = 0.5) +
-  geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
-  coord_fixed(xlim = limits_rel, ylim = limits_rel) +
+p <- ggplot(IPRED_wide, aes(x = FEM_rel_bias, y = FREM_rel_bias, color = TRUECL)) +
+  geom_point(alpha = fu_alpha) +
+  geom_abline(slope = 1, intercept = 0, color = fu_col$red, linetype = "dashed") +
+  xlim(limits_rel[1], limits_rel[2]) +
+  ylim(limits_rel[1], limits_rel[2]) +
   labs(
-    title = "Comparison of relative absolute difference in IPRED between FREM and FEM",
+    title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
     x = "FEM relative difference in IPRED (%)",
     y = "FREM relative difference in IPRED (%)"
   ) +
-  theme_FU()
+  theme_FU() +
+  geom_smooth()
 
 print(p)
 
+p <- p + xlim(c(-100, 100)) + ylim(c(-100, 100))
+print(p)
 
-limits_abs <- range(c(IPRED_wide$FEM_abs_rel_err, IPRED_wide$FREM_abs_rel_err), na.rm = TRUE)
 
-p <- ggplot(IPRED_wide, aes(x = FEM_abs_rel_err, y = FREM_abs_rel_err, color = TRUECL)) +
-  geom_point(alpha = 0.5) +
-  geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
-  coord_fixed(xlim = limits_abs, ylim = limits_abs) +
+limits_abs <- range(c(IPRED_wide$FEM_abs_rel_bias, IPRED_wide$FREM_abs_rel_bias), na.rm = TRUE)
+
+p <- ggplot(IPRED_wide, aes(x = FEM_abs_rel_bias, y = FREM_abs_rel_bias, color = TRUECL)) +
+  geom_point(alpha = fu_alpha) +
+  geom_abline(slope = 1, intercept = 0, color = fu_col$red, linetype = "dashed") +
+  xlim(limits_abs[1], limits_abs[2]) +
+  ylim(limits_abs[1], limits_abs[2]) +
   labs(
-    title = "Comparison of relative absolute difference in IPRED between FREM and FEM",
+    title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
     x = "FEM absolute relative difference in IPRED (%)",
     y = "FREM absolute relative difference in IPRED (%)"
   ) +
-  theme_FU()
+  theme_FU() +
+  geom_smooth()
 
 print(p)
 
+
+p <- p + xlim(c(0, 100)) + ylim(c(0, 100))
+print(p)
+```
+
+### Improvement analysis
+```{r}
+# Improvement in relative bias
+p_rel <- ggplot(IPRED_wide, aes(y = improvement_rel_bias, x = true_value)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "lightgreen", alpha = 0.3) +
+  geom_point(alpha = fu_alpha) +
+  theme_FU() + 
+  geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = fu_col$red) + 
+  geom_hline(yintercept = IPRED_summary$median_improvement_rel_bias, color = fu_col$blue, linewidth = 1) + 
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       y = "Improvement (Rel Bias)")
+
+print(p_rel)
+
+p_rel <- p_rel + ylim(c(-100, 100))
+print(p_rel)
+
+p_rel_CL <- ggplot(IPRED_wide, aes(y = improvement_rel_bias, x = TRUECL)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "lightgreen", alpha = 0.3) +
+  geom_point(alpha = fu_alpha) +
+  theme_FU() + 
+  geom_vline(xintercept = median(IPRED_wide$TRUECL), linetype = "dashed", color = fu_col$red) + 
+  geom_hline(yintercept = IPRED_summary$median_improvement_rel_bias, color = fu_col$blue, linewidth = 1) + 
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       y = "Improvement (Rel Bias)")
+
+print(p_rel_CL)
+
+p_rel_CL <- p_rel_CL + ylim(c(-100, 100))
+print(p_rel_CL)
+
+
+p_rel_COV1 <- ggplot(IPRED_wide, aes(y = improvement_rel_bias, x = TRUECOV1)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "lightgreen", alpha = 0.3) +
+  geom_point(alpha = fu_alpha) +
+  theme_FU() + 
+  geom_vline(xintercept = median(IPRED_wide$TRUECOV1), linetype = "dashed", color = fu_col$red) + 
+  geom_hline(yintercept = IPRED_summary$median_improvement_rel_bias, color = fu_col$blue, linewidth = 1) + 
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       y = "Improvement (Rel Bias)")
+
+print(p_rel_COV1)
+
+p_rel_COV1 <- p_rel_COV1 + ylim(c(-100, 100))
+print(p_rel_COV1)
 
 p_improv <- ggplot(IPRED_wide, aes(x = improvement)) +
   geom_density(fill = "lightblue", alpha = 0.5) +
@@ -244,21 +327,63 @@ p_improv <- ggplot(IPRED_wide, aes(x = improvement)) +
 
 print(p_improv)
 ```
+```{r}
+# Improvement in absolute bias
+p_abs <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "lightgreen", alpha = 0.3) +
+  geom_point(alpha = fu_alpha) +
+  theme_FU() + 
+  geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = fu_col$red) + 
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = fu_col$blue, linewidth = 1) + 
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       y = "Improvement (Abs Bias)")
+
+print(p_abs)
+
+p_abs_CL <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = TRUECL)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "lightgreen", alpha = 0.3) +
+  geom_point(alpha = fu_alpha) +
+  theme_FU() + 
+  geom_vline(xintercept = median(IPRED_wide$TRUECL), linetype = "dashed", color = fu_col$red) + 
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = fu_col$blue, linewidth = 1) + 
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       y = "Improvement (Abs Bias)")
+
+print(p_abs_CL)
+
+p_abs_COV1 <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = TRUECOV1)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "lightgreen", alpha = 0.3) +
+  geom_point(alpha = fu_alpha) +
+  theme_FU() + 
+  geom_vline(xintercept = median(IPRED_wide$TRUECOV1), linetype = "dashed", color = fu_col$red) + 
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = fu_col$blue, linewidth = 1) + 
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       y = "Improvement (Abs Bias)")
+
+print(p_abs_COV1)
+
+p_abs_COV1 <- p_abs_COV1 + ylim(c(-100, 100))
+print(p_abs_COV1)
 
 
 # Distributions of PK parameters
+```
+
+
+# Estimated distributions of PK parameters
 ## CL
 ```{r fig.width=4, fig.height=8}
 
 p_CL <- ggplot(CL, aes(x = value)) +
-  geom_density() + 
+  geom_density(fill = fu_col$blue, alpha = fu_alpha) + 
 
-  geom_vline(xintercept = CL_median) +
+  geom_vline(xintercept = CL_median, color = fu_col$red) +
 
   facet_wrap(~ model_type, ncol = 1) +
   
   labs(
-    title = "Distribution of predicted CL by model type",
+    title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+    subtitle = "Distribution of predicted CL by model type",
     x = "Individual clearance",
     y = "Density"
   ) +
@@ -271,14 +396,15 @@ print(p_CL)
 ```{r fig.width=4, fig.height=8}
 
 p_V <- ggplot(V, aes(x = value)) +
-  geom_density() + 
+  geom_density(fill = fu_col$blue, alpha = fu_alpha) + 
 
-  geom_vline(xintercept = VC_median) +
+  geom_vline(xintercept = VC_median, color = fu_col$red) +
 
   facet_wrap(~ model_type, ncol = 1) +
   
   labs(
-    title = "Distribution of predicted V by model type",
+    title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+    subtitle = "Distribution of predicted V by model type",
     x = "Individual volume",
     y = "Density"
   ) +
@@ -291,12 +417,13 @@ print(p_V)
 ```{r fig.width=4, fig.height=4}
 
 p_COV2 <- ggplot(COV2, aes(x = value)) +
-  geom_density() + 
+  geom_density(fill = fu_col$blue, alpha = fu_alpha) + 
 
-  geom_vline(xintercept = COV2_center) +
+  geom_vline(xintercept = COV2_center, color = fu_col$red) +
   
   labs(
-    title = "Estimated value of missing covariate by FREM",
+    title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+    subtitle = "Estimated value of missing covariate by FREM",
     x = "Missing covariate",
     y = "Density"
   ) +

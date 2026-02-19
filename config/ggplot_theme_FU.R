@@ -9,6 +9,8 @@ fu_col <- list(
   red = "#813353"
 )
 
+fu_alpha <- 0.5
+
 # FU theme to be used with every ggplot2 (to be extended once I figure out how I like it)
 theme_FU <- function() {
   theme_bw() +
