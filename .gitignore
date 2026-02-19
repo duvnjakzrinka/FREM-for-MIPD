@@ -1,6 +1,9 @@
 # for now, ignore all the models created in artifacts, but once I know which scenarios to keep, I will also commit those
 /artifacts
 
+# logs
+/output/logs
+
 # data, tables, images and reports
 *.csv
 *.html
