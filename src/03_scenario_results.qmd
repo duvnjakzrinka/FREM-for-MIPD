@@ -3,14 +3,14 @@ title: "Scenario results"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: "Scenario number:"
-  scenario_source_file: "config/true_mod_params/44_cov_mean.R"
+  scenario_source_file: "config/true_mod_params/51_cov_mean.R"
   design_source_file: "config/study_design/01_q1d.R"
   conc_av: 0
 ---
 
 ```{r}
 # only during script development for dynamic execution:
-# params <- list(scenario_source_file = "config/true_mod_params/44_cov_mean.R",
+# params <- list(scenario_source_file = "config/true_mod_params/51_cov_-1.5sd.R",
 #               design_source_file = "config/study_design/01_q1d.R",
 #              conc_av = 0)
 ```
@@ -139,7 +139,8 @@ IPRED_wide <- all_data |>
     mutate(improvement_rel_bias = FEM_abs_rel_bias - FREM_abs_rel_bias,
            improvement_abs_bias = FEM_abs_bias - FREM_abs_bias) |>
     mutate(impr_rel_pos = improvement_rel_bias > 0,
-           impr_abs_pos = improvement_abs_bias > 0)
+           impr_abs_pos = improvement_abs_bias > 0) |>
+    mutate(COV2_est = COV2$value)
 
 IPRED_summary <- IPRED_wide |> 
   summarise(
@@ -362,13 +363,80 @@ p_abs_COV1 <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = TRUECOV1)) +
 
 print(p_abs_COV1)
 
-p_abs_COV1 <- p_abs_COV1 + ylim(c(-100, 100))
-print(p_abs_COV1)
-
-
-# Distributions of PK parameters
 ```
 
+# FREM estimated missing covariate
+```{r fig.width=4, fig.height=4}
+
+p_COV2 <- ggplot(IPRED_wide, aes(x = COV2_est)) +
+  geom_density(fill = fu_col$blue, alpha = fu_alpha) + 
+
+  geom_vline(xintercept = COV2_center, color = fu_col$red) +
+
+    annotate("text", x = COV2_center, y = Inf, label = "population median",
+           color = fu_col$red, angle = 90, vjust = -0.5, hjust = 1.1) +
+  
+  geom_vline(xintercept = median(IPRED_wide$COV2_est), linetype = "dashed", color = fu_col$red) + 
+  annotate("text", x = median(IPRED_wide$COV2_est), y = Inf, label = "simulated", 
+           color = fu_col$red, angle = 90, vjust = -0.5, hjust = 1.1) +
+
+  labs(
+    title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+    x = "FREM estimated missing covariate",
+    y = "Density"
+  ) +
+  theme_FU()
+
+print(p_COV2)
+```
+
+```{r}
+p_COV2_facet <- p_COV2 + facet_wrap(~ impr_rel_pos, labeller = as_labeller(c(`TRUE` = "Positive improvement", `FALSE` = "Negative improvement")))
+
+print(p_COV2_facet)
+```
+
+```{r}
+
+p_abs_COV2_est <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "lightgreen", alpha = 0.3) +
+  geom_point(alpha = 0.1) +
+  theme_FU() + 
+  geom_vline(xintercept = median(IPRED_wide$COV2_est), linetype = "dashed", color = fu_col$red) + 
+  annotate("text", x = median(IPRED_wide$COV2_est), y = Inf, label = "simulated", 
+           color = fu_col$red, angle = 90, vjust = -0.5, hjust = 1.1) +
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = fu_col$green) +
+  annotate("text", x = COV2_center, y = Inf, label = "population median",
+           color = fu_col$green, angle = 90, vjust = -0.5, hjust = 1.1) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = fu_col$blue, linewidth = 1) + 
+  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median improvement",
+           color = fu_col$blue, vjust = -0.5, hjust = -0.1) +
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       y = "Improvement in absolute bias")
+
+print(p_abs_COV2_est)
+
+# with COV1 color - one color per vertical position --> 
+p_abs_COV2_est <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est, color = TRUECOV1)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "lightgreen", alpha = 0.3) +
+  geom_point(alpha = 1) +
+  theme_FU() + 
+  scale_color_gradientn(colors = c("blue", "green", "yellow", "orange", "red")) +
+  geom_vline(xintercept = median(IPRED_wide$COV2_est), linetype = "dashed", color = fu_col$red) + 
+  annotate("text", x = median(IPRED_wide$COV2_est), y = Inf, label = "simulated", 
+           color = fu_col$red, angle = 90, vjust = -0.5, hjust = 1.1) +
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = fu_col$green) +
+  annotate("text", x = COV2_center, y = Inf, label = "population median",
+           color = fu_col$green, angle = 90, vjust = -0.5, hjust = 1.1) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = fu_col$blue, linewidth = 1) + 
+  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median improvement",
+           color = fu_col$blue, vjust = -0.5, hjust = -0.1) +
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       y = "Improvement in absolute bias")
+
+print(p_abs_COV2_est)
+
+```
 
 # Estimated distributions of PK parameters
 ## CL
@@ -411,23 +479,4 @@ p_V <- ggplot(V, aes(x = value)) +
   theme_FU()
 
 print(p_V)
-```
-
-# FREM estimated missing covariate
-```{r fig.width=4, fig.height=4}
-
-p_COV2 <- ggplot(COV2, aes(x = value)) +
-  geom_density(fill = fu_col$blue, alpha = fu_alpha) + 
-
-  geom_vline(xintercept = COV2_center, color = fu_col$red) +
-  
-  labs(
-    title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
-    subtitle = "Estimated value of missing covariate by FREM",
-    x = "Missing covariate",
-    y = "Density"
-  ) +
-  theme_FU()
-
-print(p_COV2)
 ```

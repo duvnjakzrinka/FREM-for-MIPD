@@ -38,6 +38,9 @@ true_raw <- read.table(
   header = T
 )
 
+true_raw <- true_raw |>
+  select(-c(ETA1, ETA2, RES)) # later do something with it
+
 kable(head(true_raw), caption = "True dataset")
 
 ```
