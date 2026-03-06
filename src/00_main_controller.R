@@ -20,6 +20,16 @@ init_logging()
 
 config <- read_yaml("config/run_control.yml")
 scenario_list <- config$scenario_to_run_no
+
+# If "all" is specified, fetch all scenario IDs from config/true_mod_params
+if (any(scenario_list == "all")) {
+  scenario_files <- list.files("config/true_mod_params", pattern = "^[0-9]+_.*\\.R$")
+  scenario_list <- unique(sub("^([0-9]+)_.*", "\\1", scenario_files))
+  # Sort numerically to run in order
+  scenario_list <- scenario_list[order(as.numeric(scenario_list))]
+  log_msg(paste("Expanded 'all' to scenarios:", paste(scenario_list, collapse = ", ")))
+}
+
 design <- config$design_to_run_no
 conc_av_list <- config$conc_av
 

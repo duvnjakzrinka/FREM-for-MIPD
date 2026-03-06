@@ -4,18 +4,21 @@
 # scenario_to_run_no: 
 #   - "01"
 #   - "02"
+# If "all" is specified, the controller will automatically fetch all scenario IDs from the config/true_mod_params directory and run them in order.
 # parts_to_run:
 #   - "results_analysis"
+#   - "all"
 
 design_to_run_no:
   - "01"
 scenario_to_run_no: 
-  - "124"
+  - "all"
 
 
   
 conc_av:
   - 0
+  - 1
 
 parts_to_run:
- - "all"
+ - "results_analysis"
