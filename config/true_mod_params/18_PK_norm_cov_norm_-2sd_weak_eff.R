@@ -1,6 +1,11 @@
 # Define scenario description
 scenario_description <- "weak effect"
 scenario_no <- "18"
+# variables that are different from the reference scenario 00_base.R
+variable_1 <- "PK_dist"
+variable_2 <- "CL_spread"
+variable_3 <- "VC_spread"
+variable_4 <- "COV2_CL_corr"
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h

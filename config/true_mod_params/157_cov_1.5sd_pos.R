@@ -1,6 +1,11 @@
 # Define scenario description
 scenario_description <- "cov1-2-opposite_cov_1.5sd"
 scenario_no <- "157"
+# variables that are different from the reference scenario 00_base.R
+variable_1 <- "COV2_missing_cat"
+variable_2 <- "COV2_CL_corr"
+variable_3 <- "COV2_VC_corr"
+variable_4 <- "COV1_VC_corr"
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h

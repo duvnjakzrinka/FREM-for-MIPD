@@ -1,6 +1,11 @@
 # Define scenario description
 scenario_description <- "cov_-0.75sd_IIV_20"
 scenario_no <- "122"
+# variables that are different from the reference scenario 00_base.R
+variable_1 <- "CL_spread"
+variable_2 <- "COV2_missing_cat"
+variable_3 <- NA
+variable_4 <- NA
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h

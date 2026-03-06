@@ -1,6 +1,11 @@
 # Define scenario description
 scenario_description <- "ruv80 cov_-2sd"
 scenario_no <- "99"
+# variables that are different from the reference scenario 00_base.R
+variable_1 <- "RUV_PK_cv"
+variable_2 <- NA
+variable_3 <- NA
+variable_4 <- NA
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h

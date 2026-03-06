@@ -1,6 +1,11 @@
 # Define scenario description
 scenario_description <- "corr_0.5"
 scenario_no <- "67"
+# variables that are different from the reference scenario 00_base.R
+variable_1 <- "COV1_COV2_corr"
+variable_2 <- NA
+variable_3 <- NA
+variable_4 <- NA
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h

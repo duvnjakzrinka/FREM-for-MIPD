@@ -1,6 +1,11 @@
 # Define scenario description
 scenario_description <- "mean"
 scenario_no <- "12"
+# variables that are different from the reference scenario 00_base.R
+variable_1 <- "PK_dist"
+variable_2 <- "CL_spread"
+variable_3 <- "VC_spread"
+variable_4 <- "COV2_missing_cat"
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h
