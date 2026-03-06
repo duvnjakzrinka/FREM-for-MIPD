@@ -170,13 +170,35 @@ IPRED_summary <- IPRED_wide |>
     CL_true_median = median(COV2$TRUECL)
   ) |>
   mutate(
+    # PK parameters
+    CL_median = CL_median,
+    VC_median = VC_median,
     PK_dist = PK_dist,
-    COV2_dist = COV2_dist,
     CL_spread = CL_spread,
+    VC_spread = VC_spread,
+    CL_VC_corr = CL_VC_corr,
+    # Covariate distributions
+    COV2_dist = COV2_dist,
+    COV2_center = COV2_center,
+    COV2_spread = COV2_spread,
     COV2_missing_cat = COV2_missing_cat,
-    COV2_CL_corr = COV2_CL_corr,
+    COV1_dist = COV1_dist,
+    COV1_center = COV1_center,
+    COV1_spread = COV1_spread,
+    # Correlations
     COV1_COV2_corr = COV1_COV2_corr,
-    RUV_PK_cv = RUV_PK_cv
+    COV2_CL_corr = COV2_CL_corr,
+    COV2_VC_corr = COV2_VC_corr,
+    COV1_VC_corr = COV1_VC_corr,
+    COV1_CL_corr = COV1_CL_corr,
+    # Residual variability
+    RUV_PK_cv = RUV_PK_cv,
+    RUV_COV2_sigma = RUV_COV2_sigma,
+    # Variables that differ from reference scenario 00_base.R
+    variable_1 = variable_1,
+    variable_2 = variable_2,
+    variable_3 = variable_3,
+    variable_4 = variable_4
   )
 
 kable(IPRED_summary, caption = "Summary statistics for IPRED improvement (FEM - FREM) in absolute relative bias and absolute bias")
