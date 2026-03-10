@@ -53,7 +53,7 @@ for (scenario_id in scenario_list) {
   # dynamically find the matching scenario script in the config folder
   scenario_config_path <- list.files(
     path = "config/true_mod_params/",
-    pattern = paste0(scenario_id, "_"),
+    pattern = paste0("^", scenario_id, "_"),  # ^ anchors to start of filename, preventing e.g. "1" matching "11_", "21_", etc.
     full.names = TRUE
   )
 
@@ -62,7 +62,7 @@ for (scenario_id in scenario_list) {
   # however each study design already contains sub-scenarios depending on the number of concentrations available
   design_config_path <- list.files(
     path = "config/study_design/",
-    pattern = paste0(design, "_"),
+    pattern = paste0("^", design, "_"),  # ^ anchors to start of filename
     full.names = TRUE
   )
   
