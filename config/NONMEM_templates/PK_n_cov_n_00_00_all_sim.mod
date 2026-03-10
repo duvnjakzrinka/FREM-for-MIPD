@@ -16,6 +16,11 @@ $PK
   V = THETA(2) + ETA(2)
   COV1 = THETA(3) + ETA(3)
 
+; calculate deviations in PK parameters from the typical values conditioned also on COV1
+  CONDETA1 = ETA(1) - (ETA(3) * (({{omega_CL_COV1_sim}}) / ({{omega_COV1_sim}})))
+  CONDETA2 = ETA(2) - (ETA(3) * (({{omega_VC_COV1_sim}}) / ({{omega_COV1_sim}})))
+
+
   S1 = V
 
 $THETA
@@ -34,6 +39,7 @@ $ERROR
   IF (FREMTYPE.EQ.0) THEN
   IPRED = F
   Y = IPRED * (1 + EPS(1))
+  PKRES = DV - IPRED
   END IF
 
 
@@ -45,4 +51,4 @@ $ERROR
 
 $SIMULATION (123) ONLYSIMULATION NSUBPROBLEMS=1
 
-$TABLE ID TIME EVID AMT DV FREMTYPE IPRED CL V COV1 COV2 MDV NOAPPEND NOPRINT ONEHEADER FILE={{scaffold_data_no}}_sim.tab
+$TABLE ID TIME EVID AMT DV FREMTYPE IPRED CL V COV1 COV2 CONDETA1 CONDETA2 PKRES MDV NOAPPEND NOPRINT ONEHEADER FILE={{scaffold_data_no}}_sim.tab

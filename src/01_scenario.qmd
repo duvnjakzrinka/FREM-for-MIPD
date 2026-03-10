@@ -3,14 +3,14 @@ title: "Scenario definition"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: 
-  scenario_source_file: "config/true_mod_params/04_poster_org.R"
+  scenario_source_file: "config/true_mod_params/78_iiv_20.R"
   design_source_file: "config/study_design/01_q1d.R"
 ---
 
 ```{r}
 #only during script development for dynamic execution:
-# params <- list(scenario_source_file = "config/true_mod_params/04_poster_org.R",
-#               design_source_file = "config/study_design/01_q1d.R")
+# params <- list(scenario_source_file = "config/true_mod_params/78_iiv_20.R",
+#              design_source_file = "config/study_design/01_q1d.R")
 ```
 
 ```{r}
@@ -228,6 +228,11 @@ kable(as.data.frame(cond$conditional_cov), digits = 4, caption = "Conditional co
 kable(as.data.frame(t(cond$coefficients)), digits = 4, caption = "Covariate-parameter coeficcients (slopes)")
 
 omega_block_sim <- paste(as.numeric(cond$conditional_cov[upper.tri(cond$conditional_cov, diag = TRUE)]), collapse = " ")
+
+omega_COV1_sim <- as.numeric(cond$conditional_cov["COV1", "COV1"])
+omega_CL_COV1_sim <- as.numeric(cond$conditional_cov["CL", "COV1"])
+omega_VC_COV1_sim <- as.numeric(cond$conditional_cov["VC", "COV1"])
+
 ```
 
 
@@ -290,20 +295,23 @@ write.csv(scaffold_data, file = here(paste0("artifacts/data/scaffold_data_", sca
 # Generate NONMEM code
 ```{r}
 # load tempaltes based on distributional assumptions
-temp_NM_sim <- case_when(
-  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_all_sim.mod")),
-  PK_dist == "norm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_all_sim.mod"))
-)
+temp_NM_sim <- if (PK_dist == "lognorm" & COV2_dist == "norm") {
+  readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_all_sim.mod"))
+} else if (PK_dist == "norm" & COV2_dist == "norm") {
+  readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_all_sim.mod"))
+}
 
-temp_NM_FREM <- case_when(
-  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FREM.mod")),
-  PK_dist == "norm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FREM.mod"))
-)
+temp_NM_FREM <- if (PK_dist == "lognorm" & COV2_dist == "norm") {
+  readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FREM.mod"))
+} else if (PK_dist == "norm" & COV2_dist == "norm") {
+  readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FREM.mod"))
+}
 
-temp_NM_FEM <- case_when(
-  PK_dist == "lognorm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FEM.mod")),
-  PK_dist == "norm" & COV2_dist == "norm" ~ readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FEM.mod"))
-)
+temp_NM_FEM <- if (PK_dist == "lognorm" & COV2_dist == "norm") {
+  readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FEM.mod"))
+} else if (PK_dist == "norm" & COV2_dist == "norm") {
+  readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FEM.mod"))
+}
 ```
 
 ```{r}
