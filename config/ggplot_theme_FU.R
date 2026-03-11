@@ -19,3 +19,41 @@ theme_FU <- function() {
       #accent = fu_col$orange
     )
 }
+
+# --- Labels for axis titles (change here to update all plots) ---
+
+# 03_scenario_results labels (per-scenario analysis)
+label_improvement_abs_bias <- "Difference in absolute bias \n(FEM - FREM) [mg/L]"
+label_improvement_rel_bias <- "Difference in relative bias \n(FEM - FREM) [% points]"
+label_true_value           <- "True concentration [mg/L]"
+label_TRUECL               <- "True clearance [L/h]"
+label_CONDETA1             <- "True random deviation in CL [mg/L]"
+label_TRUECOV1             <- "Observed covariate 1 value"
+label_COV2_est             <- "FREM estimated missing covariate"
+label_FEM_rel_bias         <- "FEM relative bias [%]"
+label_FREM_rel_bias        <- "FREM relative bias [%]"
+label_FEM_abs_rel_bias     <- "FEM absolute relative bias [%]"
+label_FREM_abs_rel_bias    <- "FREM absolute relative bias [%]"
+label_CL_individual        <- "Individual clearance [L/h]"
+label_V_individual         <- "Individual volume of distribution [L]"
+
+# 05_results_all_plots labels (cross-scenario comparison)
+label_median_improvement_rel_bias <- "Median difference in relative bias\n(FEM - FREM) [% points]"
+label_median_improvement_abs_bias <- "Median difference in absolute bias \n(FEM - FREM) [mg/L]"
+label_prop_pos_rel_bias           <- "Proportion with positive difference, %"
+label_prop_pos_abs_bias           <- "Proportion with positive difference, %"
+label_CL_spread                   <- "Total IIV in CL expressed as CV, %"
+label_COV2_CL_corr                <- "Correlation COV2-CL"
+label_COV1_COV2_corr              <- "Correlation COV1-COV2"
+label_RUV_PK_cv                   <- "Residual variability expressed as CV, %"
+label_COV2_missing_cat            <- "Missing covariate category"
+
+# --- Colors for improvement background regions ---
+impr_pos_fill  <- "lightgreen"   # fill for positive improvement region
+impr_pos_alpha <- 0.1
+impr_neg_fill  <- "red"          # fill for negative improvement region
+impr_neg_alpha <- 0.1
+
+# --- Alpha for points in improvement scatter plots ---
+impr_point_alpha <- 0.2
+

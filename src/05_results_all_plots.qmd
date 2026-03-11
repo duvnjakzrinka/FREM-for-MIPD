@@ -1,0 +1,541 @@
+---
+title: "Results summary from all scenarios - plots"
+---
+
+```{r}
+library(here)
+library(knitr)
+library(dplyr)
+library(ggplot2)
+source(here("config/ggplot_theme_FU.R"))
+source(here("src/utils_filter_relevant_scenarios.r"))
+```
+
+```{r}
+combined_results <- read.csv(here("output/tables/summary_scenario_results.csv"))
+
+combined_results_a_priori   <- combined_results |> filter(avilable_concentrations == 0)
+combined_results_a_post_1   <- combined_results |> filter(avilable_concentrations == 1)
+combined_results_a_post_2   <- combined_results |> filter(avilable_concentrations == 2)
+```
+
+# Relative bias improvement plots
+
+## A priori
+
+### IIV impact (CL_spread)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "CL_spread"),
+  aes(x = CL_spread, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_CL_spread, y = label_median_improvement_rel_bias,
+       title = "A priori — Impact of IIV in CL") +
+  theme_FU()
+
+print(p)
+```
+
+### COV2-CL correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "COV2_CL_corr"),
+  aes(x = COV2_CL_corr, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_CL_corr, y = label_median_improvement_rel_bias,
+       title = "A priori — Impact of COV2-CL correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### COV1-COV2 correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "COV1_COV2_corr"),
+  aes(x = COV1_COV2_corr, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV1_COV2_corr, y = label_median_improvement_rel_bias,
+       title = "A priori — Impact of COV1-COV2 correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### Residual variability (RUV_PK_cv)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "RUV_PK_cv"),
+  aes(x = RUV_PK_cv, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_RUV_PK_cv, y = label_median_improvement_rel_bias,
+       title = "A priori — Impact of residual variability") +
+  theme_FU()
+
+print(p)
+```
+
+### Missing covariate category (COV2_missing_cat)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "COV2_missing_cat"),
+  aes(x = factor(COV2_missing_cat), y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
+  labs(x = label_COV2_missing_cat, y = label_median_improvement_rel_bias,
+       title = "A priori — Impact of missing covariate category") +
+  theme_FU()
+
+print(p)
+```
+
+## A posteriori (1 concentration)
+
+### IIV impact (CL_spread)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "CL_spread"),
+  aes(x = CL_spread, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_CL_spread, y = label_median_improvement_rel_bias,
+       title = "A posteriori (1 conc.) — Impact of IIV in CL") +
+  theme_FU()
+
+print(p)
+```
+
+### COV2-CL correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "COV2_CL_corr"),
+  aes(x = COV2_CL_corr, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_CL_corr, y = label_median_improvement_rel_bias,
+       title = "A posteriori (1 conc.) — Impact of COV2-CL correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### COV1-COV2 correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "COV1_COV2_corr"),
+  aes(x = COV1_COV2_corr, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV1_COV2_corr, y = label_median_improvement_rel_bias,
+       title = "A posteriori (1 conc.) — Impact of COV1-COV2 correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### Residual variability (RUV_PK_cv)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "RUV_PK_cv"),
+  aes(x = RUV_PK_cv, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_RUV_PK_cv, y = label_median_improvement_rel_bias,
+       title = "A posteriori (1 conc.) — Impact of residual variability") +
+  theme_FU()
+
+print(p)
+```
+
+### Missing covariate category (COV2_missing_cat)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "COV2_missing_cat"),
+  aes(x = factor(COV2_missing_cat), y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
+  labs(x = label_COV2_missing_cat, y = label_median_improvement_rel_bias,
+       title = "A posteriori (1 conc.) — Impact of missing covariate category") +
+  theme_FU()
+
+print(p)
+```
+
+## A posteriori (2 concentrations)
+
+### IIV impact (CL_spread)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "CL_spread"),
+  aes(x = CL_spread, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_CL_spread, y = label_median_improvement_rel_bias,
+       title = "A posteriori (2 conc.) — Impact of IIV in CL") +
+  theme_FU()
+
+print(p)
+```
+
+### COV2-CL correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "COV2_CL_corr"),
+  aes(x = COV2_CL_corr, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_CL_corr, y = label_median_improvement_rel_bias,
+       title = "A posteriori (2 conc.) — Impact of COV2-CL correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### COV1-COV2 correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "COV1_COV2_corr"),
+  aes(x = COV1_COV2_corr, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV1_COV2_corr, y = label_median_improvement_rel_bias,
+       title = "A posteriori (2 conc.) — Impact of COV1-COV2 correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### Residual variability (RUV_PK_cv)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "RUV_PK_cv"),
+  aes(x = RUV_PK_cv, y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_RUV_PK_cv, y = label_median_improvement_rel_bias,
+       title = "A posteriori (2 conc.) — Impact of residual variability") +
+  theme_FU()
+
+print(p)
+```
+
+### Missing covariate category (COV2_missing_cat)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "COV2_missing_cat"),
+  aes(x = factor(COV2_missing_cat), y = median_improvement_rel_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
+  labs(x = label_COV2_missing_cat, y = label_median_improvement_rel_bias,
+       title = "A posteriori (2 conc.) — Impact of missing covariate category") +
+  theme_FU()
+
+print(p)
+```
+
+
+# Absolute bias improvement plots
+
+## A priori
+
+### IIV impact (CL_spread)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "CL_spread"),
+  aes(x = CL_spread, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_CL_spread, y = label_median_improvement_abs_bias,
+       title = "A priori — Impact of IIV in CL") +
+  theme_FU()
+
+print(p)
+```
+
+### COV2-CL correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "COV2_CL_corr"),
+  aes(x = COV2_CL_corr, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_CL_corr, y = label_median_improvement_abs_bias,
+       title = "A priori — Impact of COV2-CL correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### COV1-COV2 correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "COV1_COV2_corr"),
+  aes(x = COV1_COV2_corr, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV1_COV2_corr, y = label_median_improvement_abs_bias,
+       title = "A priori — Impact of COV1-COV2 correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### Residual variability (RUV_PK_cv)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "RUV_PK_cv"),
+  aes(x = RUV_PK_cv, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_RUV_PK_cv, y = label_median_improvement_abs_bias,
+       title = "A priori — Impact of residual variability") +
+  theme_FU()
+
+print(p)
+```
+
+### Missing covariate category (COV2_missing_cat)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_priori, "COV2_missing_cat"),
+  aes(x = factor(COV2_missing_cat), y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
+  labs(x = label_COV2_missing_cat, y = label_median_improvement_abs_bias,
+       title = "A priori — Impact of missing covariate category") +
+  theme_FU()
+
+print(p)
+```
+
+## A posteriori (1 concentration)
+
+### IIV impact (CL_spread)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "CL_spread"),
+  aes(x = CL_spread, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_CL_spread, y = label_median_improvement_abs_bias,
+       title = "A posteriori (1 conc.) — Impact of IIV in CL") +
+  theme_FU()
+
+print(p)
+```
+
+### COV2-CL correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "COV2_CL_corr"),
+  aes(x = COV2_CL_corr, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_CL_corr, y = label_median_improvement_abs_bias,
+       title = "A posteriori (1 conc.) — Impact of COV2-CL correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### COV1-COV2 correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "COV1_COV2_corr"),
+  aes(x = COV1_COV2_corr, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV1_COV2_corr, y = label_median_improvement_abs_bias,
+       title = "A posteriori (1 conc.) — Impact of COV1-COV2 correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### Residual variability (RUV_PK_cv)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "RUV_PK_cv"),
+  aes(x = RUV_PK_cv, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_RUV_PK_cv, y = label_median_improvement_abs_bias,
+       title = "A posteriori (1 conc.) — Impact of residual variability") +
+  theme_FU()
+
+print(p)
+```
+
+### Missing covariate category (COV2_missing_cat)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_1, "COV2_missing_cat"),
+  aes(x = factor(COV2_missing_cat), y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
+  labs(x = label_COV2_missing_cat, y = label_median_improvement_abs_bias,
+       title = "A posteriori (1 conc.) — Impact of missing covariate category") +
+  theme_FU()
+
+print(p)
+```
+
+## A posteriori (2 concentrations)
+
+### IIV impact (CL_spread)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "CL_spread"),
+  aes(x = CL_spread, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_CL_spread, y = label_median_improvement_abs_bias,
+       title = "A posteriori (2 conc.) — Impact of IIV in CL") +
+  theme_FU()
+
+print(p)
+```
+
+### COV2-CL correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "COV2_CL_corr"),
+  aes(x = COV2_CL_corr, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_CL_corr, y = label_median_improvement_abs_bias,
+       title = "A posteriori (2 conc.) — Impact of COV2-CL correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### COV1-COV2 correlation
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "COV1_COV2_corr"),
+  aes(x = COV1_COV2_corr, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV1_COV2_corr, y = label_median_improvement_abs_bias,
+       title = "A posteriori (2 conc.) — Impact of COV1-COV2 correlation") +
+  theme_FU()
+
+print(p)
+```
+
+### Residual variability (RUV_PK_cv)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "RUV_PK_cv"),
+  aes(x = RUV_PK_cv, y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_RUV_PK_cv, y = label_median_improvement_abs_bias,
+       title = "A posteriori (2 conc.) — Impact of residual variability") +
+  theme_FU()
+
+print(p)
+```
+
+### Missing covariate category (COV2_missing_cat)
+```{r}
+p <- ggplot(
+  data = only_vars(combined_results_a_post_2, "COV2_missing_cat"),
+  aes(x = factor(COV2_missing_cat), y = median_improvement_abs_bias)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
+  labs(x = label_COV2_missing_cat, y = label_median_improvement_abs_bias,
+       title = "A posteriori (2 conc.) — Impact of missing covariate category") +
+  theme_FU()
+
+print(p)
+```
