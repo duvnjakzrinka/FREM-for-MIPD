@@ -220,9 +220,26 @@ if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
       input = "src/04_results_all.qmd",
       output_file = "04_results_all.html"
     )
-    log_msg("Final synthesis completed.")
+    log_msg("Final synthesis completed - csv. file generated.")
   }, error = function(e) {
-    log_msg(paste("Error in Step 7 (Final Synthesis):", e$message), type = "ERROR")
+    log_msg(paste("Error in Step 7 (Final Synthesis - CSV):", e$message), type = "ERROR")
+  })
+}
+
+######################################
+### SCRIPT 5 ###
+# synthesis of results across scenarios - plots
+if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+  log_msg(paste("Step 8: Running final synthesis (05_results_all_plots.qmd)"))
+
+  tryCatch({
+    quarto_render(
+      input = "src/05_results_all_plots.qmd",
+      output_file = "05_results_all_plots.html"
+    )
+    log_msg("Final synthesis completed - plots generated.")
+  }, error = function(e) {
+    log_msg(paste("Error in Step 7 (Final Synthesis - Plots):", e$message), type = "ERROR")
   })
 }
 
