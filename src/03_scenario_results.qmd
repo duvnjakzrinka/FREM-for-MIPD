@@ -5,7 +5,7 @@ params:
   subtitle: "Scenario number:"
   scenario_source_file: "config/true_mod_params/00_base.R"
   design_source_file: "config/study_design/01_q1d.R"
-  conc_av: 0
+  conc_av: 1
 ---
 
 # Bias equations
@@ -38,9 +38,9 @@ $$\text{improvement\_abs\_bias} = \text{FEM\_abs\_bias} - \text{FREM\_abs\_bias}
 
 ```{r}
 # only during script development for dynamic execution:
-# params <- list(scenario_source_file = "config/true_mod_params/78_iiv_20.R",
- #              design_source_file = "config/study_design/01_q1d.R",
- #             conc_av = 0)
+# params <- list(scenario_source_file = "config/true_mod_params/00_base.R",
+#               design_source_file = "config/study_design/01_q1d.R",
+#              conc_av = 0)
 ```
 
 ```{r}
@@ -565,11 +565,9 @@ p_COV2 <- ggplot(IPRED_wide, aes(x = COV2_est)) +
            color = fu_col$green, angle = 90, vjust = 1.5, hjust = -0.1) +
   annotate("text", x = COV2_center, y = -Inf, label = "median",
            color = fu_col$green, angle = 90, vjust = -0.5, hjust = -0.1) +
-  geom_vline(xintercept = median(IPRED_wide$COV2_est), linetype = "dashed", color = fu_col$red) + 
-  annotate("text", x = median(IPRED_wide$COV2_est), y = -Inf, label = "simulated",
+  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = fu_col$red) + 
+             annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
            color = fu_col$red, angle = 90, vjust = 1.5, hjust = -0.1) +
-  annotate("text", x = median(IPRED_wide$COV2_est), y = -Inf, label = "median",
-           color = fu_col$red, angle = 90, vjust = -0.5, hjust = -0.1) +
   labs(
     title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
     x = label_COV2_est,
@@ -592,11 +590,9 @@ p_abs_COV2_est <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est)
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_point(alpha = impr_point_alpha) +
-  geom_vline(xintercept = median(IPRED_wide$COV2_est), linetype = "dashed", color = fu_col$red) + 
-  annotate("text", x = median(IPRED_wide$COV2_est), y = -Inf, label = "simulated",
+  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = fu_col$red) + 
+             annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
            color = fu_col$red, angle = 90, vjust = 1.5, hjust = -0.1) +
-  annotate("text", x = median(IPRED_wide$COV2_est), y = -Inf, label = "median",
-           color = fu_col$red, angle = 90, vjust = -0.5, hjust = -0.1) +
   geom_vline(xintercept = COV2_center, linetype = "dashed", color = fu_col$green) +
   annotate("text", x = COV2_center, y = -Inf, label = "population",
            color = fu_col$green, angle = 90, vjust = 1.5, hjust = -0.1) +
@@ -621,11 +617,9 @@ p_abs_COV2_est_COV1 <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_point(alpha = 1) +
   scale_color_gradientn(colors = c("blue", "green", "yellow", "orange", "red")) +
-  geom_vline(xintercept = median(IPRED_wide$COV2_est), linetype = "dashed", color = fu_col$red) + 
-  annotate("text", x = median(IPRED_wide$COV2_est), y = -Inf, label = "simulated",
+  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = fu_col$red) + 
+             annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
            color = fu_col$red, angle = 90, vjust = 1.5, hjust = -0.1) +
-  annotate("text", x = median(IPRED_wide$COV2_est), y = -Inf, label = "median",
-           color = fu_col$red, angle = 90, vjust = -0.5, hjust = -0.1) +
   geom_vline(xintercept = COV2_center, linetype = "dashed", color = fu_col$green) +
   annotate("text", x = COV2_center, y = -Inf, label = "population",
            color = fu_col$green, angle = 90, vjust = 1.5, hjust = -0.1) +
@@ -650,11 +644,9 @@ p_abs_COV2_est_ETA <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_point(alpha = 0.5) +
   scale_color_gradientn(colors = c("blue", "green", "yellow", "orange", "red")) +
-  geom_vline(xintercept = median(IPRED_wide$COV2_est), linetype = "dashed", color = fu_col$red) + 
-  annotate("text", x = median(IPRED_wide$COV2_est), y = -Inf, label = "simulated",
+  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = fu_col$red) + 
+             annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
            color = fu_col$red, angle = 90, vjust = 1.5, hjust = -0.1) +
-  annotate("text", x = median(IPRED_wide$COV2_est), y = -Inf, label = "median",
-           color = fu_col$red, angle = 90, vjust = -0.5, hjust = -0.1) +
   geom_vline(xintercept = COV2_center, linetype = "dashed", color = fu_col$green) +
   annotate("text", x = COV2_center, y = -Inf, label = "population",
            color = fu_col$green, angle = 90, vjust = 1.5, hjust = -0.1) +

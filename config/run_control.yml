@@ -11,14 +11,15 @@
 
 design_to_run_no:
   - "01"
-scenario_to_run_no: 
-  - "all"
-
-
   
+scenario_to_run_no: 
+  - "00"
+
 conc_av:
   - 0
   - 1
+  - 2
 
 parts_to_run:
  - "results_analysis"
+
