@@ -1,6 +1,9 @@
 library(yaml)
 library(quarto)
 library(here)
+library(future)
+library(furrr)
+
 source("src/utils_execute_NONMEM.R")
 source("src/utils_setup.R")
 source("src/utils_logging.R")
@@ -58,9 +61,29 @@ log_msg(paste("Run started. Logs (if errors occur) will be saved to:", log_file_
 log_msg(paste("Scenarios to run:", paste(scenario_list, collapse = ", ")))
 log_msg(paste("Parts to run:", paste(parts_to_run, collapse = ", ")))
 
+# -------------------------------------------------------------------------
+# PARALLEL CONFIGURATION
+# -------------------------------------------------------------------------
+if (!is.null(config$execution) && config$execution$parallel == TRUE) {
+  threads <- config$execution$threads
+  if (threads == "auto") {
+    num_workers <- future::availableCores() - 1
+    if(num_workers < 1) num_workers <- 1
+  } else {
+    num_workers <- as.numeric(threads)
+  }
+  plan(multisession, workers = num_workers)
+  log_msg(paste("Parallel execution enabled with", num_workers, "workers."))
+} else {
+  plan(sequential)
+  log_msg("Sequential execution enabled.")
+}
 
-# Execute scenarios sequentially
-for (scenario_id in scenario_list) {
+# -------------------------------------------------------------------------
+# SCENARIO EXECUTION (Steps 1-6)
+# -------------------------------------------------------------------------
+
+run_single_scenario <- function(scenario_id) {
   
   log_msg(paste("--------------------------------------------------"))
   log_msg(paste("Starting Scenario ID:", scenario_id))
@@ -86,7 +109,7 @@ for (scenario_id in scenario_list) {
   ######################################
   ### SCRIPT 1 ###
   ### creates the model code and scaffold dataset
-  if ("all" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
     tryCatch({
       log_msg(paste("Step 1: Running 01_scenario.qmd for Scenario", scenario_id))
       
@@ -109,7 +132,7 @@ for (scenario_id in scenario_list) {
   ######################################
   ### DATA SIMULATION ###
 
-  if ("all" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
     tryCatch({
       log_msg(paste("Step 2: Running Data Simulation (NONMEM) for Scenario", scenario_id))
       
@@ -130,7 +153,7 @@ for (scenario_id in scenario_list) {
   ######################################
   ### SCRIPT 2 ###
   # true dataset postprocessing
-  if ("all" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
     tryCatch({
       log_msg(paste("Step 3: Running 02_scenario_data.qmd for Scenario", scenario_id))
       
@@ -154,7 +177,7 @@ for (scenario_id in scenario_list) {
   ######################################
   ### FREM PREDICTION ###
 
-  if ("all" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
     log_msg(paste("Step 4: Starting FREM Predictions for Scenario", scenario_id))
     for (conc_av in conc_av_list) {
       tryCatch({
@@ -176,7 +199,7 @@ for (scenario_id in scenario_list) {
   ######################################
   ### FEM PREDICTION ###
 
-  if ("all" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
     log_msg(paste("Step 5: Starting FEM Predictions for Scenario", scenario_id))
     for (conc_av in conc_av_list) {
       tryCatch({
@@ -196,7 +219,7 @@ for (scenario_id in scenario_list) {
   ######################################
   ### SCRIPT 3 ###
   # results processing for one scenario and subscenario
-  if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
     log_msg(paste("Step 6: Running 03_scenario_results.qmd for Scenario", scenario_id))
     for (conc_av in conc_av_list) {
       tryCatch({
@@ -227,10 +250,19 @@ for (scenario_id in scenario_list) {
 }
 
 
+# Execute scenarios sequentially or in parallel
+if (!is.null(config$execution) && config$execution$parallel == TRUE) {
+  future_walk(scenario_list, run_single_scenario, .options = furrr_options(seed = TRUE))
+} else {
+  for (scenario_id in scenario_list) {
+    run_single_scenario(scenario_id)
+  }
+}
+
 ######################################
 ### SCRIPT 4 ###
 # synthesis of results across scenarios
-if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run || "results_summary" %in% parts_to_run) {
   log_msg(paste("Step 7: Running final synthesis (04_results_all.qmd)"))
   tryCatch({
     quarto_render(
@@ -246,7 +278,7 @@ if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
 ######################################
 ### SCRIPT 5 ###
 # synthesis of results across scenarios - plots
-if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run || "results_summary" %in% parts_to_run) {
   log_msg(paste("Step 8: Running final synthesis (05_results_all_plots.qmd)"))
 
   tryCatch({

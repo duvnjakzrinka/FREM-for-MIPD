@@ -32,8 +32,27 @@ The project is strictly organized into four main directories representing the wo
 
 ### 1. `config/`
 Contains configuration files that define the global parameters for the simulation.
-* `run_control.yml`: The primary configuration file determining which scenario to run and which parts of the workflow to run.
-* `true_mod_params`: Folder that contains one file per scenario in which PK model parameters are defined. The name of each file starts with a number, followed by _ and a scenario name
+* `run_control.yml`: The primary central configuration file determining execution behavior:
+  * **`parts_to_run`**: Defines the workflow steps to execute (`results_production`, `results_analysis`, `results_summary` or `all`).
+  * **`execution`**: Configures multi-threading parameters (`parallel: TRUE` and `threads: "auto"`).
+  * **Scenario Generator**: The `generate_scenarios` and `scenario_grid` sections allow dynamically expanding a single base scenario into comprehensive combinations to run.
+* `true_mod_params`: Folder containing PK model parameter configurations. When dynamically generated, files employ a 5-digit binary prefix naming convention (e.g. `11000___cov2_-2p0...R`) indicating combinations of specific continuous variable modifications (e.g. `COV2_missing_val`, `COV1_COV2_corr`, `COV2_CL_corr`, `CL_spread`, `RUV_PK_cv`).
+
+---
+
+## ⚙️ Running and Generating Scenarios
+
+The workflow integrates a batch generator and parallel sequence runner configured directly via `config/run_control.yml`:
+
+1. **Grid Generation**: To explore multiple iterations automatically, set `generate_scenarios: TRUE` and define `scenario_grid` boundaries. The system will load the mapped `base_file`, interpolate variable sequences (`min`, `max`, `length_out`), flag subsets iteratively, and populate `config/true_mod_params/` with expanded combinations tagged via 5-digit binary prefixes assigning mapping rules for plotting arrays.
+2. **Execution Steps** (`parts_to_run`):
+   - `results_production`: Generates specific scaffold templates, simulates True Datasets in NONMEM, runs FFEM/FREM models, and records single-scenario evaluation metrics (up to `03_scenario_results.qmd`). Skips final global compilations.
+   - `results_summary`: Skips individual scenario derivations entirely and quickly extracts finished metadata combinations to stitch aggregated files into cross-surface topographies and overall metrics (`04_results_all.qmd` & `05_results_all_plots.qmd`).
+   - `results_analysis`: Generates single-scenario individual evaluations (`03...`) alongside full-group scenario overviews (`04...` and `05...`).
+   - `all`: Executes the complete pipeline sequentially and/or parallelized.
+3. **Multithread Parallelization**: You can run heavily loaded scenario generations simultaneously mapping in parallel by modifying the `execution` block. Set `parallel: TRUE` and `threads: "auto"` (which spares 1 core from total available cores to maintain system stability). This deploys background processing sessions, queuing up results until all scenario generations and model estimations clear safely.
+
+---
 
 ### 2. `src/`
 Contains all the R scripts and Quarto markdown (`.qmd`) files that drive the analysis.
