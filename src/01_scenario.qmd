@@ -65,7 +65,7 @@ The following parameters were defined for the **`r scenario_description`** scena
 
 - Center: `r COV2_center`
 - Spread: `r COV2_spread`
-- Value to be made missing (from teh center of random variable): `r COV2_missing_cat`.
+- Value to be made missing (from the center of random variable): `r COV2_missing_val` standard deviations.
 - Correlation with CL: `r COV2_CL_corr*100`%
 - Correlation with VC: `r COV2_VC_corr*100`%
 - Correlation between covariates (COV1–COV2): `r COV1_COV2_corr*100`%
@@ -124,21 +124,7 @@ COV2_mean <- ifelse(COV2_dist == "lognorm", # for lognorm, sampling from distrib
 COV1_COV2_cov <- trans_corr_to_cov(COV1_COV2_corr, COV1_var, COV2_var)
 
 # eta value to be conditioned on
-COV2_cond <- case_when(
-  COV2_missing_cat == "mean" ~ COV2_center,
-  COV2_missing_cat == "+0.5sd" ~ COV2_center + 0.5 * sqrt(COV2_var),
-  COV2_missing_cat == "+0.75sd" ~ COV2_center + 0.75 * sqrt(COV2_var),
-  COV2_missing_cat == "+1sd" ~ COV2_center + 1 * sqrt(COV2_var), # 2.5th percentile
-  COV2_missing_cat == "+1.5sd" ~ COV2_center + 1.5 * sqrt(COV2_var),
-  COV2_missing_cat == "+1.75sd" ~ COV2_center + 1.75 * sqrt(COV2_var),
-  COV2_missing_cat == "+2sd"  ~ COV2_center + 2 * sqrt(COV2_var),
-  COV2_missing_cat == "-0.5sd" ~ COV2_center - 0.5 * sqrt(COV2_var),
-  COV2_missing_cat == "-0.75sd" ~ COV2_center - 0.75 * sqrt(COV2_var),
-  COV2_missing_cat == "-1sd" ~ COV2_center - 1 * sqrt(COV2_var), # 2.5th percentile
-  COV2_missing_cat == "-1.5sd" ~ COV2_center - 1.5 * sqrt(COV2_var),
-  COV2_missing_cat == "-1.75sd" ~ COV2_center - 1.75 * sqrt(COV2_var),
-  COV2_missing_cat == "-2sd"  ~ COV2_center - 2 * sqrt(COV2_var)
-)
+COV2_cond <- COV2_center + COV2_missing_val * sqrt(COV2_var)
 
 COV2_missing_value <- ifelse(COV2_dist == "lognorm",
                              COV2_center * exp(COV2_cond), # transform from eta to covariate scale

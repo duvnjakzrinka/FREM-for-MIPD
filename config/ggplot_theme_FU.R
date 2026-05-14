@@ -46,7 +46,7 @@ label_CL_spread                   <- "Total IIV in CL expressed as CV, %"
 label_COV2_CL_corr                <- "Correlation COV2-CL"
 label_COV1_COV2_corr              <- "Correlation COV1-COV2"
 label_RUV_PK_cv                   <- "Residual variability expressed as CV, %"
-label_COV2_missing_cat            <- "Missing covariate category"
+label_COV2_missing_val            <- "Missing covariate value (SD from mean)"
 
 # --- Colors for improvement background regions ---
 impr_pos_fill  <- "lightgreen"   # fill for positive improvement region

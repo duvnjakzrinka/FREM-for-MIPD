@@ -207,7 +207,7 @@ IPRED_summary <- IPRED_wide |>
     COV2_dist = COV2_dist,
     COV2_center = COV2_center,
     COV2_spread = COV2_spread,
-    COV2_missing_cat = COV2_missing_cat,
+    COV2_missing_val = COV2_missing_val,
     COV1_dist = COV1_dist,
     COV1_center = COV1_center,
     COV1_spread = COV1_spread,

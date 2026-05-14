@@ -91,17 +91,19 @@ p <- ggplot(
 print(p)
 ```
 
-### Missing covariate category (COV2_missing_cat)
+
+### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "COV2_missing_cat"),
-  aes(x = factor(COV2_missing_cat), y = median_improvement_rel_bias)) +
+  data = only_vars(combined_results_a_priori, "COV2_missing_val"),
+  aes(x = COV2_missing_val, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
-  labs(x = label_COV2_missing_cat, y = label_median_improvement_rel_bias,
-       title = "A priori — Impact of missing covariate category") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_missing_val, y = label_median_improvement_rel_bias,
+       title = "A priori — Impact of missing covariate value") +
   theme_FU()
 
 print(p)
@@ -177,17 +179,19 @@ p <- ggplot(
 print(p)
 ```
 
-### Missing covariate category (COV2_missing_cat)
+
+### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "COV2_missing_cat"),
-  aes(x = factor(COV2_missing_cat), y = median_improvement_rel_bias)) +
+  data = only_vars(combined_results_a_post_1, "COV2_missing_val"),
+  aes(x = COV2_missing_val, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
-  labs(x = label_COV2_missing_cat, y = label_median_improvement_rel_bias,
-       title = "A posteriori (1 conc.) — Impact of missing covariate category") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_missing_val, y = label_median_improvement_rel_bias,
+       title = "A posteriori (1 conc.) — Impact of missing covariate value") +
   theme_FU()
 
 print(p)
@@ -263,17 +267,19 @@ p <- ggplot(
 print(p)
 ```
 
-### Missing covariate category (COV2_missing_cat)
+
+### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "COV2_missing_cat"),
-  aes(x = factor(COV2_missing_cat), y = median_improvement_rel_bias)) +
+  data = only_vars(combined_results_a_post_2, "COV2_missing_val"),
+  aes(x = COV2_missing_val, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
-  labs(x = label_COV2_missing_cat, y = label_median_improvement_rel_bias,
-       title = "A posteriori (2 conc.) — Impact of missing covariate category") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_missing_val, y = label_median_improvement_rel_bias,
+       title = "A posteriori (2 conc.) — Impact of missing covariate value") +
   theme_FU()
 
 print(p)
@@ -352,17 +358,18 @@ p <- ggplot(
 print(p)
 ```
 
-### Missing covariate category (COV2_missing_cat)
+### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "COV2_missing_cat"),
-  aes(x = factor(COV2_missing_cat), y = median_improvement_abs_bias)) +
+  data = only_vars(combined_results_a_priori, "COV2_missing_val"),
+  aes(x = COV2_missing_val, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
-  labs(x = label_COV2_missing_cat, y = label_median_improvement_abs_bias,
-       title = "A priori — Impact of missing covariate category") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_missing_val, y = label_median_improvement_abs_bias,
+       title = "A priori — Impact of missing covariate value") +
   theme_FU()
 
 print(p)
@@ -438,17 +445,19 @@ p <- ggplot(
 print(p)
 ```
 
-### Missing covariate category (COV2_missing_cat)
+
+### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "COV2_missing_cat"),
-  aes(x = factor(COV2_missing_cat), y = median_improvement_abs_bias)) +
+  data = only_vars(combined_results_a_post_1, "COV2_missing_val"),
+  aes(x = COV2_missing_val, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
-  labs(x = label_COV2_missing_cat, y = label_median_improvement_abs_bias,
-       title = "A posteriori (1 conc.) — Impact of missing covariate category") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_missing_val, y = label_median_improvement_abs_bias,
+       title = "A posteriori (1 conc.) — Impact of missing covariate value") +
   theme_FU()
 
 print(p)
@@ -524,17 +533,20 @@ p <- ggplot(
 print(p)
 ```
 
-### Missing covariate category (COV2_missing_cat)
+
+
+### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "COV2_missing_cat"),
-  aes(x = factor(COV2_missing_cat), y = median_improvement_abs_bias)) +
+  data = only_vars(combined_results_a_post_2, "COV2_missing_val"),
+  aes(x = COV2_missing_val, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
-  geom_col(width = 0.5, fill = fu_col$blue, alpha = fu_alpha) +
-  labs(x = label_COV2_missing_cat, y = label_median_improvement_abs_bias,
-       title = "A posteriori (2 conc.) — Impact of missing covariate category") +
+  geom_line() +
+  geom_point() +
+  labs(x = label_COV2_missing_val, y = label_median_improvement_abs_bias,
+       title = "A posteriori (2 conc.) — Impact of missing covariate value") +
   theme_FU()
 
 print(p)
