@@ -1,11 +1,9 @@
+scenario_no <- '01000___cov2_-2__corr_-0p4__eff_0p7__iiv_80__ruv_20'
+scenario_description <- 'cov2_-2__corr_-0p4__eff_0p7__iiv_80__ruv_20'
+base_model_file <- '00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R'
+
 # Define scenario description
-scenario_description <- "base"
-scenario_no <- "00"
-# variables that are different from the reference scenario 00_base.R
-variable_1 <- NA
-variable_2 <- NA
-variable_3 <- NA
-variable_4 <- NA
+# variables that are different from the reference scenario 000_base.R
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h
@@ -42,7 +40,7 @@ COV1_spread <- 10
 
 
 # correlations between covariates and PK parameters - assuming linear relationship
-COV1_COV2_corr <- -0.5
+COV1_COV2_corr <- -0.4
 
 COV2_CL_corr <- 0.7
 COV2_VC_corr <- 0.4

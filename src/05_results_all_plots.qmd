@@ -7,6 +7,7 @@ library(here)
 library(knitr)
 library(dplyr)
 library(ggplot2)
+library(rayshader)
 source(here("config/ggplot_theme_FU.R"))
 source(here("src/utils_filter_relevant_scenarios.r"))
 ```
@@ -550,4 +551,79 @@ p <- ggplot(
   theme_FU()
 
 print(p)
+```
+
+
+# 3D Interaction Surface Plots (A priori)
+
+
+```{r}
+# Ensures RGL renders safely in headless Quarto rendering without crashing
+options(rgl.useNULL = TRUE) 
+
+library(interp) # Required for the 2D surface interpolation
+
+variables_to_test <- c("COV2_missing_val", "COV1_COV2_corr", "COV2_CL_corr", "CL_spread", "RUV_PK_cv")
+plot_labels <- c("COV2_missing_val" = label_COV2_missing_val, 
+                 "COV1_COV2_corr" = label_COV1_COV2_corr, 
+                 "COV2_CL_corr" = label_COV2_CL_corr, 
+                 "CL_spread" = label_CL_spread, 
+                 "RUV_PK_cv" = label_RUV_PK_cv)
+                 
+combinations <- combn(variables_to_test, 2, simplify = FALSE)
+
+for(combo in combinations) {
+  var1 <- combo[1]
+  var2 <- combo[2]
+  
+  cat(paste0("## Intersect: ", var1, " vs ", var2, "\n\n"))
+  
+  df_comb <- only_vars(combined_results_a_priori, var1, var2)
+  
+  # Ensure we have an actual 2D grid matrix to render (more than 1 distinct value for both variables)
+  if(nrow(df_comb) > 0 && length(unique(df_comb[[var1]])) > 1 && length(unique(df_comb[[var2]])) > 1) {
+
+    # --- SOLUTION 1: MATHEMATICAL INTERPOLATION ---
+    # Create a 100x100 high-resolution grid based on your sparse data
+    interp_grid <- interp::interp(
+      x = df_comb[[var1]], 
+      y = df_comb[[var2]], 
+      z = df_comb$median_improvement_rel_bias,
+      xo = seq(min(df_comb[[var1]]), max(df_comb[[var1]]), length.out = 100),
+      yo = seq(min(df_comb[[var2]]), max(df_comb[[var2]]), length.out = 100)
+    )
+    
+    # Convert the interpolated matrix back into a dataframe for ggplot
+    df_smooth <- expand.grid(x = interp_grid$x, y = interp_grid$y)
+    df_smooth$smooth_bias <- as.vector(interp_grid$z) # Stored as smooth_bias to match your aes() below
+    
+    # Rename the 'x' and 'y' columns back to your original variable names
+    names(df_smooth)[1:2] <- c(var1, var2)
+    # ----------------------------------------------
+
+    # Feed the newly smoothed dataframe (df_smooth) into ggplot
+    p_gg <- ggplot(df_smooth, aes(x = .data[[var1]], y = .data[[var2]])) +
+      geom_raster(aes(fill = smooth_bias)) +
+      scale_fill_gradient2(low = fu_col$red, mid = fu_col$blue, high = fu_col$green, midpoint = 0) +
+      theme_FU() +
+      # CRITICAL: Remove grid lines so rayshader doesn't engrave trenches into your smooth surface
+      theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank()) +
+      labs(title = paste("A priori Rel Bias Improvement"), 
+           x = plot_labels[var1], 
+           y = plot_labels[var2])
+
+    #print(p_gg)
+    
+    # --- SOLUTION 2: HIGH-RESOLUTION RENDER ---
+    # Render with Rayshader using increased dimensions to shrink the 3D "pixels"
+    print(plot_gg(p_gg, multicore = TRUE, width = 12, height = 12, scale = 250, windowsize = c(1000, 800)))
+    # ------------------------------------------
+    fault 2x threads, but al
+    # Optional: Take a snapshot if rendering to a static document like HTML
+     render_snapshot(clear = TRUE)
+    
+  } else {
+    cat(paste0("*Skipping 3D plot: The generated data grid holds insufficient sequence scale for both variables simultaneously.* \n\n"))
+  }
+}
 ```

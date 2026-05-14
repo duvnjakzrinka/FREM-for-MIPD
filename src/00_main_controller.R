@@ -4,6 +4,7 @@ library(here)
 source("src/utils_execute_NONMEM.R")
 source("src/utils_setup.R")
 source("src/utils_logging.R")
+source("src/utils_generate_scenarios.R")
 
 # -------------------------------------------------------------------------
 # INITIALIZATION
@@ -18,24 +19,40 @@ init_logging()
 # RUN SETUP
 # -------------------------------------------------------------------------
 
+# Generate scenarios if requested
 config <- read_yaml("config/run_control.yml")
-scenario_list <- config$scenario_to_run_no
-
-# If "all" is specified, fetch all scenario IDs from config/true_mod_params
-if (any(scenario_list == "all")) {
-  scenario_files <- list.files("config/true_mod_params", pattern = "^[0-9]+_.*\\.R$")
-  scenario_list <- unique(sub("^([0-9]+)_.*", "\\1", scenario_files))
-  # Sort numerically to run in order
-  scenario_list <- scenario_list[order(as.numeric(scenario_list))]
-  log_msg(paste("Expanded 'all' to scenarios:", paste(scenario_list, collapse = ", ")))
+if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
+  log_msg("generate_scenarios is TRUE. Generating scenarios and overriding scenario_to_run_no.")
+  generate_scenarios_from_grid()
+  # Auto-fetch the newly generated files based on the 5-digit prefix
+  scenario_files <- list.files("config/true_mod_params", pattern = "^[01]{5}___.*\\.R$")
+  scenario_list <- unique(sub("\\.R$", "", scenario_files))
+  scenario_list <- sort(scenario_list)
+  log_msg(paste("Generated scenarios to run:", paste(scenario_list, collapse = ", ")))
+} else {
+  scenario_list <- config$scenario_to_run_no
+  
+  # If "all" is specified, fetch all scenario IDs from config/true_mod_params
+  if (any(scenario_list == "all")) {
+    scenario_files <- list.files("config/true_mod_params", pattern = "^[01]{5}___.*\\.R$")
+    scenario_list <- unique(sub("\\.R$", "", scenario_files))
+    # Sort alphabetically
+    scenario_list <- sort(scenario_list)
+    log_msg(paste("Expanded 'all' to scenarios:", paste(scenario_list, collapse = ", ")))
+  }
 }
 
 design <- config$design_to_run_no
 conc_av_list <- config$conc_av
 
 # Determine which parts to run
-parts_to_run <- config$parts_to_run
-if (is.null(parts_to_run)) parts_to_run <- "all"
+if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
+  parts_to_run <- "all"
+  log_msg("generate_scenarios is TRUE. Overriding parts_to_run to 'all'.")
+} else {
+  parts_to_run <- config$parts_to_run
+  if (is.null(parts_to_run)) parts_to_run <- "all"
+}
 
 log_msg(paste("Run started. Logs (if errors occur) will be saved to:", log_file_path))
 log_msg(paste("Scenarios to run:", paste(scenario_list, collapse = ", ")))
@@ -53,7 +70,7 @@ for (scenario_id in scenario_list) {
   # dynamically find the matching scenario script in the config folder
   scenario_config_path <- list.files(
     path = "config/true_mod_params/",
-    pattern = paste0("^", scenario_id, "_"),  # ^ anchors to start of filename, preventing e.g. "1" matching "11_", "21_", etc.
+    pattern = paste0("^", scenario_id, "\\.R$"),  # exactly matches the file name since scenario_id is the whole name
     full.names = TRUE
   )
 

@@ -220,11 +220,10 @@ IPRED_summary <- IPRED_wide |>
     # Residual variability
     RUV_PK_cv = RUV_PK_cv,
     RUV_COV2_sigma = RUV_COV2_sigma,
-    # Variables that differ from reference scenario 00_base.R
-    variable_1 = variable_1,
-    variable_2 = variable_2,
-    variable_3 = variable_3,
-    variable_4 = variable_4
+    # Scenario metadata
+    scenario_no = scenario_no,
+    scenario_description = scenario_description,
+    base_model_file = if(exists("base_model_file")) base_model_file else NA
   )
 
 kable(IPRED_summary, caption = "Summary statistics for IPRED improvement (FEM - FREM) in absolute relative bias and absolute bias")

@@ -9,17 +9,27 @@
 #   - "results_analysis"
 #   - "all"
 
-design_to_run_no:
-  - "01"
-  
-scenario_to_run_no: 
-  - "00"
+parts_to_run:
+ - "all"
 
 conc_av:
   - 0
-  - 1
-  - 2
 
-parts_to_run:
- - "results_analysis"
+design_to_run_no:
+  - "01"
+ 
+scenario_to_run_no: 
+  - "01"
 
+# ==========================================
+# Scenario Generator Grid Configuration
+# ==========================================
+generate_scenarios: TRUE 
+scenario_grid:
+  base_file: "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
+  variables:
+    COV2_missing_val: { min: -2, max: 0, length_out: 6 }
+    COV1_COV2_corr: { min: -0.7, max: -0.2, length_out: 6 }
+    COV2_CL_corr: { min: 0.7, max: 0.7, length_out: 1 }
+    CL_spread: { min: 80, max: 80, length_out: 1 }
+    RUV_PK_cv: { min: 20, max: 20, length_out: 1 }

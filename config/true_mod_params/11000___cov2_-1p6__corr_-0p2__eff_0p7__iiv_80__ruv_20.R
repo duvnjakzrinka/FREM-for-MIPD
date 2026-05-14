@@ -1,11 +1,9 @@
+scenario_no <- '11000___cov2_-1p6__corr_-0p2__eff_0p7__iiv_80__ruv_20'
+scenario_description <- 'cov2_-1p6__corr_-0p2__eff_0p7__iiv_80__ruv_20'
+base_model_file <- '00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R'
+
 # Define scenario description
-scenario_description <- "base"
-scenario_no <- "00"
-# variables that are different from the reference scenario 00_base.R
-variable_1 <- NA
-variable_2 <- NA
-variable_3 <- NA
-variable_4 <- NA
+# variables that are different from the reference scenario 000_base.R
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h
@@ -33,8 +31,8 @@ COV2_spread <- 25 # sd for normal distribution, CV for log-normal
 # value so +/- 2sd covers 95% of population (if normal dist is chosen it will be double-checked that the values below 0 are not simulated)
 # (also the boundary of 0 will be set during simulation)
 
-# value of COV2 that will be missing
-COV2_missing_cat <- "-2sd" # (mean, +1sd, +2sd)
+# value of COV2 that will be missing (number of standard deviations away from the mean)
+COV2_missing_val <- -1.6 # (e.g. 0 for mean, -2 for -2 SD, 1.5 for +1.5 SD)
 
 COV1_dist <- "norm" # "norm" for normal distribution and "lognorm" for log-normal distribution
 COV1_center <- 50
@@ -42,7 +40,7 @@ COV1_spread <- 10
 
 
 # correlations between covariates and PK parameters - assuming linear relationship
-COV1_COV2_corr <- -0.5
+COV1_COV2_corr <- -0.2
 
 COV2_CL_corr <- 0.7
 COV2_VC_corr <- 0.4
