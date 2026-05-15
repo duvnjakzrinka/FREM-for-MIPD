@@ -554,12 +554,10 @@ print(p)
 ```
 
 
-# 3D Interaction Surface Plots (A priori)
+# 2 variables interaction heat maps (A priori)
 
 
 ```{r}
-# Ensures RGL renders safely in headless Quarto rendering without crashing
-options(rgl.useNULL = TRUE) 
 
 library(interp) # Required for the 2D surface interpolation
 
@@ -601,6 +599,20 @@ for(combo in combinations) {
     names(df_smooth)[1:2] <- c(var1, var2)
     # ----------------------------------------------
 
+
+    p_gg <- ggplot(df_comb, aes(x = .data[[var1]], y = .data[[var2]])) +
+      geom_tile(aes(fill = median_improvement_rel_bias)) +
+      scale_fill_gradient2(low = fu_col$red, mid = fu_col$blue, high = fu_col$green, midpoint = 0) +
+      theme_FU() +
+      # CRITICAL: Remove grid lines so rayshader doesn't engrave trenches into your smooth surface
+      theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank()) +
+      labs(title = paste("A priori Rel Bias Improvement"), 
+           x = plot_labels[var1], 
+           y = plot_labels[var2])
+
+    print(p_gg)
+
+
     # Feed the newly smoothed dataframe (df_smooth) into ggplot
     p_gg <- ggplot(df_smooth, aes(x = .data[[var1]], y = .data[[var2]])) +
       geom_raster(aes(fill = smooth_bias)) +
@@ -612,15 +624,7 @@ for(combo in combinations) {
            x = plot_labels[var1], 
            y = plot_labels[var2])
 
-    #print(p_gg)
-    
-    # --- SOLUTION 2: HIGH-RESOLUTION RENDER ---
-    # Render with Rayshader using increased dimensions to shrink the 3D "pixels"
-    print(plot_gg(p_gg, multicore = TRUE, width = 12, height = 12, scale = 250, windowsize = c(1000, 800)))
-    # ------------------------------------------
-    fault 2x threads, but al
-    # Optional: Take a snapshot if rendering to a static document like HTML
-     render_snapshot(clear = TRUE)
+    print(p_gg)
     
   } else {
     cat(paste0("*Skipping 3D plot: The generated data grid holds insufficient sequence scale for both variables simultaneously.* \n\n"))

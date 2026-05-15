@@ -1,8 +1,8 @@
 library(yaml)
 library(quarto)
 library(here)
-library(future)
-library(furrr)
+library(doParallel)
+library(foreach)
 
 source("src/utils_execute_NONMEM.R")
 source("src/utils_setup.R")
@@ -67,15 +67,15 @@ log_msg(paste("Parts to run:", paste(parts_to_run, collapse = ", ")))
 if (!is.null(config$execution) && config$execution$parallel == TRUE) {
   threads <- config$execution$threads
   if (threads == "auto") {
-    num_workers <- future::availableCores() - 1
+    num_workers <- parallel::detectCores() - 1
     if(num_workers < 1) num_workers <- 1
   } else {
     num_workers <- as.numeric(threads)
   }
-  plan(multisession, workers = num_workers)
-  log_msg(paste("Parallel execution enabled with", num_workers, "workers."))
+  cl <- makeCluster(num_workers)
+  registerDoParallel(cl)
+  log_msg(paste("Parallel execution enabled with", num_workers, "workers using doParallel."))
 } else {
-  plan(sequential)
   log_msg("Sequential execution enabled.")
 }
 
@@ -252,7 +252,13 @@ run_single_scenario <- function(scenario_id) {
 
 # Execute scenarios sequentially or in parallel
 if (!is.null(config$execution) && config$execution$parallel == TRUE) {
-  future_walk(scenario_list, run_single_scenario, .options = furrr_options(seed = TRUE))
+  foreach(scenario_id = scenario_list, .packages = c("quarto", "here", "yaml")) %dopar% {
+    # Re-source necessary files inside the worker environment
+    source("src/utils_execute_NONMEM.R")
+    source("src/utils_logging.R")
+    run_single_scenario(scenario_id)
+  }
+  stopCluster(cl)
 } else {
   for (scenario_id in scenario_list) {
     run_single_scenario(scenario_id)
