@@ -15,7 +15,7 @@ parts_to_run:
  - "all"
 
 execution:
-  parallel: FALSE # TRUE or FALSE
+  parallel: TRUE # TRUE or FALSE
   threads: "auto" # "auto" or integer
 
 conc_av:
@@ -34,8 +34,8 @@ generate_scenarios: TRUE
 scenario_grid:
   base_file: "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
   variables:
-    COV2_missing_val: { min: -2, max: -2, length_out: 1 }
-    COV1_COV2_corr: { min: -0.5, max: -0.5, length_out: 1 }
-    COV2_CL_corr: { min: 0.7, max: 0.7, length_out: 1 }
-    CL_spread: { min: 10, max: 50, length_out: 2 }
-    RUV_PK_cv: { min: 20, max: 20, length_out: 1 }
+    COV2_missing_val: { min: -3, max: 1, length_out: 5 } # default: -2
+    COV1_COV2_corr: { min: -0.9, max: 0.9, length_out: 5 } # default: -0.5
+    COV2_CL_corr: { min: 0.9, max: 0.1, length_out: 5 } # default: 0.7
+    CL_spread: { min: 10, max: 150, length_out: 5 } # default: 80
+    RUV_PK_cv: { min: 20, max: 20, length_out: 1 } # default: 20
