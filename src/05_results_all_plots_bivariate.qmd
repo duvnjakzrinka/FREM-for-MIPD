@@ -1,0 +1,120 @@
+---
+title: "Bivariate Results Summary"
+---
+
+```{r setup, include=FALSE}
+library(here)
+library(knitr)
+library(dplyr)
+library(ggplot2)
+library(stringr)
+
+source(here("config/ggplot_theme_FU.R"))
+```
+
+```{r load-data, include=FALSE}
+combined_results <- read.csv(here("output/tables/summary_scenario_results.csv")) |>
+  mutate(task_code = stringr::str_pad(task_code, width = 5, pad = "0"))
+
+# Focus only on avilable_concentrations == 0 for now
+combined_results_a_priori <- combined_results |> filter(avilable_concentrations == 0)
+
+# Define which variable reflects which position in the 5-digit task_code
+# 1: COV2_missing_val
+# 2: COV1_COV2_corr
+# 3: COV2_CL_corr
+# 4: CL_spread
+# 5: RUV_PK_cv
+
+params <- c("COV2_missing_val", "COV1_COV2_corr", "COV2_CL_corr", "CL_spread", "RUV_PK_cv")
+var_codes <- c("10000", "01000", "00100", "00010", "00001")
+names(var_codes) <- params
+
+plot_labels <- c(
+  "COV2_missing_val" = label_COV2_missing_val, 
+  "COV1_COV2_corr"   = label_COV1_COV2_corr, 
+  "COV2_CL_corr"     = label_COV2_CL_corr, 
+  "CL_spread"        = label_CL_spread, 
+  "RUV_PK_cv"        = label_RUV_PK_cv
+)
+```
+
+```{r generate-plots, results='asis', echo=FALSE, fig.width=8, fig.height=6}
+for (i in 1:(length(params) - 1)) {
+  for (j in (i + 1):length(params)) {
+    var1 <- params[i]
+    var2 <- params[j]
+    
+    code1 <- var_codes[var1]
+    code2 <- var_codes[var2]
+    
+    # Generate the combinatory code
+    bits <- rep("0", 5)
+    bits[i] <- "1"
+    bits[j] <- "1"
+    code_both <- paste(bits, collapse="")
+    
+    # 1st level header dynamically for each combination
+    cat(sprintf("\n# %s vs %s\n\n", var1, var2))
+    
+    # 2nd level header for A priori
+    cat("## A priori\n\n")
+    
+    # Filter scenarios using exactly 4 codes: base (00000) + var1 only + var2 only + both
+    bivariate_data <- combined_results_a_priori |>
+      filter(task_code %in% c("00000", code1, code2, code_both))
+      
+    if (nrow(bivariate_data) > 0) {
+      p <- ggplot(bivariate_data, aes_string(x = var1, y = var2, color = "median_improvement_abs_bias")) +
+        geom_point(size = 5) +
+        # Plot absolute difference in bias using ak_col gradient
+        scale_color_gradient2(
+          low = ak_col$dark_blue, 
+          mid = ak_col$blue, 
+          high = ak_col$orange, 
+          midpoint = 0
+        ) +
+        theme_FU() +
+        theme(
+          legend.position = "bottom",
+          legend.direction = "horizontal"
+        ) +
+        labs(
+          x = plot_labels[var1],
+          y = plot_labels[var2],
+          color = "Median diff in abs bias"
+        )
+        
+      print(p)
+
+    p_tiles <- ggplot(bivariate_data, aes_string(x = var1, y = var2, z = "median_improvement_abs_bias")) +
+  # Use stat_summary_2d to create equally spaced rectangular tiles.
+  # You can adjust the 'bins' argument (e.g., bins = 15 or bins = 30) to make the tiles larger or smaller.
+  stat_summary_2d(bins = 10) + 
+  scale_fill_gradient2(
+    low = ak_col$dark_blue, 
+    mid = ak_col$blue, 
+    high = ak_col$orange, 
+    midpoint = 0
+  ) +
+  theme_FU() +
+  theme(
+    legend.position = "bottom",
+    legend.direction = "horizontal"
+  ) +
+  labs(
+    x = plot_labels[var1],
+    y = plot_labels[var2],
+    fill = "Median diff in abs bias" # Changed from color to fill
+  )
+  
+print(p_tiles)
+
+
+      cat("\n\n")
+    } else {
+      cat("*No data applicable for this combination combination.*\n\n")
+    }
+  }
+}
+```

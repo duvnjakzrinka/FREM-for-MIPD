@@ -222,6 +222,7 @@ IPRED_summary <- IPRED_wide |>
     RUV_COV2_sigma = RUV_COV2_sigma,
     # Scenario metadata
     scenario_no = scenario_no,
+    task_code = substr(scenario_no, 1, 5),
     scenario_description = scenario_description,
     base_model_file = if(exists("base_model_file")) base_model_file else NA
   )

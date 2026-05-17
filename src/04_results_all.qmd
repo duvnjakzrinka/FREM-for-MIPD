@@ -41,7 +41,16 @@ for (i in 2:length(data_list)) {
   })
 }
 
-kable(combined_results)
+# Ensure task_code exists even for old outputs
+if (!"task_code" %in% colnames(combined_results)) {
+  combined_results$task_code <- NA
+}
+
+combined_results <- combined_results |> 
+  mutate(task_code = ifelse(is.na(task_code), substr(scenario_no, 1, 5), task_code)) |>
+  mutate(task_code = as.character(task_code))
+
+#kable(combined_results)
 
 write.csv(combined_results, here("output/tables/summary_scenario_results.csv"), 
           row.names = FALSE, quote = FALSE)

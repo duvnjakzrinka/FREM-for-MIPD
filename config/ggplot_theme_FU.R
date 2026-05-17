@@ -9,6 +9,12 @@ fu_col <- list(
   red = "#813353"
 )
 
+ak_col <- list(
+  dark_blue = "#005CF2",
+  blue = "#E7F0FF",
+  orange = "#EB8C2E"
+)
+
 fu_alpha <- 0.5
 
 # FU theme to be used with every ggplot2 (to be extended once I figure out how I like it)
