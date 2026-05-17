@@ -3,9 +3,9 @@ title: "Scenario results"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: "Scenario number:"
-  scenario_source_file: "config/true_mod_params/00_base.R"
+  scenario_source_file: "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
   design_source_file: "config/study_design/01_q1d.R"
-  conc_av: 1
+  conc_av: 0
 ---
 
 # Bias equations
@@ -38,9 +38,9 @@ $$\text{improvement\_abs\_bias} = \text{FEM\_abs\_bias} - \text{FREM\_abs\_bias}
 
 ```{r}
 # only during script development for dynamic execution:
-# params <- list(scenario_source_file = "config/true_mod_params/00_base.R",
-#               design_source_file = "config/study_design/01_q1d.R",
-#              conc_av = 0)
+params <- list(scenario_source_file = "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+              design_source_file = "config/study_design/01_q1d.R",
+             conc_av = 0)
 ```
 
 ```{r}
@@ -49,6 +49,7 @@ library(knitr)
 library(dplyr)
 library(tidyr)
 library(ggplot2)
+library(patchwork)
 
 source(here("config/ggplot_theme_FU.R"))
 source(here(params$design_source_file))
@@ -83,7 +84,7 @@ IPRED <- all_data_raw |>
   group_by(ID, model_type) |>
   slice(1) |> # the earliest time-point with missing concentration value
   ungroup() |>
-  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1, TRUECL, TRUEV, CONDETA1) |> 
+  select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1, TRUECL, TRUEV, CONDETA1, ETA1, ETA4) |> 
   mutate(
     parameter = "Drug concentration",
     bias = IPRED - TRUEIPRED,
@@ -91,7 +92,7 @@ IPRED <- all_data_raw |>
     rel_bias = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
     abs_rel_bias = abs(rel_bias)
   ) |> 
-  select(model_type, ID, parameter, bias, abs_bias, rel_bias, abs_rel_bias, value = IPRED, true_value = TRUEIPRED, TRUECOV1, TRUECL, TRUEV, CONDETA1)
+  select(model_type, ID, parameter, bias, abs_bias, rel_bias, abs_rel_bias, value = IPRED, true_value = TRUEIPRED, TRUECOV1, TRUECL, TRUEV, CONDETA1, ETA1, ETA4)
 
 CL <- all_data_raw |> 
   select(model_type, ID, CL, TRUECL, TRUECOV1, TRUECL, TRUEV) |> 
@@ -158,15 +159,22 @@ write.csv(all_data, here(paste0("output/results/raw_results_", scenario_no, "_",
 IPRED_wide <- all_data |> 
   filter(parameter == "Drug concentration") |>
   pivot_wider(
+    id_cols = c(ID, parameter, true_value, TRUECOV1, TRUECL, TRUEV,
+                scenario_code, scenario, design, avilable_concentrations),
     names_from = model_type,
-    values_from = c(bias, abs_bias, rel_bias, abs_rel_bias, value),
+    values_from = c(bias, abs_bias, rel_bias, abs_rel_bias, value, CONDETA1, ETA1, ETA4),
     names_glue = "{model_type}_{.value}"
   ) |> 
     mutate(improvement_rel_bias = FEM_abs_rel_bias - FREM_abs_rel_bias,
            improvement_abs_bias = FEM_abs_bias - FREM_abs_bias) |>
     mutate(impr_rel_pos = improvement_rel_bias > 0,
            impr_abs_pos = improvement_abs_bias > 0) |>
-    mutate(COV2_est = COV2$value)
+    mutate(
+      CONDETA1 = coalesce(FREM_CONDETA1, FEM_CONDETA1),
+      ETA1 = coalesce(FREM_ETA1, FEM_ETA1),
+      ETA4 = coalesce(FREM_ETA4, FEM_ETA4),
+      COV2_est = COV2$value
+    )
 
 IPRED_summary <- IPRED_wide |> 
   summarise(
@@ -452,7 +460,7 @@ print(p_rel_COV1)
 ### Absolute bias
 ```{r}
 # Improvement in absolute bias vs true_value
-p_abs <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value)) +
+p_abs <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value, color = CONDETA1)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
   geom_point(alpha = impr_point_alpha) +
@@ -470,9 +478,78 @@ p_abs <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value)) +
            hjust = 1.5, vjust = -0.5, color = "darkred", fontface = "bold") +
   labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
        x = label_true_value, y = label_improvement_abs_bias) +
+       scale_color_gradient2(
+    low = ak_col$dark_blue, 
+    mid = ak_col$blue, 
+    high = ak_col$orange, 
+    midpoint = 0
+  ) +
   theme_FU()
 
 print(p_abs)
+
+p_abs <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value, color = ETA1)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_point(alpha = impr_point_alpha) +
+  geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = fu_col$red) +
+  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "simulated",
+           color = fu_col$red, angle = 90, vjust = 1.5, hjust = -0.1) +
+  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "median",
+           color = fu_col$red, angle = 90, vjust = -0.5, hjust = -0.1) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = fu_col$blue, linewidth = 1) +
+  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
+           color = fu_col$blue, vjust = -0.5, hjust = -0.1) +
+  annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.5, vjust = 1.5, color = "darkgreen", fontface = "bold") +
+  annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.5, vjust = -0.5, color = "darkred", fontface = "bold") +
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       x = label_true_value, y = label_improvement_abs_bias) +
+       scale_color_gradient2(
+    low = ak_col$dark_blue, 
+    mid = ak_col$blue, 
+    high = ak_col$orange, 
+    midpoint = 0
+  ) +
+  theme_FU()
+
+print(p_abs)
+
+
+p_abs <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value, color = ETA4)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_point(alpha = impr_point_alpha) +
+  geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = fu_col$red) +
+  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "simulated",
+           color = fu_col$red, angle = 90, vjust = 1.5, hjust = -0.1) +
+  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "median",
+           color = fu_col$red, angle = 90, vjust = -0.5, hjust = -0.1) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = fu_col$blue, linewidth = 1) +
+  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
+           color = fu_col$blue, vjust = -0.5, hjust = -0.1) +
+  annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.5, vjust = 1.5, color = "darkgreen", fontface = "bold") +
+  annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.5, vjust = -0.5, color = "darkred", fontface = "bold") +
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       x = label_true_value, y = label_improvement_abs_bias) +
+       scale_color_gradient2(
+    low = ak_col$dark_blue, 
+    mid = ak_col$blue, 
+    high = ak_col$orange, 
+    midpoint = 0
+  ) +
+  theme_FU()
+
+print(p_abs)
+
+
+```
+
+
+```{r}
 
 # Improvement in absolute bias vs TRUECL
 p_abs_CL <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = TRUECL)) +
@@ -555,8 +632,32 @@ print(p_abs_CONDETA1)
 
 ```
 
+
+
 # FREM estimated missing covariate
 ```{r fig.width=4, fig.height=4}
+
+p_abs <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value, color = CONDETA1)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
+  geom_point(alpha = impr_point_alpha) +
+  geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = fu_col$red) +
+  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "simulated",
+           color = fu_col$red, angle = 90, vjust = 1.5, hjust = -0.1) +
+  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "median",
+           color = fu_col$red, angle = 90, vjust = -0.5, hjust = -0.1) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = fu_col$blue, linewidth = 1) +
+  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
+           color = fu_col$blue, vjust = -0.5, hjust = -0.1) +
+  annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.5, vjust = 1.5, color = "darkgreen", fontface = "bold") +
+  annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.5, vjust = -0.5, color = "darkred", fontface = "bold") +
+  labs(title = paste0(scenario_description, ", ", IPRED_summary$scenario_code),
+       x = label_true_value, y = label_improvement_abs_bias) +
+  theme_FU()
+
+print(p_abs)
 
 p_COV2 <- ggplot(IPRED_wide, aes(x = COV2_est)) +
   geom_density(fill = fu_col$blue, alpha = fu_alpha) + 
@@ -771,4 +872,63 @@ p_V <- ggplot(V, aes(x = value)) +
   theme_FU()
 
 print(p_V)
+```
+
+
+# Poster
+
+```{r}
+p_abs_COV2_est_ETA <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est, color = CONDETA1)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "#FBE9D5") +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = "#E7F0FF") +
+  geom_point(alpha = 0.8) +
+  scale_color_gradientn(colors = c(ak_col$dark_blue, ak_col$blue, ak_col$orange)) +
+  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black") + 
+             annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
+           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black") +
+  annotate("text", x = COV2_center, y = -Inf, label = "population",
+           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+  annotate("text", x = COV2_center, y = -Inf, label = "median",
+           color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
+  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
+           color = "black", vjust = -0.5, hjust = -0.1) +
+  annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
+  annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
+  labs(x = label_COV2_est, y = label_improvement_abs_bias, color = "Random deviation in CL") +
+  theme_FU() + theme(legend.position = "bottom", direction = "horizontal")
+
+print(p_abs_COV2_est_ETA)
+
+
+# Improvement in absolute bias vs true_value
+p_abs <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value)) +
+   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = "#FBE9D5") +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = "#E7F0FF") +
+  geom_point(alpha = impr_point_alpha) +
+  geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = "black") +
+  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "simulated",
+           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "median",
+           color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) +
+  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
+           color = "black", vjust = -0.5, hjust = -0.1) +
+  annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
+  annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
+  labs(
+       x = label_true_value, y = label_improvement_abs_bias) +
+  theme_FU()
+
+print(p_abs)
+
+
+patchwork <- p_abs + p_abs_COV2_est_ETA + plot_layout(ncol = 1) & theme(legend.position = "bottom")
+
+ggsave("output/figures/PAGE/scenario_level.svg", patchwork, width = 7, height = 10)
 ```
