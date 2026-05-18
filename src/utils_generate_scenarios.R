@@ -26,7 +26,7 @@ generate_scenarios_from_grid <- function(config_path = here("config/run_control.
   b_ruv  <- base_env$RUV_PK_cv
   
   # === Create Grid ===
-  vars_list <- lapply(grid_cfg$variables, function(v) seq(from = v$min, to = v$max, length.out = v$length_out))
+  vars_list <- lapply(grid_cfg$variables, function(v) round(seq(from = v$min, to = v$max, length.out = v$length_out), 2))
   df_grid <- expand.grid(vars_list)
   
   fmt_val <- function(x) str_replace_all(as.character(x), "\\.", "p")
@@ -75,4 +75,20 @@ generate_scenarios_from_grid <- function(config_path = here("config/run_control.
     writeLines(final_content, file.path(output_dir, row$file_name))
   }
   print(paste("Generated", nrow(df_meta), "scenario files."))
+  return(invisible(df_meta$file_name))
 }
+
+# === TEMPORARY TEST ===
+# if (sys.nframe() == 0 || interactive()) {
+#   message("Running temporary test to verify scenario generation...")
+  
+#   gen_files <- generate_scenarios_from_grid()
+  
+#   if (!is.null(gen_files) && length(gen_files) > 0) {
+#     message(sprintf("Generated %d .R files", length(gen_files)))
+#     message("First 10 generated files:")
+#     print(head(gen_files, n = 10))
+#   } else {
+#     message("No files generated (generate_scenarios might be FALSE in config or grid was empty).")
+#   }
+# }

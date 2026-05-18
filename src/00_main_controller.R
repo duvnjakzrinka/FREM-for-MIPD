@@ -26,9 +26,7 @@ init_logging()
 config <- read_yaml("config/run_control.yml")
 if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
   log_msg("generate_scenarios is TRUE. Generating scenarios and overriding scenario_to_run_no.")
-  generate_scenarios_from_grid()
-  # Auto-fetch the newly generated files based on the 5-digit prefix
-  scenario_files <- list.files("config/true_mod_params", pattern = "^[01]{5}___.*\\.R$")
+  scenario_files <- generate_scenarios_from_grid()
   scenario_list <- unique(sub("\\.R$", "", scenario_files))
   scenario_list <- sort(scenario_list)
   log_msg(paste("Generated scenarios to run:", paste(scenario_list, collapse = ", ")))
