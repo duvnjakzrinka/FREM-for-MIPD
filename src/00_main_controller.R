@@ -81,10 +81,12 @@ if (!is.null(config$execution) && config$execution$parallel == TRUE) {
 # SCENARIO EXECUTION (Steps 1-6)
 # -------------------------------------------------------------------------
 
-run_single_scenario <- function(scenario_id) {
+run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = NULL) {
+  
+  progress_str <- if (!is.null(current_idx) && !is.null(total_scens)) paste0(" (", current_idx, "/", total_scens, ")") else ""
   
   log_msg(paste("--------------------------------------------------"))
-  log_msg(paste("Starting Scenario ID:", scenario_id))
+  log_msg(paste0("Starting Scenario ID: ", scenario_id, progress_str))
 
   ######################################
   ### SETUP ###
@@ -249,17 +251,23 @@ run_single_scenario <- function(scenario_id) {
 
 
 # Execute scenarios sequentially or in parallel
+total_scenarios <- length(scenario_list)
+
 if (!is.null(config$execution) && config$execution$parallel == TRUE) {
-  foreach(scenario_id = scenario_list, .packages = c("quarto", "here", "yaml")) %dopar% {
+  foreach(i = seq_along(scenario_list), .packages = c("quarto", "here", "yaml")) %dopar% {
+    scenario_id <- scenario_list[i]
     # Re-source necessary files inside the worker environment
     source("src/utils_execute_NONMEM.R")
     source("src/utils_logging.R")
-    run_single_scenario(scenario_id)
+    run_single_scenario(scenario_id, i, total_scenarios)
+    log_msg(paste0("Finished Scenario ID: ", scenario_id, " (", i, "/", total_scenarios, ")"))
   }
   stopCluster(cl)
 } else {
-  for (scenario_id in scenario_list) {
-    run_single_scenario(scenario_id)
+  for (i in seq_along(scenario_list)) {
+    scenario_id <- scenario_list[i]
+    run_single_scenario(scenario_id, i, total_scenarios)
+    log_msg(paste0("Finished Scenario ID: ", scenario_id, " (", i, "/", total_scenarios, ")"))
   }
 }
 
