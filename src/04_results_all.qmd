@@ -11,48 +11,84 @@ library(readr)
 ```
 
 ```{r}
-# find al the summary results files
+library(dplyr)
+library(readr)
+library(here)
+
+output_file <- here("output/tables/summary_scenario_results.csv")
+
+# 1. FORCE DELETE the old file so we don't accidentally look at stale data
+if (file.exists(output_file)) {
+  file.remove(output_file)
+  message("--- Deleted old master file to start fresh ---")
+}
 
 files_to_merge <- list.files(
   path = here("output/results/"),
-  pattern = "^summary.*\\.csv$",  # Regex: ^ means "starts with"
-  full.names = TRUE              # Get the full file path
+  pattern = "^summary.*\\.csv$", 
+  full.names = TRUE              
 )
 
+# 2. Bulletproof process_data function with built-in error checking
+process_data <- function(df, filename) {
+  
+  # Failsafe: Check if scenario_code is actually spelled the way we think it is
+  if (!"scenario_code" %in% colnames(df)) {
+    stop(paste("\nCRITICAL ERROR: 'scenario_code' is missing from file:", filename, 
+               "\nColumns actually found:", paste(colnames(df), collapse=", ")))
+  }
+  
+  if (!"task_code" %in% colnames(df)) {
+    df <- df |> mutate(task_code = NA_character_)
+  }
+  
+  df <- df |> 
+    mutate(
+      task_code = coalesce(as.character(task_code), substr(as.character(scenario_code), 1, 5))
+    )
+  
+  return(df)
+}
 
-# Read files into a named list
-data_list <- files_to_merge |> 
-  setNames(basename(files_to_merge)) |> 
-  lapply(function(x) {
-    tryCatch(read_csv(x, show_col_types = FALSE), error = function(e) {
-      warning(paste("Error reading file:", x, "-", e$message))
-      return(NULL)
-    })
-  })
+message("Starting merge process. Found ", length(files_to_merge), " files.")
 
-# Custom bind with error handling
-combined_results <- data_list[[1]]
+# 3. Read and verify the FIRST file
+message("Processing File 1: ", basename(files_to_merge[1]))
+first_data <- read_csv(files_to_merge[1], show_col_types = FALSE) 
+first_data <- process_data(first_data, basename(files_to_merge[1]))
 
-for (i in 2:length(data_list)) {
+# Establish master columns
+master_columns <- colnames(first_data)
+
+# Console check to prove the column exists before writing
+if ("task_code" %in% master_columns) {
+  message("SUCCESS: 'task_code' column was successfully generated in File 1.")
+} else {
+  stop("ERROR: process_data failed to generate 'task_code'.")
+}
+
+write_csv(first_data, output_file)
+
+# 4. Loop the rest
+for (i in 2:length(files_to_merge)) {
   tryCatch({
-    combined_results <- bind_rows(combined_results, data_list[[i]])
+    
+    temp_data <- read_csv(files_to_merge[i], show_col_types = FALSE)
+    temp_data <- process_data(temp_data, basename(files_to_merge[i]))
+    
+    # Align columns
+    missing_cols <- setdiff(master_columns, colnames(temp_data))
+    if (length(missing_cols) > 0) {
+      temp_data[missing_cols] <- NA
+    }
+    temp_data <- temp_data |> select(all_of(master_columns))
+    
+    write_csv(temp_data, output_file, append = TRUE)
+    
   }, error = function(e) {
-    warning(paste("Skipping file due to mismatch:", names(data_list)[i], "-", e$message))
+    warning(paste("\nError on file:", basename(files_to_merge[i]), "\nReason:", e$message))
   })
 }
 
-# Ensure task_code exists even for old outputs
-if (!"task_code" %in% colnames(combined_results)) {
-  combined_results$task_code <- NA
-}
-
-combined_results <- combined_results |> 
-  mutate(task_code = ifelse(is.na(task_code), substr(scenario_no, 1, 5), task_code)) |>
-  mutate(task_code = as.character(task_code))
-
-#kable(combined_results)
-
-write.csv(combined_results, here("output/tables/summary_scenario_results.csv"), 
-          row.names = FALSE, quote = FALSE)
-
+message("--- Merge Complete ---")
 ```
