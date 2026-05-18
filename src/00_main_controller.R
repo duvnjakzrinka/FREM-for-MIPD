@@ -46,6 +46,27 @@ if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
 design <- config$design_to_run_no
 conc_av_list <- config$conc_av
 
+# Filter out scenarios that already have all raw_results files generated
+scenarios_to_keep <- c()
+for (scen in scenario_list) {
+  missing_any <- FALSE
+  for (cav in conc_av_list) {
+    res_path <- file.path("output", "results", paste0("raw_results_", scen, "_", design, "_", cav, ".csv"))
+    if (!file.exists(res_path)) {
+      missing_any <- TRUE
+      break
+    }
+  }
+  if (missing_any) {
+    scenarios_to_keep <- c(scenarios_to_keep, scen)
+  }
+}
+
+if (length(scenarios_to_keep) < length(scenario_list)) {
+  log_msg(paste("Skipping", length(scenario_list) - length(scenarios_to_keep), "scenarios that already have all raw_results generated."))
+}
+scenario_list <- scenarios_to_keep
+
 # Determine which parts to run
 if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
   parts_to_run <- "all"
