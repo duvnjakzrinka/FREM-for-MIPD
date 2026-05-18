@@ -7,13 +7,14 @@ library(here)
 library(knitr)
 library(dplyr)
 library(ggplot2)
-library(rayshader)
 source(here("config/ggplot_theme_FU.R"))
 source(here("src/utils_filter_relevant_scenarios.r"))
+library(stringr)
 ```
 
 ```{r}
-combined_results <- read.csv(here("output/tables/summary_scenario_results.csv"))
+combined_results <- read.csv(here("output/tables/summary_scenario_results.csv")) |>
+  mutate(task_code = stringr::str_pad(task_code, width = 5, pad = "0"))
 
 combined_results_a_priori   <- combined_results |> filter(avilable_concentrations == 0)
 combined_results_a_post_1   <- combined_results |> filter(avilable_concentrations == 1)
@@ -27,7 +28,7 @@ combined_results_a_post_2   <- combined_results |> filter(avilable_concentration
 ### IIV impact (CL_spread)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "CL_spread"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "00010")),
   aes(x = CL_spread, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -44,7 +45,7 @@ print(p)
 ### COV2-CL correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "COV2_CL_corr"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "00100")),
   aes(x = COV2_CL_corr, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -61,7 +62,7 @@ print(p)
 ### COV1-COV2 correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "COV1_COV2_corr"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "01000")),
   aes(x = COV1_COV2_corr, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -78,7 +79,7 @@ print(p)
 ### Residual variability (RUV_PK_cv)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "RUV_PK_cv"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "00001")),
   aes(x = RUV_PK_cv, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -94,9 +95,11 @@ print(p)
 
 
 ### Missing covariate value (COV2_missing_val)
+
+
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "COV2_missing_val"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "10000")),
   aes(x = COV2_missing_val, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -115,7 +118,7 @@ print(p)
 ### IIV impact (CL_spread)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "CL_spread"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "00010")),
   aes(x = CL_spread, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -132,7 +135,7 @@ print(p)
 ### COV2-CL correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "COV2_CL_corr"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "00100")),
   aes(x = COV2_CL_corr, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -149,7 +152,7 @@ print(p)
 ### COV1-COV2 correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "COV1_COV2_corr"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "01000")),
   aes(x = COV1_COV2_corr, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -166,7 +169,7 @@ print(p)
 ### Residual variability (RUV_PK_cv)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "RUV_PK_cv"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "00001")),
   aes(x = RUV_PK_cv, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -184,7 +187,7 @@ print(p)
 ### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "COV2_missing_val"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "10000")),
   aes(x = COV2_missing_val, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -203,7 +206,7 @@ print(p)
 ### IIV impact (CL_spread)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "CL_spread"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "00010")),
   aes(x = CL_spread, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -220,7 +223,7 @@ print(p)
 ### COV2-CL correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "COV2_CL_corr"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "00100")),
   aes(x = COV2_CL_corr, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -237,7 +240,7 @@ print(p)
 ### COV1-COV2 correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "COV1_COV2_corr"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "01000")),
   aes(x = COV1_COV2_corr, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -254,7 +257,7 @@ print(p)
 ### Residual variability (RUV_PK_cv)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "RUV_PK_cv"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "00001")),
   aes(x = RUV_PK_cv, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -272,7 +275,7 @@ print(p)
 ### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "COV2_missing_val"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "10000")),
   aes(x = COV2_missing_val, y = median_improvement_rel_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -294,7 +297,7 @@ print(p)
 ### IIV impact (CL_spread)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "CL_spread"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "00010")),
   aes(x = CL_spread, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -311,7 +314,7 @@ print(p)
 ### COV2-CL correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "COV2_CL_corr"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "00100")),
   aes(x = COV2_CL_corr, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -328,7 +331,7 @@ print(p)
 ### COV1-COV2 correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "COV1_COV2_corr"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "01000")),
   aes(x = COV1_COV2_corr, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -345,7 +348,7 @@ print(p)
 ### Residual variability (RUV_PK_cv)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "RUV_PK_cv"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "00001")),
   aes(x = RUV_PK_cv, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -362,7 +365,7 @@ print(p)
 ### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_priori, "COV2_missing_val"),
+  data = combined_results_a_priori |> filter(task_code %in% c("00000", "10000")),
   aes(x = COV2_missing_val, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -381,7 +384,7 @@ print(p)
 ### IIV impact (CL_spread)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "CL_spread"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "00010")),
   aes(x = CL_spread, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -398,7 +401,7 @@ print(p)
 ### COV2-CL correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "COV2_CL_corr"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "00100")),
   aes(x = COV2_CL_corr, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -415,7 +418,7 @@ print(p)
 ### COV1-COV2 correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "COV1_COV2_corr"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "01000")),
   aes(x = COV1_COV2_corr, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -432,7 +435,7 @@ print(p)
 ### Residual variability (RUV_PK_cv)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "RUV_PK_cv"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "00001")),
   aes(x = RUV_PK_cv, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -450,7 +453,7 @@ print(p)
 ### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_1, "COV2_missing_val"),
+  data = combined_results_a_post_1 |> filter(task_code %in% c("00000", "10000")),
   aes(x = COV2_missing_val, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -469,7 +472,7 @@ print(p)
 ### IIV impact (CL_spread)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "CL_spread"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "00010")),
   aes(x = CL_spread, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -486,7 +489,7 @@ print(p)
 ### COV2-CL correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "COV2_CL_corr"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "00100")),
   aes(x = COV2_CL_corr, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -503,7 +506,7 @@ print(p)
 ### COV1-COV2 correlation
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "COV1_COV2_corr"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "01000")),
   aes(x = COV1_COV2_corr, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -520,7 +523,7 @@ print(p)
 ### Residual variability (RUV_PK_cv)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "RUV_PK_cv"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "00001")),
   aes(x = RUV_PK_cv, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -539,7 +542,7 @@ print(p)
 ### Missing covariate value (COV2_missing_val)
 ```{r}
 p <- ggplot(
-  data = only_vars(combined_results_a_post_2, "COV2_missing_val"),
+  data = combined_results_a_post_2 |> filter(task_code %in% c("00000", "10000")),
   aes(x = COV2_missing_val, y = median_improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = impr_pos_fill, alpha = impr_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = impr_neg_fill, alpha = impr_neg_alpha) +
@@ -551,83 +554,4 @@ p <- ggplot(
   theme_FU()
 
 print(p)
-```
-
-
-# 2 variables interaction heat maps (A priori)
-
-
-```{r}
-
-library(interp) # Required for the 2D surface interpolation
-
-variables_to_test <- c("COV2_missing_val", "COV1_COV2_corr", "COV2_CL_corr", "CL_spread", "RUV_PK_cv")
-plot_labels <- c("COV2_missing_val" = label_COV2_missing_val, 
-                 "COV1_COV2_corr" = label_COV1_COV2_corr, 
-                 "COV2_CL_corr" = label_COV2_CL_corr, 
-                 "CL_spread" = label_CL_spread, 
-                 "RUV_PK_cv" = label_RUV_PK_cv)
-                 
-combinations <- combn(variables_to_test, 2, simplify = FALSE)
-
-for(combo in combinations) {
-  var1 <- combo[1]
-  var2 <- combo[2]
-  
-  cat(paste0("## Intersect: ", var1, " vs ", var2, "\n\n"))
-  
-  df_comb <- only_vars(combined_results_a_priori, var1, var2)
-  
-  # Ensure we have an actual 2D grid matrix to render (more than 1 distinct value for both variables)
-  if(nrow(df_comb) > 0 && length(unique(df_comb[[var1]])) > 1 && length(unique(df_comb[[var2]])) > 1) {
-
-    # --- SOLUTION 1: MATHEMATICAL INTERPOLATION ---
-    # Create a 100x100 high-resolution grid based on your sparse data
-    interp_grid <- interp::interp(
-      x = df_comb[[var1]], 
-      y = df_comb[[var2]], 
-      z = df_comb$median_improvement_rel_bias,
-      xo = seq(min(df_comb[[var1]]), max(df_comb[[var1]]), length.out = 100),
-      yo = seq(min(df_comb[[var2]]), max(df_comb[[var2]]), length.out = 100)
-    )
-    
-    # Convert the interpolated matrix back into a dataframe for ggplot
-    df_smooth <- expand.grid(x = interp_grid$x, y = interp_grid$y)
-    df_smooth$smooth_bias <- as.vector(interp_grid$z) # Stored as smooth_bias to match your aes() below
-    
-    # Rename the 'x' and 'y' columns back to your original variable names
-    names(df_smooth)[1:2] <- c(var1, var2)
-    # ----------------------------------------------
-
-
-    p_gg <- ggplot(df_comb, aes(x = .data[[var1]], y = .data[[var2]])) +
-      geom_tile(aes(fill = median_improvement_rel_bias)) +
-      scale_fill_gradient2(low = fu_col$red, mid = fu_col$blue, high = fu_col$green, midpoint = 0) +
-      theme_FU() +
-      # CRITICAL: Remove grid lines so rayshader doesn't engrave trenches into your smooth surface
-      theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank()) +
-      labs(title = paste("A priori Rel Bias Improvement"), 
-           x = plot_labels[var1], 
-           y = plot_labels[var2])
-
-    print(p_gg)
-
-
-    # Feed the newly smoothed dataframe (df_smooth) into ggplot
-    p_gg <- ggplot(df_smooth, aes(x = .data[[var1]], y = .data[[var2]])) +
-      geom_raster(aes(fill = smooth_bias)) +
-      scale_fill_gradient2(low = fu_col$red, mid = fu_col$blue, high = fu_col$green, midpoint = 0) +
-      theme_FU() +
-      # CRITICAL: Remove grid lines so rayshader doesn't engrave trenches into your smooth surface
-      theme(panel.grid.major = element_blank(), panel.grid.minor = element_blank()) +
-      labs(title = paste("A priori Rel Bias Improvement"), 
-           x = plot_labels[var1], 
-           y = plot_labels[var2])
-
-    print(p_gg)
-    
-  } else {
-    cat(paste0("*Skipping 3D plot: The generated data grid holds insufficient sequence scale for both variables simultaneously.* \n\n"))
-  }
-}
 ```
