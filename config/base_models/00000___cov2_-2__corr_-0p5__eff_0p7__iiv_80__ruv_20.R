@@ -1,11 +1,6 @@
-# Define scenario description
-scenario_description <- "base"
-scenario_no <- "00"
-# variables that are different from the reference scenario 000_base.R
-variable_1 <- NA
-variable_2 <- NA
-variable_3 <- NA
-variable_4 <- NA
+scenario_no <- '00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20'
+scenario_description <- 'cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20'
+base_model_file <- '00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R'
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h

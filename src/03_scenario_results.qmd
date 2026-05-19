@@ -928,7 +928,154 @@ p_abs <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value)) +
 print(p_abs)
 
 
-patchwork <- p_abs + p_abs_COV2_est_ETA + plot_layout(ncol = 1) & theme(legend.position = "bottom")
+patchwork <- p_abs + p_abs_COV2_est_ETA + plot_layout(ncol = 1) + plot_annotation(tag_levels = 'a') & theme(legend.position = "bottom")
 
-ggsave("output/figures/PAGE/scenario_level.svg", patchwork, width = 7, height = 10)
+ggsave("output/figures/PAGE/scenario_level.svg", patchwork, width = 5, height = 7)
+```
+
+```{r}
+#filter(IPRED_wide, median_improvement_abs_bias > 0.3 & median_improvement_abs_bias < 0.4 & true_value_median > 2.8 & true_value_median < 3.2)
+
+# ID 24 is a good representative
+ID_24 <- bind_rows(
+  unique(FREM %>% filter(ID == 24) %>% select(ICL = TRUECL, IV = TRUEV, ICOV1 = TRUECOV1, ICOV2 = TRUECOV2)) %>% mutate(source = "TRUE"),
+  unique(FREM %>% filter(ID == 24) %>% select(ICL = CL, IV = V, ICOV1 = TRUECOV1)) %>% mutate(ICOV2 = IPRED_wide %>% filter(ID == 24) %>% pull(COV2_est), source = "FREM"),
+  unique(FEM %>% filter(ID == 24) %>% select(ICL = CL, IV = V, ICOV1 = TRUECOV1)) %>% mutate(ICOV2 = COV2_center, source = "FFEM")
+) %>% mutate(ID = 1:3)
+
+```
+
+
+# Simulate typical results
+```{r  fig.width = 6, fig.height = 3}
+
+  ### set up the first even table with only 1 dose given
+  ev_tab0 <- eventTable() %>%
+    et(amount.units = "mg", time.units = "hours") %>%
+    et(amt = 300, cmt = 1) %>%
+    et(0, 48, length.out = 1000) %>% 
+    et(ID = 1:3) # this should be only 1 id
+  
+  ### solve the system
+  r1 <- solve(mod_no_IIV, # model to be used
+              ev_tab0, # even table (one dose)
+              iCov = ID_24, # individual parameters
+              covsInterpolation = "linear"
+              )
+  
+  c_t_1 <- r1 %>%
+    drop_units() %>% 
+    as_tibble() %>% 
+    full_join(ID_24) 
+
+```
+
+```{r}
+
+p1 <- ggplot(filter(c_t_1, time < 24, source != "TRUE"),
+            aes(x = time,
+                y = c1,
+                colour = source)) +
+  geom_line(size = 1) +
+  geom_line(data = filter(c_t_1, time < 24, source == "TRUE"), aes(x = time, y = c1), color = "black", size = 1) +
+  labs(x = "Time [h]",
+       y = "Concentration [mg/L]",
+       colour = "Model type") +
+  scale_color_manual(values = c(ak_col$dark_blue, ak_col$orange)) +
+  theme_bw() + facet_wrap(~source)
+
+print(p1)
+
+
+```
+
+# Simulate band width around prediction
+```{r  fig.width = 4, fig.height = 4}
+n_id <- 1000
+
+  ### set up the first even table with only 1 dose given
+  ev_tab0 <- eventTable() %>%
+    et(amount.units = "mg", time.units = "hours") %>%
+    et(amt = 300, cmt = 1) %>%
+    et(0, 48, length.out = 1000) %>% 
+    et(ID = 1:n_id) # this should be only 1 id
+
+ID_24_FREM <- ID_24 %>% filter(source == "FREM") %>% slice(rep(1, 1000)) %>% mutate(ID = 1:n_id)  
+
+ID_24_FFEM <- ID_24 %>% filter(source == "FFEM") %>% slice(rep(1, 1000)) %>% mutate(ID = 1:n_id) 
+
+  ### solve the system
+  r1_adj <- solve(mod_IIV, # model to be used
+              ev_tab0, # even table (one dose)
+              iCov = (ID_24_FREM), # individual parameters
+              covsInterpolation = "linear"
+              )
+  
+  r1_not_adj <- solve(mod_IIV, # model to be used
+              ev_tab0, # even table (one dose)
+              iCov = (ID_24_FFEM), # individual parameters
+              covsInterpolation = "linear"
+              )
+  
+  c_t_1_adj <- r1_adj %>%
+    drop_units() %>% 
+    as_tibble() %>% 
+    arrange(time) %>% 
+      group_by(time) %>%
+      reframe(x = quantile(c1, probs = c(0.05, 0.5, 0.95)), 
+              percentiles = c("lower", "mid", "upper")) %>% 
+      pivot_wider(names_from = percentiles, values_from = x) %>% 
+    mutate(type = "FREM")
+  
+  
+  c_t_1_not_adj <- r1_not_adj %>%
+    drop_units() %>% 
+    as_tibble() %>% 
+    arrange(time) %>% 
+      group_by(time) %>%
+      reframe(x = quantile(c1, probs = c(0.05, 0.5, 0.95)), 
+              percentiles = c("lower", "mid", "upper")) %>% 
+      pivot_wider(names_from = percentiles, values_from = x) %>% 
+    mutate(type = "FFEM")
+  
+  c_t_1_all <- full_join(c_t_1_adj, c_t_1_not_adj)
+  
+
+
+```
+
+
+```{r}
+
+p1 <- ggplot(filter(c_t_1_all, time < 24),
+            aes(x = time,
+                y = mid,
+                colour = type)) +
+  
+  labs(x = "Time [h]",
+       y = "Concentration [mg/L]",
+       colour = "Model type") +
+  scale_color_manual(values = c(ak_col$dark_blue, ak_col$orange)) +
+  theme_bw() +
+  xlim(c(0, 28)) +
+  ylim(c(0, 11)) +
+  facet_wrap(~type) +
+  geom_ribbon(aes(x = time, ymin = lower, ymax = upper, fill = type), 
+              na.rm = T, alpha = 0.2) +
+  geom_line(size = 1) +
+  scale_fill_manual(values = c(ak_col$dark_blue, ak_col$orange)) +
+  theme(legend.position = "none") +
+  geom_line(data = c_t_1 %>% filter(source == "TRUE", time < 24) %>% select(-source), aes(x = time, y = c1),
+          color = "black", size = 1) +
+  geom_point(data = c_t_1 %>% filter(source == "TRUE", time < 24) %>% filter(time == max(time)) %>% select(-source),
+          aes(x = time, y = c1), shape = 4, color = "black", size = 3, stroke = 1.5)
+
+
+print(p1)
+
+
+
+patchwork1 <- p1 + plot_layout(ncol = 1) + plot_annotation(tag_levels = 'a')
+
+ggsave("output/figures/PAGE/individual.svg", patchwork1, width = 5, height = 3.22)
 ```

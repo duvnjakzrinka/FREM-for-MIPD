@@ -29,8 +29,8 @@ theme_FU <- function() {
 # --- Labels for axis titles (change here to update all plots) ---
 
 # 03_scenario_results labels (per-scenario analysis)
-label_improvement_abs_bias <- "Difference in absolute bias \n(FEM - FREM) [mg/L]"
-label_improvement_rel_bias <- "Difference in relative bias \n(FEM - FREM) [% points]"
+label_improvement_abs_bias <- "Difference in absolute bias \n(FFEM - FREM) [mg/L]"
+label_improvement_rel_bias <- "Difference in relative bias \n(FFEM - FREM) [% points]"
 label_true_value           <- "True concentration [mg/L]"
 label_TRUECL               <- "True clearance [L/h]"
 label_CONDETA1             <- "True random deviation in CL [mg/L]"
@@ -42,14 +42,15 @@ label_FEM_abs_rel_bias     <- "FEM absolute relative bias [%]"
 label_FREM_abs_rel_bias    <- "FREM absolute relative bias [%]"
 label_CL_individual        <- "Individual clearance [L/h]"
 label_V_individual         <- "Individual volume of distribution [L]"
+label_median_improvement_abs_bias <- "Median difference in absolute bias \n(FFEM - FREM) [mg/L]"
 
 # 05_results_all_plots labels (cross-scenario comparison)
-label_median_improvement_rel_bias <- "Median difference in relative bias\n(FEM - FREM) [% points]"
-label_median_improvement_abs_bias <- "Median difference in absolute bias \n(FEM - FREM) [mg/L]"
+label_median_improvement_rel_bias <- "Median difference in relative bias\n(FFEM - FREM) [% points]"
+label_median_improvement_abs_bias <- "Median difference in absolute bias \n(FFEM - FREM) [mg/L]"
 label_prop_pos_rel_bias           <- "Proportion with positive difference, %"
 label_prop_pos_abs_bias           <- "Proportion with positive difference, %"
 label_CL_spread                   <- "Total IIV in CL expressed as CV, %"
-label_COV2_CL_corr                <- "Correlation COV2-CL"
+label_COV2_CL_corr                <- "Correlation COV2-CL\n(missing covariate effect size)"
 label_COV1_COV2_corr              <- "Correlation COV1-COV2"
 label_RUV_PK_cv                   <- "Residual variability expressed as CV, %"
 label_COV2_missing_val            <- "Missing covariate value (SD from mean)"
