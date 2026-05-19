@@ -13,6 +13,7 @@
 *.png
 *.jpg
 *.jpeg
+*.svg
 
 # renv related
 /renv/library/

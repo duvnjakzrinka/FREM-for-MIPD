@@ -8,6 +8,7 @@ library(knitr)
 library(dplyr)
 library(ggplot2)
 library(stringr)
+library(patchwork)
 
 source(here("config/ggplot_theme_FU.R"))
 ```
@@ -117,4 +118,72 @@ print(p_tiles)
     }
   }
 }
+```
+
+# Specific targeted plots
+
+```{r specific-plots, fig.width=8, fig.height=6}
+# 1. IIV_CL vs missing COV2 value (CL_spread vs COV2_missing_val)
+data_cl_miss <- combined_results_a_priori |>
+  filter(task_code %in% c("00000", "00010", "10000", "10010"))
+
+# 2. corrCL_COV2 vs corr COV1_COV2 (COV2_CL_corr vs COV1_COV2_corr)
+data_corr_corr <- combined_results_a_priori |>
+  filter(task_code %in% c("00000", "00100", "01000", "01100"))
+
+# Compute common limits for exact same color scale across plots
+common_limits <- range(
+  c(data_cl_miss$median_improvement_abs_bias, data_corr_corr$median_improvement_abs_bias), 
+  na.rm = TRUE
+)
+
+target_plot_cl_miss_tiles <- ggplot(data_cl_miss, aes(y = CL_spread, x = COV2_missing_val, z = median_improvement_abs_bias)) +
+  stat_summary_2d(bins = 10) + 
+  scale_fill_gradient2(
+    low = ak_col$dark_blue, 
+    mid = ak_col$blue, 
+    high = ak_col$orange, 
+    midpoint = 0,
+    limits = common_limits
+  ) +
+  theme_FU() +
+  theme(
+    legend.position = "bottom",
+    legend.direction = "horizontal"
+  ) +
+  labs(
+    y = label_CL_spread,
+    x = label_COV2_missing_val,
+    fill = label_median_improvement_abs_bias
+  )
+
+  
+target_plot_corr_corr_tiles <- ggplot(data_corr_corr, aes(y = COV2_CL_corr, x = COV1_COV2_corr, z = median_improvement_abs_bias)) +
+  stat_summary_2d(bins = 10) + 
+  scale_fill_gradient2(
+    low = ak_col$dark_blue, 
+    mid = ak_col$blue, 
+    high = ak_col$orange, 
+    midpoint = 0,
+    limits = common_limits
+  ) +
+  theme_FU() +
+  theme(
+    legend.position = "bottom",
+    legend.direction = "horizontal"
+  ) +
+  labs(
+    x = label_COV1_COV2_corr,
+    y = label_COV2_CL_corr,
+    fill = label_median_improvement_abs_bias
+  )
+
+
+#print(target_plot_cl_miss_tiles)
+#print(target_plot_corr_corr_tiles)
+
+patchwork <- target_plot_cl_miss_tiles + target_plot_corr_corr_tiles + plot_annotation(tag_levels = 'a') +
+  plot_layout(ncol = 1, guides = "collect") & theme(legend.position = "bottom")
+
+ggsave("output/figures/PAGE/bivariate_plots.svg", patchwork, width = 5, height = 7)
 ```
