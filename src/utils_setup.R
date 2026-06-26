@@ -5,6 +5,7 @@ setup_project_folders <- function() {
     "config",
     "src",
     "artifacts/data",
+    "artifacts/varcov",
     "artifacts/NONMEM",
     "output/figures",
     "output/results",

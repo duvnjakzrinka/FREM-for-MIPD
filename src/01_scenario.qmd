@@ -3,7 +3,7 @@ title: "Scenario definition"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: 
-  scenario_source_file: "config/true_mod_params/78_iiv_20.R"
+  scenario_source_file: "config/true_mod_params/10000___cov2_-1p5__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
   design_source_file: "config/study_design/01_q1d.R"
 ---
 
@@ -185,6 +185,8 @@ COV1_CL_effect <- as.numeric(FFEM$coefficients["CL", "COV1"])
 COV1_VC_effect <- as.numeric(FFEM$coefficients["VC", "COV1"])
 
 omega_block_fem <- paste(as.numeric(FFEM$conditional_cov[upper.tri(FFEM$conditional_cov, diag = TRUE)]), collapse = " ")
+
+saveRDS(FFEM, here("artifacts", "varcov", paste0(scenario_no, "_", design_no, "_FFEM.rds")))
 ```
 
 
@@ -221,6 +223,34 @@ omega_VC_COV1_sim <- as.numeric(cond$conditional_cov["VC", "COV1"])
 
 ```
 
+# Reduced FREM var-cov matrix for simulations of individual profiles
+```{r}
+red_FREM <- compute_conditional_mvnorm(
+    joint_cov = frem_matrix,
+    target_vars = c("CL", "VC", "COV2"), # random parameters and covariates to be simulated
+    known_vars = c("COV1")
+)
+
+kable(as.data.frame(red_FREM$conditional_cov), digits = 4, caption = "Conditional covariance matrix")
+
+varcov_bundle <- list(
+  scenario_no = scenario_no,
+  design_no = design_no,
+  scenario_description = scenario_description,
+  design_description = design_description,
+  dose_amt = dose_amt,
+  dosing_times = dosing_times,
+  obs_times = obs_times,
+  no_id = no_id,
+  no_cov = no_cov,
+  frem_means = frem_means,
+  frem_matrix = frem_matrix,
+  FFEM = FFEM,
+  red_FREM = red_FREM
+)
+
+saveRDS(varcov_bundle, here("artifacts", "varcov", paste0(scenario_no, "_", design_no, "_varcov_bundle.rds")))
+```
 
 # Scaffold data
 
@@ -311,4 +341,10 @@ for (no_conc_av in 0:2) {
   writeLines(replace_tokens(temp_NM_FREM), here("artifacts/NONMEM/", paste0(scenario_no, "_", design_no, "_", no_conc_av, "_FREM.mod")))
   writeLines(replace_tokens(temp_NM_FEM), here("artifacts/NONMEM/", paste0(scenario_no, "_", design_no, "_", no_conc_av, "_FEM.mod")))
 }
+```
+
+
+```{r}
+# variance-covariance matrix export for simulating individual profiles
+
 ```
