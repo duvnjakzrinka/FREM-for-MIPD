@@ -62,17 +62,14 @@ mod_no_IIV <- function() {
     CL <- ICL
     V <- IV
     
-    # ODEs
-    d/dt(central) <- -(CL/V)*central;
-    
-    # concentration definition
-    c1 <- central/V
+    # Analytical solution for 1-compartment model
+    # (Automatically handles dosing from the event table and divides by V)
+    c1 <- linCmt() 
     
   })
   
 }
 
-
 # check that everything was parsed properly
-#rxode2(mod_IIV)
+#rxode2(mod_no_IIV)
 

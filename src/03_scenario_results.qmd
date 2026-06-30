@@ -236,10 +236,7 @@ IPRED_summary <- IPRED_wide |>
     base_model_file = if(exists("base_model_file")) base_model_file else NA
   )
 
-kable(IPRED_summary, caption = "Summary statistics for IPRED improvement (FEM - FREM) in absolute relative bias and absolute bias")
 
-write.csv(IPRED_summary, here(paste0("output/results/summary_", scenario_no, "_", design_no, "_", params$conc_av, ".csv")), 
-          row.names = FALSE, quote = FALSE)
 
 ```
 
@@ -1237,7 +1234,7 @@ patient_summary <- sim_output %>%
     q95 = as.numeric(quantile(c1, probs = 0.95, na.rm = TRUE)),
     band_range = q95 - q05,
     outside_5_95 = !(TRUEIPRED >= q05 & TRUEIPRED <= q95),
-    bias = q50 - TRUEIPRED,
+    bias = abs(q50 - TRUEIPRED),
     bias_over_range = bias / band_range,
     TRUEIPRED = unique(TRUEIPRED),
     .groups = "drop"
@@ -1261,9 +1258,117 @@ scenario_summary <- patient_summary %>%
     .groups = "drop"
   )
 
+# Repeat the same simulation workflow for FFEM so the final summary can compare both model types.
+model_type_ffem <- "FFEM"
+cov1_slope_ffem <- varcov_bundle$FFEM$coefficients[c("CL", "VC"), "COV1"]
+conditional_cov_ffem <- varcov_bundle$FFEM$conditional_cov[c("CL", "VC"), c("CL", "VC")]
+base_mean_ffem <- varcov_bundle$FFEM$conditional_mean[c("CL", "VC")]
+cov1_center_ffem <- varcov_bundle$frem_means[["COV1"]]
+sim_rows_ffem <- vector("list", nrow(truth_data))
+
+for (idx in seq_len(nrow(truth_data))) {
+  patient_row <- truth_data[idx, ]
+  mean_shift <- as.numeric(patient_row$TRUECOV1 - cov1_center_ffem)
+  eta_mean <- as.numeric(base_mean_ffem) + as.numeric(cov1_slope_ffem) * mean_shift
+  names(eta_mean) <- c("CL", "VC")
+
+  eta_draws <- MASS::mvrnorm(n = n_sim, mu = eta_mean, Sigma = conditional_cov_ffem)
+  eta_draws <- as.data.frame(eta_draws)
+  names(eta_draws) <- c("CL_eta", "V_eta")
+
+  if (PK_dist == "lognorm") {
+    eta_draws <- eta_draws %>%
+      mutate(
+        ICL = CL_median * exp(CL_eta),
+        IV = VC_median * exp(V_eta)
+      )
+  } else {
+    eta_draws <- eta_draws %>%
+      mutate(
+        ICL = CL_eta,
+        IV = V_eta
+      )
+  }
+
+  sim_id <- ((patient_row$ID - 1L) * n_sim) + seq_len(n_sim)
+
+  sim_rows_ffem[[idx]] <- tibble::tibble(
+    id = sim_id,
+    original_ID = patient_row$ID,
+    model_type = model_type_ffem,
+    TRUEIPRED = patient_row$TRUEIPRED,
+    TRUECOV1 = patient_row$TRUECOV1,
+    ICL = eta_draws$ICL,
+    IV = eta_draws$IV
+  )
+}
+
+sim_input_ffem <- bind_rows(sim_rows_ffem)
+
+if (n_doses_to_use > 1) {
+  ev_tab_ffem <- eventTable() %>%
+    et(amount.units = "mg", time.units = "hours") %>%
+    et(amt = varcov_bundle$dose_amt, cmt = 1, ii = dose_interval, addl = n_doses_to_use - 1) %>%
+    et(obs_time_to_use) %>%
+    et(id = sim_input_ffem$id)
+} else {
+  ev_tab_ffem <- eventTable() %>%
+    et(amount.units = "mg", time.units = "hours") %>%
+    et(amt = varcov_bundle$dose_amt, cmt = 1) %>%
+    et(obs_time_to_use) %>%
+    et(id = sim_input_ffem$id)
+}
+
+sim_input_ffem$id <- as.integer(sim_input_ffem$id)
+ev_tab_ffem$id <- as.integer(ev_tab_ffem$id)
+
+sim_output_ffem <- solve(
+  mod_no_IIV,
+  ev_tab_ffem,
+  iCov = sim_input_ffem %>% select(id, ICL, IV) %>% distinct(),
+  covsInterpolation = "linear"
+) %>%
+  drop_units() %>%
+  as_tibble() %>%
+  filter(time == obs_time_to_use) %>%
+  full_join(sim_input_ffem, by = "id")
+
+patient_summary_ffem <- sim_output_ffem %>%
+  group_by(model_type, original_ID) %>%
+  summarise(
+    q05 = as.numeric(quantile(c1, probs = 0.05, na.rm = TRUE)),
+    q50 = as.numeric(quantile(c1, probs = 0.50, na.rm = TRUE)),
+    q95 = as.numeric(quantile(c1, probs = 0.95, na.rm = TRUE)),
+    band_range = q95 - q05,
+    outside_5_95 = !(TRUEIPRED >= q05 & TRUEIPRED <= q95),
+    bias = abs(q50 - TRUEIPRED),
+    bias_over_range = bias / band_range,
+    TRUEIPRED = unique(TRUEIPRED),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    time = obs_time_to_use
+  ) %>%
+  unique()
+
+scenario_summary_ffem <- patient_summary_ffem %>%
+  summarise(
+    model_type = first(model_type),
+    scenario_no = varcov_bundle$scenario_no,
+    design_no = varcov_bundle$design_no,
+    obs_time = first(time),
+    n_id = n(),
+    pct_outside_5_95 = mean(outside_5_95) * 100,
+    pct_inside_5_95 = 100 - pct_outside_5_95,
+    median_bias_over_range = median(bias_over_range, na.rm = TRUE),
+    mean_bias_over_range = mean(bias_over_range, na.rm = TRUE),
+    .groups = "drop"
+  )
+
 # Keep the outputs visible in the notebook for quick inspection.
 #kable(head(patient_summary), caption = "Per-patient percentile-coverage results for red_FREM")
 kable(scenario_summary, caption = "Scenario-level percentile-coverage summary for red_FREM")
+kable(scenario_summary_ffem, caption = "Scenario-level percentile-coverage summary for FFEM")
 
 ```
 ```{r}
@@ -1274,4 +1379,19 @@ write.csv(
   row.names = FALSE,
   quote = FALSE
 )
+
+write.csv(
+  scenario_summary_ffem,
+  here("output", "results", paste0("profile_band_summary_", scenario_no, "_", design_no, "_", params$conc_av, "_FFEM.csv")),
+  row.names = FALSE,
+  quote = FALSE
+)
+```
+
+
+```{r}
+kable(IPRED_summary, caption = "Summary statistics for IPRED improvement (FEM - FREM) in absolute relative bias and absolute bias")
+
+write.csv(IPRED_summary, here(paste0("output/results/summary_", scenario_no, "_", design_no, "_", params$conc_av, ".csv")), 
+          row.names = FALSE, quote = FALSE)
 ```
