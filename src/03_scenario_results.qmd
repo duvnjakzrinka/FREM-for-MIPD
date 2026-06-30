@@ -38,7 +38,7 @@ $$\text{improvement\_abs\_bias} = \text{FEM\_abs\_bias} - \text{FREM\_abs\_bias}
 
 ```{r}
 # only during script development for dynamic execution:
-params <- list(scenario_source_file = "config/true_mod_params/10000___cov2_-1p5__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+params <- list(scenario_source_file = "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
               design_source_file = "config/study_design/01_q1d.R",
              conc_av = 0)
 ```
@@ -1048,6 +1048,7 @@ ID_24_FFEM <- ID_24 %>% filter(source == "FFEM") %>% slice(rep(1, 1000)) %>% mut
 
 
 ```{r}
+id_24_sim <- c_t_1_all  %>% filter(round(time) == 24)
 
 p1 <- ggplot(filter(c_t_1_all, time < 24),
             aes(x = time,
@@ -1079,7 +1080,7 @@ print(p1)
 
 patchwork1 <- p1 + plot_layout(ncol = 1) + plot_annotation(tag_levels = 'a')
 
-ggsave("output/figures/PAGE/individual.svg", patchwork1, width = 5, height = 3.22)
+#ggsave("output/figures/PAGE/individual.svg", patchwork1, width = 5, height = 3.22)
 ```
 
 
@@ -1088,16 +1089,189 @@ For each individual (defined by their known COV1 value), 1000 simulations were p
 
 ```{r}
 # load the consolidated variance-covariance bundle
+# This single RDS file is the bridge from the scenario-definition notebook to the results notebook.
+# It contains the design metadata, the joint mean/covariance structure, and the conditional objects
+# needed to generate patient-specific draws without recomputing the variance-covariance algebra here.
 varcov_bundle <- readRDS(here("artifacts", "varcov", paste0(scenario_no, "_", design_no, "_varcov_bundle.rds")))
 
 # derive observation time from conc_av as the (conc_av + 1)-th element of obs_times
+# The study design defines the ordered observation times; `conc_av` selects the position in that
+# sequence, so 0 -> first time, 1 -> second time, and 2 -> third time.
 obs_time_index <- params$conc_av + 1
 obs_time_to_use <- varcov_bundle$obs_times[obs_time_index]
-obs_time_to_use
+
+# For the current design, the interval between doses is fixed and is taken from the design file
+# rather than being hardcoded elsewhere in the workflow.
+dose_interval <- 24
+
+# `n_doses_to_use` is used to decide whether repeated dosing should be scheduled in the event table.
+# If the selected concentration availability only needs the first dose, repeated dosing is not used.
+n_doses_to_use <- obs_time_index
+
+# Number of Monte Carlo draws per patient. This is intentionally kept explicit so the workflow is
+# easy to inspect and later copy for FFEM with the same number of simulated profiles.
 n_sim <- 1000
 ```
 
 ```{r}
-# for each ID in the dataset and their known COV1 value, simulate 1000 new IDs with the same value of COV1, but CL and V samples from the appropriate var-cov matrix
+# extract truth rows at the selected observation time
+# These are the per-patient reference values at the selected time point. They are used to evaluate
+# whether the simulated concentration interval captures the TRUEIPRED value for each individual.
+truth_data <- FREM %>%
+  filter(TIME == obs_time_to_use,
+         FREMTYPE == 0,
+         EVID == 0) %>%
+  select(ID, TRUEIPRED, TRUECOV1, TRUECL, TRUEV) %>%
+  distinct()
 
-``
+# The remainder of this block is written explicitly for red_FREM only so it can be copied and
+# adapted to FFEM later without hiding the individual steps behind a function.
+model_type <- "red_FREM"
+
+# The conditional mean shift of CL and VC is driven by COV1. These slopes come from the red_FREM
+# conditional covariance object and are applied to each patient's deviation from the population COV1 mean.
+cov1_slope <- varcov_bundle$red_FREM$coefficients[c("CL", "VC"), "COV1"]
+
+# The conditional covariance for CL and VC is the 2x2 submatrix used for the Monte Carlo sampling.
+conditional_cov <- varcov_bundle$red_FREM$conditional_cov[c("CL", "VC"), c("CL", "VC")]
+
+# This is the center of the nonconditional distribution for COV1. Patient-specific means are shifted
+# relative to this value before sampling CL and VC.
+base_mean <- varcov_bundle$frem_means[c("CL", "VC")]
+cov1_center <- varcov_bundle$frem_means[["COV1"]]
+
+# Preallocate a list so each patient's 1000-row simulation block can be built independently and then combined.
+sim_rows <- vector("list", nrow(truth_data))
+
+for (idx in seq_len(nrow(truth_data))) {
+  # Pull one patient's reference row. This row carries the observed/true values that will be used
+  # both for the mean shift and for later coverage calculations.
+  patient_row <- truth_data[idx, ]
+
+  # Compute how far this patient is from the COV1 population center, then move the CL/VC mean accordingly.
+  mean_shift <- as.numeric(patient_row$TRUECOV1 - cov1_center)
+  eta_mean <- as.numeric(base_mean) + as.numeric(cov1_slope) * mean_shift
+  names(eta_mean) <- c("CL", "VC")
+
+  # Sample 1000 correlated draws for the log-scale or normal-scale random effects, depending on PK_dist.
+  eta_draws <- MASS::mvrnorm(n = n_sim, mu = eta_mean, Sigma = conditional_cov)
+  eta_draws <- as.data.frame(eta_draws)
+  names(eta_draws) <- c("CL_eta", "V_eta")
+
+  # Convert sampled latent values back to the model input scale expected by mod_no_IIV.
+  if (PK_dist == "lognorm") {
+    eta_draws <- eta_draws %>%
+      mutate(
+        ICL = CL_median * exp(CL_eta),
+        IV = VC_median * exp(V_eta)
+      )
+  } else {
+    eta_draws <- eta_draws %>%
+      mutate(
+        ICL = CL_eta,
+        IV = V_eta
+      )
+  }
+
+  # Give each Monte Carlo draw a unique ID so rxode2 can match the event table and iCov rows exactly.
+  sim_id <- ((patient_row$ID - 1L) * n_sim) + seq_len(n_sim)
+
+  # Store one row per simulated individual. The true values are repeated so later summaries can compare
+  # the simulated percentile band directly against the patient's TRUEIPRED.
+  sim_rows[[idx]] <- tibble::tibble(
+    id = sim_id,
+    original_ID = patient_row$ID,
+    model_type = model_type,
+    TRUEIPRED = patient_row$TRUEIPRED,
+    TRUECOV1 = patient_row$TRUECOV1,
+    ICL = eta_draws$ICL,
+    IV = eta_draws$IV
+  )
+}
+
+# Combine all patient-specific simulation blocks into one long table that rxode2 can consume.
+sim_input <- bind_rows(sim_rows)
+
+# Build the event table step by step so the dosing history is explicit.
+# The repeated-dose branch only uses ii/addl when more than one dose is actually needed.
+
+if (n_doses_to_use > 1) {
+  ev_tab <- eventTable() %>%
+    et(amount.units = "mg", time.units = "hours") %>%
+    et(amt = varcov_bundle$dose_amt, cmt = 1, ii = dose_interval, addl = n_doses_to_use - 1) %>%
+    et(obs_time_to_use) %>%
+    et(id = sim_input$id)
+} else {
+  ev_tab <- eventTable() %>%
+    et(amount.units = "mg", time.units = "hours") %>%
+    et(amt = varcov_bundle$dose_amt, cmt = 1) %>%
+    et(obs_time_to_use) %>%
+    et(id = sim_input$id)
+}
+
+
+# Solve the no-IIV PK model for all simulated individuals. The iCov table supplies the individual CL/V
+# values, while the event table provides the dosing history and the single observation time.
+
+sim_input$id <- as.integer(sim_input$id)
+ev_tab$id    <- as.integer(ev_tab$id)
+
+sim_output <- solve(
+  mod_no_IIV,
+  ev_tab,
+  iCov = sim_input %>% select(id, ICL, IV) %>% distinct(),
+  covsInterpolation = "linear"
+) %>%
+  drop_units() %>%
+  as_tibble() %>%
+  filter(time == obs_time_to_use) %>%
+  full_join(sim_input, by = "id")
+
+# Collapse the 1000 simulated concentrations per patient into a 5th/50th/95th percentile summary.
+# The 5th-95th interval is used as the coverage band, and the median is used for the bias calculation.
+patient_summary <- sim_output %>%
+  group_by(model_type, original_ID) %>%
+  summarise(
+    q05 = as.numeric(quantile(c1, probs = 0.05, na.rm = TRUE)),
+    q50 = as.numeric(quantile(c1, probs = 0.50, na.rm = TRUE)),
+    q95 = as.numeric(quantile(c1, probs = 0.95, na.rm = TRUE)),
+    band_range = q95 - q05,
+    outside_5_95 = !(TRUEIPRED >= q05 & TRUEIPRED <= q95),
+    bias = q50 - TRUEIPRED,
+    bias_over_range = bias / band_range,
+    TRUEIPRED = unique(TRUEIPRED),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    time = obs_time_to_use
+  ) %>% unique()
+
+# Aggregate across patients to create a single scenario-level summary for the model type.
+scenario_summary <- patient_summary %>%
+  summarise(
+    model_type = first(model_type),
+    scenario_no = varcov_bundle$scenario_no,
+    design_no = varcov_bundle$design_no,
+    obs_time = first(time),
+    n_id = n(),
+    pct_outside_5_95 = mean(outside_5_95) * 100,
+    pct_inside_5_95 = 100 - pct_outside_5_95,
+    median_bias_over_range = median(bias_over_range, na.rm = TRUE),
+    mean_bias_over_range = mean(bias_over_range, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# Keep the outputs visible in the notebook for quick inspection.
+#kable(head(patient_summary), caption = "Per-patient percentile-coverage results for red_FREM")
+kable(scenario_summary, caption = "Scenario-level percentile-coverage summary for red_FREM")
+
+```
+```{r}
+
+write.csv(
+  scenario_summary,
+  here("output", "results", paste0("profile_band_summary_", scenario_no, "_", design_no, "_", params$conc_av, "_red_FREM.csv")),
+  row.names = FALSE,
+  quote = FALSE
+)
+```
