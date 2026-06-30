@@ -428,46 +428,20 @@ print(p)
 
 ### Missing covariate value (COV2_missing_val)
 
-
-
 ```{r}
 scen_dat <- combined_results_a_priori |> filter(task_code %in% c("00000", "10000"))
 
-# 1. Your predefined scenarios (x-axis)
+# Your predefined scenarios (x-axis)
 z_scores <- scen_dat$COV2_missing_val  # This should match the x-axis values from your plot
 
-# 2. Your results (y-axis: roughly estimated from your image)
-# Replace these with your actual computed values!
+# Your results (y-axis)
 median_diff <- scen_dat$median_improvement_abs_bias
 
-# 3. Calculate the standard normal density for each scenario
-raw_weights <- dnorm(z_scores)
 
-# 4. Normalize the weights so they sum to 1
-# (This is required because you only sampled specific discrete points, 
-# not the entire continuous distribution)
-normalized_weights <- raw_weights / sum(raw_weights)
-
-# 5. Calculate the Probability-Weighted Impact for each point
-# (You can plot this to see the trade-off curve!)
-weighted_impacts <- median_diff * normalized_weights
-
-# 6. Calculate the final Expected Value (single summary number)
-expected_improvement <- sum(weighted_impacts)
-
-print(expected_improvement)
-
-scenario_weighted <- data.frame(
-  COV2_missing_val = z_scores,
-  weighted_impact = weighted_impacts
-)
-```
-
-```{r}
 # 1. Fit a smooth spline function to your existing few points
 smooth_fit <- splinefun(z_scores, median_diff)
 
-# 2. Define the integrand (your fitted curve * standard normal density)
+# 2. Define the integrand (your fitted curve * standard normal density) - error represents integration error: calculation of that area is accurate to within that error
 integrand <- function(x) {
   smooth_fit(x) * dnorm(x)
 }
@@ -477,6 +451,48 @@ integrand <- function(x) {
 true_expected_value <- integrate(integrand, lower = min(z_scores), upper = max(z_scores))
 
 print(true_expected_value)
+```
+
+```{r}
+
+# 1. Create a data frame for your original discrete points
+df_points <- data.frame(
+  z = z_scores,
+  diff = median_diff
+)
+
+# 2. Create a data frame for the high-resolution spline curve
+# (Going slightly beyond the min/max X to see the tails)
+x_seq <- seq(min(z_scores) - 0.2, max(z_scores) + 0.2, length.out = 200)
+df_line <- data.frame(
+  z = x_seq,
+  diff = smooth_fit(x_seq)
+)
+
+# 3. Build the ggplot by layering the two data frames
+p <- ggplot() +
+  # Optional but recommended: Add a reference line at y = 0
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray50") +
+  
+  # Add the smooth fitted curve (using the line data frame)
+  geom_line(data = df_line, aes(x = z, y = diff), color = "red", linewidth = 1) +
+  
+  # Add the original data points on top (using the points data frame)
+  geom_point(data = df_points, aes(x = z, y = diff), size = 3, color = "black") +
+  
+  # Add labels and formatting
+  labs(
+    x = "Missing covariate value (SD from mean)",
+    y = "Median difference in absolute bias",
+    title = "Diagnostic: Checking the Spline Fit"
+  ) +
+  # theme_bw() gives a clean look with gridlines, similar to your original plot
+  theme_bw() +
+  theme(
+    plot.title = element_text(face = "bold")
+  )
+
+print(p)
 ```
 
 ```{r}
