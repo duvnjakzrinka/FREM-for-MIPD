@@ -3,7 +3,7 @@ title: "Scenario results"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: "Scenario number:"
-  scenario_source_file: "config/true_mod_params/10000___cov2_-1p5__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
+  scenario_source_file: "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
   design_source_file: "config/study_design/01_q1d.R"
   conc_av: 0
 ---
@@ -38,9 +38,9 @@ $$\text{improvement\_abs\_bias} = \text{FEM\_abs\_bias} - \text{FREM\_abs\_bias}
 
 ```{r}
 # only during script development for dynamic execution:
-params <- list(scenario_source_file = "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
-              design_source_file = "config/study_design/01_q1d.R",
-             conc_av = 0)
+#params <- list(scenario_source_file = "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+#              design_source_file = "config/study_design/01_q1d.R",
+#             conc_av = 0)
 ```
 
 ```{r}

@@ -432,7 +432,7 @@ print(p)
 scen_dat <- combined_results_a_priori |> filter(task_code %in% c("00000", "10000"))
 
 # Your predefined scenarios (x-axis)
-z_scores <- scen_dat$COV2_missing_val  # This should match the x-axis values from your plot
+z_scores <- scen_dat$COV2_missing_val  
 
 # Your results (y-axis)
 median_diff <- scen_dat$median_improvement_abs_bias
@@ -458,7 +458,8 @@ print(true_expected_value)
 # 1. Create a data frame for your original discrete points
 df_points <- data.frame(
   z = z_scores,
-  diff = median_diff
+  diff = median_diff,
+  weighted = median_diff * dnorm(z_scores)  # This is the weighted value for each point
 )
 
 # 2. Create a data frame for the high-resolution spline curve
@@ -493,6 +494,23 @@ p <- ggplot() +
   )
 
 print(p)
+
+
+# plot also weighted median differences
+p <- ggplot(df_points, aes(x = z, y = weighted)) +
+  geom_point() +
+  geom_line() +
+  labs(
+    x = "Missing covariate value (SD from mean)",
+    y = "Weighted (by probability of observing) Median Difference in Absolute Bias",
+    title = "Weighted Median Differences"
+  ) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(face = "bold")
+  )
+
+  print(p)
 ```
 
 ```{r}

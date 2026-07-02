@@ -11,9 +11,6 @@ library(readr)
 ```
 
 ```{r}
-library(dplyr)
-library(readr)
-library(here)
 
 output_file <- here("output/tables/summary_scenario_results.csv")
 
