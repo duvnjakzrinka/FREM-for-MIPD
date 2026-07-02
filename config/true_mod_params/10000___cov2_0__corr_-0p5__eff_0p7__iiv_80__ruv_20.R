@@ -2,8 +2,6 @@ scenario_no <- '10000___cov2_0__corr_-0p5__eff_0p7__iiv_80__ruv_20'
 scenario_description <- 'cov2_0__corr_-0p5__eff_0p7__iiv_80__ruv_20'
 base_model_file <- '00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R'
 
-# Define scenario description
-# variables that are different from the reference scenario 000_base.R
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h
