@@ -46,17 +46,43 @@ if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
 design <- config$design_to_run_no
 conc_av_list <- config$conc_av
 
-# Filter out scenarios that already have all raw_results files generated
+# Filter out scenarios that already have required outputs generated.
+# For generated scenarios, use NONMEM table presence as the source of truth.
+# For non-generated scenarios, keep the existing raw_results CSV check.
 scenarios_to_keep <- c()
 for (scen in scenario_list) {
   missing_any <- FALSE
-  for (cav in conc_av_list) {
-    res_path <- file.path("output", "results", paste0("raw_results_", scen, "_", design, "_", cav, ".csv"))
-    if (!file.exists(res_path)) {
+
+  if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
+    # Required NONMEM tables for this scenario:
+    # 1) simulation table used by 02_scenario_data
+    sim_tab <- file.path("artifacts", "NONMEM", paste0(scen, "_", design, "_sim.tab"))
+    if (!file.exists(sim_tab)) {
       missing_any <- TRUE
-      break
+    }
+
+    # 2) FREM/FEM prediction tables for each requested concentration availability
+    if (!missing_any) {
+      for (cav in conc_av_list) {
+        frem_tab <- file.path("artifacts", "NONMEM", paste0(scen, "_", design, "_", cav, "_FREM.tab"))
+        fem_tab <- file.path("artifacts", "NONMEM", paste0(scen, "_", design, "_", cav, "_FEM.tab"))
+
+        if (!file.exists(frem_tab) || !file.exists(fem_tab)) {
+          missing_any <- TRUE
+          break
+        }
+      }
+    }
+  } else {
+    for (cav in conc_av_list) {
+      res_path <- file.path("output", "results", paste0("raw_results_", scen, "_", design, "_", cav, ".csv"))
+      if (!file.exists(res_path)) {
+        missing_any <- TRUE
+        break
+      }
     }
   }
+
   if (missing_any) {
     scenarios_to_keep <- c(scenarios_to_keep, scen)
   }
@@ -67,14 +93,15 @@ if (length(scenarios_to_keep) < length(scenario_list)) {
 }
 scenario_list <- scenarios_to_keep
 
-# Determine which parts to run
-if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
-  parts_to_run <- "all"
-  log_msg("generate_scenarios is TRUE. Overriding parts_to_run to 'all'.")
-} else {
-  parts_to_run <- config$parts_to_run
-  if (is.null(parts_to_run)) parts_to_run <- "all"
-}
+# Determine which parts to run.
+# Keep user-configured parts_to_run even when scenario generation is enabled.
+parts_to_run <- config$parts_to_run
+if (is.null(parts_to_run)) parts_to_run <- "all"
+
+  results_type <- config$results_type
+  if (is.null(results_type) || !nzchar(results_type)) {
+    results_type <- "plots"
+  }
 
 log_msg(paste("Run started. Logs (if errors occur) will be saved to:", log_file_path))
 log_msg(paste("Scenarios to run:", paste(scenario_list, collapse = ", ")))
@@ -132,17 +159,26 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   ### creates the model code and scaffold dataset
   if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
     tryCatch({
-      log_msg(paste("Step 1: Running 01_scenario.qmd for Scenario", scenario_id))
-      
-      quarto_render(
-        input = "src/01_scenario.qmd",
-        output_file = paste0("01_scenario_", scenario_id, "_", design, ".html"), # path not allowed
-        execute_params = list(
-          "scenario_source_file" = scenario_config_path,
-          "design_source_file" = design_config_path,
-          "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
+      if (identical(tolower(results_type), "numerical")) {
+        log_msg(paste("Step 1: Running 01_scenario_fast.R for Scenario", scenario_id))
+        params <- list(
+          scenario_source_file = scenario_config_path,
+          design_source_file = design_config_path,
+          subtitle = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
         )
-      )
+        source("src/01_scenario_fast.R", local = environment())
+      } else {
+        log_msg(paste("Step 1: Running 01_scenario.qmd for Scenario", scenario_id))
+        quarto_render(
+          input = "src/01_scenario.qmd",
+          output_file = paste0("01_scenario_", scenario_id, "_", design, ".html"), # path not allowed
+          execute_params = list(
+            "scenario_source_file" = scenario_config_path,
+            "design_source_file" = design_config_path,
+            "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
+          )
+        )
+      }
       log_msg("Step 1 completed successfully.")
       
     }, error = function(e) {
@@ -176,17 +212,26 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   # true dataset postprocessing
   if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
     tryCatch({
-      log_msg(paste("Step 3: Running 02_scenario_data.qmd for Scenario", scenario_id))
-      
-      quarto_render(
-        input = "src/02_scenario_data.qmd",
-        output_file = paste0("02_scenario_data_", scenario_id, "_", design, ".html"), # path not allowed
-        execute_params = list(
-          "scenario_source_file" = scenario_config_path,
-          "design_source_file" = design_config_path,
-          "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
+      if (identical(tolower(results_type), "numerical")) {
+        log_msg(paste("Step 3: Running 02_scenario_data_fast.R for Scenario", scenario_id))
+        params <- list(
+          scenario_source_file = scenario_config_path,
+          design_source_file = design_config_path,
+          subtitle = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
         )
-      )
+        source("src/02_scenario_data_fast.R", local = environment())
+      } else {
+        log_msg(paste("Step 3: Running 02_scenario_data.qmd for Scenario", scenario_id))
+        quarto_render(
+          input = "src/02_scenario_data.qmd",
+          output_file = paste0("02_scenario_data_", scenario_id, "_", design, ".html"), # path not allowed
+          execute_params = list(
+            "scenario_source_file" = scenario_config_path,
+            "design_source_file" = design_config_path,
+            "subtitle" = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
+          )
+        )
+      }
       log_msg("Step 3 completed successfully.")
       
     }, error = function(e) {
@@ -241,24 +286,33 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   ### SCRIPT 3 ###
   # results processing for one scenario and subscenario
   if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
-    log_msg(paste("Step 6: Running 03_scenario_results.qmd for Scenario", scenario_id))
+    log_msg(paste("Step 6: Running scenario results for Scenario", scenario_id, "using", results_type, "results"))
     for (conc_av in conc_av_list) {
       tryCatch({
         log_msg(paste("  - Processing results for conc_av:", conc_av))
-        quarto_render(
-          input = "src/03_scenario_results.qmd",
-          output_file = paste0("03_scenario_results_", scenario_id, "_", design, "_", conc_av, ".html"),
-          execute_params = list(
-            "scenario_source_file" = scenario_config_path,
-            "design_source_file" = design_config_path,
-            "conc_av" = conc_av,
-            "subtitle" = paste0(
-              "Scenario ID: ", scenario_id, 
-              "<br>Study design: ", design,
-              "<br>Number of concentrations available: ", conc_av
+        if (identical(tolower(results_type), "numerical")) {
+          params <- list(
+            scenario_source_file = scenario_config_path,
+            design_source_file = design_config_path,
+            conc_av = conc_av
+          )
+          source("src/03_scenario_results_fast.R", local = environment())
+        } else {
+          quarto_render(
+            input = "src/03_scenario_results.qmd",
+            output_file = paste0("03_scenario_results_", scenario_id, "_", design, "_", conc_av, ".html"),
+            execute_params = list(
+              "scenario_source_file" = scenario_config_path,
+              "design_source_file" = design_config_path,
+              "conc_av" = conc_av,
+              "subtitle" = paste0(
+                "Scenario ID: ", scenario_id, 
+                "<br>Study design: ", design,
+                "<br>Number of concentrations available: ", conc_av
+              )
             )
           )
-        )
+        }
       }, error = function(e) {
         log_msg(paste("Error in Step 6 (Results) for Scenario", scenario_id, "conc_av", conc_av, ":", e$message), type = "ERROR")
       })

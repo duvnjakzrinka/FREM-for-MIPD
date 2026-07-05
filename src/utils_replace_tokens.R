@@ -18,6 +18,16 @@ replace_tokens <- function(template_lines) {
   # inherits = TRUE searches parent environments if not found locally
   # ifnotfound = list(NULL) returns NULL for missing variables
   env_vals <- mget(keys, envir = parent.frame(), inherits = TRUE, ifnotfound = list(NULL))
+
+  # Fail fast with a clear message when any token has no bound value.
+  missing_keys <- names(env_vals)[vapply(env_vals, is.null, logical(1))]
+  if (length(missing_keys) > 0) {
+    stop(paste0(
+      "Missing token values for: ",
+      paste(missing_keys, collapse = ", "),
+      ". Ensure these variables are defined before calling replace_tokens()."
+    ))
+  }
   
   # Create a named replacement mapping: tokens -> values
   # purrr::map_chr(as.character) converts each value to a character string
