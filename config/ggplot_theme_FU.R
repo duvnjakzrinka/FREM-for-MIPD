@@ -53,7 +53,7 @@ label_CL_spread                   <- "Total IIV in CL expressed as CV, %"
 label_COV2_CL_corr                <- "Correlation COV2-CL\n(missing covariate effect size)"
 label_COV1_COV2_corr              <- "Correlation COV1-COV2"
 label_RUV_PK_cv                   <- "Residual variability expressed as CV, %"
-label_COV2_missing_val            <- "Missing covariate value (SD from mean)"
+label_COV2_missing_val            <- "Missing covariate value [SD from mean]"
 
 # --- Colors for improvement background regions ---
 impr_pos_fill  <- "lightgreen"   # fill for positive improvement region
@@ -63,4 +63,25 @@ impr_neg_alpha <- 0.1
 
 # --- Alpha for points in improvement scatter plots ---
 impr_point_alpha <- 0.2
+
+# --- Color configurations for global results heatmap plots (Figures 5, 6, 7) ---
+# New Figure 5 (formerly Figure 6: % of patients with FREM better)
+fig5_fill_low  <- "#004659"
+fig5_fill_mid  <- "#86B0A0"
+fig5_fill_high <- "#E57050"
+fig5_midpoint  <- 50
+
+# New Figure 6 (formerly Figure 7: Prediction interval coverage)
+fig6_fill_low  <- "#813353"
+fig6_fill_mid  <- "#86B0A0"
+fig6_fill_high <- "#004659"
+fig6_midpoint  <- 90
+
+# New Figure 7 (formerly Figure 5: Difference in absolute bias)
+fig7_fill_low  <- "#005CF2"
+fig7_fill_mid  <- "#E7F0FF"
+fig7_fill_high <- "#EB8C2E"
+fig7_midpoint  <- 0
+
+
 
