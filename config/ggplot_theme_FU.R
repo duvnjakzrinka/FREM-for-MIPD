@@ -66,21 +66,21 @@ impr_point_alpha <- 0.2
 
 # --- Color configurations for global results heatmap plots (Figures 5, 6, 7) ---
 # New Figure 5 (formerly Figure 6: % of patients with FREM better)
-fig5_fill_low  <- "#004659"
-fig5_fill_mid  <- "#86B0A0"
-fig5_fill_high <- "#E57050"
+fig5_fill_low  <- fu_col$red
+fig5_fill_mid  <- "white"
+fig5_fill_high <- fu_col$dark_green
 fig5_midpoint  <- 50
 
 # New Figure 6 (formerly Figure 7: Prediction interval coverage)
-fig6_fill_low  <- "#813353"
-fig6_fill_mid  <- "#86B0A0"
-fig6_fill_high <- "#004659"
-fig6_midpoint  <- 90
+fig6_fill_low  <- "white"
+fig6_fill_mid  <- "#C8DBC5"
+fig6_fill_high <- fu_col$dark_green
+fig6_midpoint  <- 50
 
 # New Figure 7 (formerly Figure 5: Difference in absolute bias)
-fig7_fill_low  <- "#005CF2"
-fig7_fill_mid  <- "#E7F0FF"
-fig7_fill_high <- "#EB8C2E"
+fig7_fill_low  <- fu_col$red
+fig7_fill_mid  <- "white"
+fig7_fill_high <- fu_col$dark_green
 fig7_midpoint  <- 0
 
 

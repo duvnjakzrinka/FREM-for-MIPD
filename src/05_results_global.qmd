@@ -20,10 +20,10 @@ source(here("config/ggplot_theme_FU.R"))
 
 ```{r load-data, include=FALSE}
 # Create output directory for figures if it doesn't exist
-dir.create(here("output/figures/PAGE"), showWarnings = FALSE, recursive = TRUE)
+dir.create(here("output/figures/publication"), showWarnings = FALSE, recursive = TRUE)
 
 combined_results <- read.csv(here("output/tables/summary_scenario_results.csv")) |>
-  mutate(task_code = stringr::str_pad(task_code, width = 5, pad = "0"))
+    mutate(task_code = stringr::str_pad(task_code, width = 5, pad = "0"))
 
 # Mapping of variables
 params <- c("COV1_COV2_corr", "COV2_CL_corr", "CL_spread", "RUV_PK_cv")
@@ -33,79 +33,194 @@ names(var_codes) <- params
 names(biv_codes) <- params
 
 plot_labels <- c(
-  "COV2_missing_val" = label_COV2_missing_val, 
-  "COV1_COV2_corr"   = label_COV1_COV2_corr, 
-  "COV2_CL_corr"     = label_COV2_CL_corr, 
-  "CL_spread"        = label_CL_spread, 
-  "RUV_PK_cv"        = label_RUV_PK_cv
+    "COV2_missing_val" = label_COV2_missing_val,
+    "COV1_COV2_corr"   = label_COV1_COV2_corr,
+    "COV2_CL_corr"     = label_COV2_CL_corr,
+    "CL_spread"        = label_CL_spread,
+    "RUV_PK_cv"        = label_RUV_PK_cv
 )
 
 # Figure-specific labels for easy customization
 # Figure 5 (formerly Figure 6: % of patients with FREM better)
 fig5_labels <- list(
-  x          = label_COV2_missing_val,
-  fill       = "% Patients FREM Better",
-  title_col1 = "0 conc. available",
-  title_col2 = "1 conc. available",
-  title_col3 = "2 conc. available"
+    x          = label_COV2_missing_val,
+    fill       = "% Patients FREM Better",
+    title_col1 = "0 conc. available",
+    title_col2 = "1 conc. available",
+    title_col3 = "2 conc. available"
 )
 
 # Figure 6 (formerly Figure 7: Prediction interval coverage)
 fig6_labels <- list(
-  x          = label_COV2_missing_val,
-  fill       = "% Inside Interval",
-  title_col1 = "FREM",
-  title_col2 = "FEM"
+    x          = label_COV2_missing_val,
+    fill       = "% Inside Interval",
+    title_col1 = "FREM",
+    title_col2 = "FEM"
 )
 
 # Figure 7 (formerly Figure 5: Difference in absolute bias)
 fig7_labels <- list(
-  x          = label_COV2_missing_val,
-  fill       = "Median diff in bias",
-  title_col1 = "0 conc. available",
-  title_col2 = "1 conc. available",
-  title_col3 = "2 conc. available"
+    x          = label_COV2_missing_val,
+    fill       = "Median difference in bias per patient [mg/L]",
+    title_col1 = "0 conc. available",
+    title_col2 = "1 conc. available",
+    title_col3 = "2 conc. available"
 )
 ```
 
 ```{r helper-function, include=FALSE}
 # Helper function to generate standardized tile plot panels
 make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL) {
-  # Drop unused factor levels and sort the axes logically
-  y_vals_sorted <- sort(unique(data[[y_var]]))
-  data[[y_var]] <- factor(data[[y_var]], levels = y_vals_sorted)
-  
-  x_vals_sorted <- sort(unique(data[[x_var]]))
-  data[[x_var]] <- factor(data[[x_var]], levels = x_vals_sorted)
-  
-  p <- ggplot(data, aes(x = .data[[x_var]], y = .data[[y_var]], fill = .data[[fill_var]])) +
-    geom_tile(color = "white", linewidth = 0.2) +
-    scale_fill_gradient2(
-      low = fill_low,
-      mid = fill_mid,
-      high = fill_high,
-      midpoint = midpoint,
-      limits = limits,
-      na.value = "grey80"
-    ) +
-    theme_FU() +
-    labs(
-      x = x_label,
-      y = y_label,
-      fill = fill_label,
-      title = title
-    ) +
-    theme(
-      axis.text = element_text(size = 8),
-      axis.title = element_text(size = 9),
-      plot.title = element_text(size = 10, face = "bold", hjust = 0.5)
+    # Drop unused factor levels and sort the axes logically
+    y_vals_sorted <- sort(unique(data[[y_var]]))
+    data[[y_var]] <- factor(data[[y_var]], levels = y_vals_sorted)
+
+    x_vals_sorted <- sort(unique(data[[x_var]]))
+    data[[x_var]] <- factor(data[[x_var]], levels = x_vals_sorted)
+
+    p <- ggplot(data, aes(x = .data[[x_var]], y = .data[[y_var]], fill = .data[[fill_var]])) +
+        geom_tile(color = "white", linewidth = 0.2) +
+        scale_fill_gradient2(
+            low = fill_low,
+            mid = fill_mid,
+            high = fill_high,
+            midpoint = midpoint,
+            limits = limits,
+            na.value = "grey80",
+            guide = guide_colorbar(raster = FALSE)
+        ) +
+        theme_FU() +
+        labs(
+            x = x_label,
+            y = y_label,
+            fill = fill_label,
+            title = title
+        ) +
+        theme(
+            axis.text = element_text(size = 8),
+            axis.title = element_text(size = 9),
+            plot.title = element_text(size = 10, face = "bold", hjust = 0.5)
+        )
+
+    return(p)
+}
+
+# Helper function to generate standardized diagonally-split tile plots
+make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FEM_col, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL) {
+    # Sort the categories
+    x_levels <- sort(unique(data[[x_var]]))
+    y_levels <- sort(unique(data[[y_var]]))
+
+    # Generate the polygon data
+    poly_list <- list()
+    segment_list <- list()
+    poly_id <- 1
+    seg_id <- 1
+
+    for (i in 1:nrow(data)) {
+        x_val <- data[[x_var]][i]
+        y_val <- data[[y_var]][i]
+        val_FREM <- data[[val_FREM_col]][i]
+        val_FEM <- data[[val_FEM_col]][i]
+
+        x_num <- which(x_levels == x_val)
+        y_num <- which(y_levels == y_val)
+
+        if (length(x_num) == 0 || length(y_num) == 0) next
+
+        # Polygon 1: FREM (top-left triangle)
+        poly_list[[poly_id]] <- data.frame(
+            x = c(x_num - 0.5, x_num - 0.5, x_num + 0.5),
+            y = c(y_num - 0.5, y_num + 0.5, y_num + 0.5),
+            value = val_FREM,
+            model = "FREM",
+            id = poly_id
+        )
+        poly_id <- poly_id + 1
+
+        # Polygon 2: FEM (bottom-right triangle)
+        poly_list[[poly_id]] <- data.frame(
+            x = c(x_num - 0.5, x_num + 0.5, x_num + 0.5),
+            y = c(y_num - 0.5, y_num - 0.5, y_num + 0.5),
+            value = val_FEM,
+            model = "FEM",
+            id = poly_id
+        )
+        poly_id <- poly_id + 1
+
+        # Diagonal segment data
+        segment_list[[seg_id]] <- data.frame(
+            x = x_num - 0.5,
+            y = y_num - 0.5,
+            xend = x_num + 0.5,
+            yend = y_num + 0.5
+        )
+        seg_id <- seg_id + 1
+    }
+
+    poly_df <- do.call(rbind, poly_list)
+    segment_df <- do.call(rbind, segment_list)
+
+    p <- ggplot() +
+        geom_polygon(data = poly_df, aes(x = x, y = y, fill = value, group = id), color = "white", linewidth = 0.2) +
+        geom_segment(data = segment_df, aes(x = x, y = y, xend = xend, yend = yend), color = "black", linewidth = 0.3) +
+        scale_fill_gradient2(
+            low = fill_low,
+            mid = fill_mid,
+            high = fill_high,
+            midpoint = midpoint,
+            limits = limits,
+            na.value = "grey80",
+            guide = guide_colorbar(raster = FALSE)
+        ) +
+        scale_x_continuous(breaks = 1:length(x_levels), labels = x_levels, expand = c(0, 0)) +
+        scale_y_continuous(breaks = 1:length(y_levels), labels = y_levels, expand = c(0, 0)) +
+        theme_FU() +
+        labs(
+            x = x_label,
+            y = y_label,
+            fill = fill_label,
+            title = title
+        ) +
+        theme(
+            axis.text = element_text(size = 8),
+            axis.title = element_text(size = 9),
+            plot.title = element_text(size = 10, face = "bold", hjust = 0.5),
+            panel.grid.major = element_blank(),
+            panel.grid.minor = element_blank()
+        )
+
+    return(p)
+}
+
+# Helper function to generate split-tile legend key
+make_diagonal_legend <- function() {
+    legend_df <- data.frame(
+        x = c(0.5, 0.5, 1.5, 0.5, 1.5, 1.5),
+        y = c(0.5, 1.5, 1.5, 0.5, 0.5, 1.5),
+        group = c(1, 1, 1, 2, 2, 2),
+        model = c("FREM", "FREM", "FREM", "FEM", "FEM", "FEM")
     )
-  
-  return(p)
+
+    p <- ggplot() +
+        geom_polygon(data = legend_df, aes(x = x, y = y, group = group, fill = model), color = "white", linewidth = 0.5) +
+        geom_segment(aes(x = 0.5, y = 0.5, xend = 1.5, yend = 1.5), color = "black", linewidth = 0.5) +
+        scale_fill_manual(values = c("FREM" = "#505050", "FEM" = "#D3D3D3"), guide = "none") +
+        annotate("text", x = 0.8, y = 1.2, label = "FREM", color = "white", size = 3, fontface = "bold") +
+        annotate("text", x = 1.2, y = 0.8, label = "FEM", color = "black", size = 3, fontface = "bold") +
+        theme_void() +
+        theme(
+            plot.title = element_text(size = 9, face = "bold", hjust = 0.5),
+            legend.position = "none"
+        ) +
+        labs(title = "Tile Split Key") +
+        coord_fixed()
+
+    return(p)
 }
 ```
 
-# Figure 5: Global results, metric 2 (% of patients with FREM better)
+# Figure 5: Global results: % of patients with FREM better)
 
 Percentage of patients where FREM performed better (absolute bias was smaller) grouped by the number of concentrations available (0, 1, or 2) across missing covariate values (x-axis).
 
@@ -117,10 +232,10 @@ fig5_r3_data <- combined_results |> filter(task_code %in% c("00000", "00010", "1
 fig5_r4_data <- combined_results |> filter(task_code %in% c("00000", "00001", "10000", "10001"))
 
 fig5_all_vals <- c(
-  fig5_r1_data$prop_pos_abs_bias,
-  fig5_r2_data$prop_pos_abs_bias,
-  fig5_r3_data$prop_pos_abs_bias,
-  fig5_r4_data$prop_pos_abs_bias
+    fig5_r1_data$prop_pos_abs_bias,
+    fig5_r2_data$prop_pos_abs_bias,
+    fig5_r3_data$prop_pos_abs_bias,
+    fig5_r4_data$prop_pos_abs_bias
 )
 limits_fig5 <- range(fig5_all_vals, na.rm = TRUE)
 ```
@@ -128,80 +243,80 @@ limits_fig5 <- range(fig5_all_vals, na.rm = TRUE)
 ```{r fig5-panels, include=FALSE}
 # Row 1: COV1_COV2_corr
 p_fig5_r1_c1 <- make_heatmap_panel(
-  data = fig5_r1_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig5_labels$fill, title = fig5_labels$title_col1
+    data = fig5_r1_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig5_labels$fill, title = fig5_labels$title_col1
 )
 p_fig5_r1_c2 <- make_heatmap_panel(
-  data = fig5_r1_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig5_labels$fill, title = fig5_labels$title_col2
+    data = fig5_r1_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig5_labels$fill, title = fig5_labels$title_col2
 )
 p_fig5_r1_c3 <- make_heatmap_panel(
-  data = fig5_r1_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig5_labels$fill, title = fig5_labels$title_col3
+    data = fig5_r1_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig5_labels$fill, title = fig5_labels$title_col3
 )
 
 # Row 2: COV2_CL_corr
 p_fig5_r2_c1 <- make_heatmap_panel(
-  data = fig5_r2_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_COV2_CL_corr, fill_label = fig5_labels$fill
+    data = fig5_r2_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_COV2_CL_corr, fill_label = fig5_labels$fill
 )
 p_fig5_r2_c2 <- make_heatmap_panel(
-  data = fig5_r2_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_COV2_CL_corr, fill_label = fig5_labels$fill
+    data = fig5_r2_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_COV2_CL_corr, fill_label = fig5_labels$fill
 )
 p_fig5_r2_c3 <- make_heatmap_panel(
-  data = fig5_r2_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_COV2_CL_corr, fill_label = fig5_labels$fill
+    data = fig5_r2_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_COV2_CL_corr, fill_label = fig5_labels$fill
 )
 
 # Row 3: CL_spread
 p_fig5_r3_c1 <- make_heatmap_panel(
-  data = fig5_r3_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_CL_spread, fill_label = fig5_labels$fill
+    data = fig5_r3_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_CL_spread, fill_label = fig5_labels$fill
 )
 p_fig5_r3_c2 <- make_heatmap_panel(
-  data = fig5_r3_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_CL_spread, fill_label = fig5_labels$fill
+    data = fig5_r3_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_CL_spread, fill_label = fig5_labels$fill
 )
 p_fig5_r3_c3 <- make_heatmap_panel(
-  data = fig5_r3_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_CL_spread, fill_label = fig5_labels$fill
+    data = fig5_r3_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_CL_spread, fill_label = fig5_labels$fill
 )
 
 # Row 4: RUV_PK_cv
 p_fig5_r4_c1 <- make_heatmap_panel(
-  data = fig5_r4_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_RUV_PK_cv, fill_label = fig5_labels$fill
+    data = fig5_r4_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_RUV_PK_cv, fill_label = fig5_labels$fill
 )
 p_fig5_r4_c2 <- make_heatmap_panel(
-  data = fig5_r4_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_RUV_PK_cv, fill_label = fig5_labels$fill
+    data = fig5_r4_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_RUV_PK_cv, fill_label = fig5_labels$fill
 )
 p_fig5_r4_c3 <- make_heatmap_panel(
-  data = fig5_r4_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "prop_pos_abs_bias",
-  limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
-  x_label = fig5_labels$x, y_label = label_RUV_PK_cv, fill_label = fig5_labels$fill
+    data = fig5_r4_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "prop_pos_abs_bias",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint,
+    x_label = fig5_labels$x, y_label = label_RUV_PK_cv, fill_label = fig5_labels$fill
 )
 
 fig5 <- (p_fig5_r1_c1 + p_fig5_r1_c2 + p_fig5_r1_c3) /
-        (p_fig5_r2_c1 + p_fig5_r2_c2 + p_fig5_r2_c3) /
-        (p_fig5_r3_c1 + p_fig5_r3_c2 + p_fig5_r3_c3) /
-        (p_fig5_r4_c1 + p_fig5_r4_c2 + p_fig5_r4_c3) +
-  plot_layout(guides = "collect") &
-  theme(legend.position = "bottom")
+    (p_fig5_r2_c1 + p_fig5_r2_c2 + p_fig5_r2_c3) /
+    (p_fig5_r3_c1 + p_fig5_r3_c2 + p_fig5_r3_c3) /
+    (p_fig5_r4_c1 + p_fig5_r4_c2 + p_fig5_r4_c3) +
+    plot_layout(guides = "collect") &
+    theme(legend.position = "bottom")
 
-ggsave(here("output/figures/PAGE/figure_5.svg"), fig5, device = grDevices::svg, width = 12, height = 12)
+ggsave(here("output/figures/publication/figure_5.svg"), fig5, device = grDevices::svg, width = 12, height = 12)
 ```
 
 ```{r display-fig5, echo=FALSE, fig.width=12, fig.height=12}
@@ -210,9 +325,9 @@ fig5
 
 ---
 
-# Figure 6: Global results, metric 3 (Prediction interval coverage)
+# Figure 6: Global results: coverage with 5%-95% prediction interval
 
-Prediction interval coverage (proportion of subjects with true IPRED inside 5%-95% interval) for a priori scenarios comparing FREM vs FEM.
+Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in a single diagonally split panel per scenario.
 
 ```{r fig6-data, include=FALSE}
 # A Priori data (available_conc == 0)
@@ -222,80 +337,64 @@ fig6_r3_data <- combined_results |> filter(available_conc == 0, task_code %in% c
 fig6_r4_data <- combined_results |> filter(available_conc == 0, task_code %in% c("00000", "00001", "10000", "10001"))
 
 fig6_all_vals <- c(
-  fig6_r1_data$FREM_pct_inside_5_95, fig6_r1_data$FEM_pct_inside_5_95,
-  fig6_r2_data$FREM_pct_inside_5_95, fig6_r2_data$FEM_pct_inside_5_95,
-  fig6_r3_data$FREM_pct_inside_5_95, fig6_r3_data$FEM_pct_inside_5_95,
-  fig6_r4_data$FREM_pct_inside_5_95, fig6_r4_data$FEM_pct_inside_5_95
+    fig6_r1_data$FREM_pct_inside_5_95, fig6_r1_data$FEM_pct_inside_5_95,
+    fig6_r2_data$FREM_pct_inside_5_95, fig6_r2_data$FEM_pct_inside_5_95,
+    fig6_r3_data$FREM_pct_inside_5_95, fig6_r3_data$FEM_pct_inside_5_95,
+    fig6_r4_data$FREM_pct_inside_5_95, fig6_r4_data$FEM_pct_inside_5_95
 )
 limits_fig6 <- range(fig6_all_vals, na.rm = TRUE)
 ```
 
 ```{r fig6-panels, include=FALSE}
+# Create the diagonal legend key
+p_diag_legend <- make_diagonal_legend()
+
 # Row 1: COV1_COV2_corr
-p_fig6_r1_c1 <- make_heatmap_panel(
-  data = fig6_r1_data, x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "FREM_pct_inside_5_95",
-  limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
-  x_label = fig6_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig6_labels$fill, title = fig6_labels$title_col1
-)
-p_fig6_r1_c2 <- make_heatmap_panel(
-  data = fig6_r1_data, x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "FEM_pct_inside_5_95",
-  limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
-  x_label = fig6_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig6_labels$fill, title = fig6_labels$title_col2
+p_fig6_r1 <- make_diagonal_heatmap_panel(
+    data = fig6_r1_data, x_var = "COV2_missing_val", y_var = "COV1_COV2_corr",
+    val_FREM_col = "FREM_pct_inside_5_95", val_FEM_col = "FEM_pct_inside_5_95",
+    limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
+    x_label = fig6_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig6_labels$fill, title = "Interval Coverage (FREM/FEM Diagonal)"
 )
 
 # Row 2: COV2_CL_corr
-p_fig6_r2_c1 <- make_heatmap_panel(
-  data = fig6_r2_data, x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "FREM_pct_inside_5_95",
-  limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
-  x_label = fig6_labels$x, y_label = label_COV2_CL_corr, fill_label = fig6_labels$fill
-)
-p_fig6_r2_c2 <- make_heatmap_panel(
-  data = fig6_r2_data, x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "FEM_pct_inside_5_95",
-  limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
-  x_label = fig6_labels$x, y_label = label_COV2_CL_corr, fill_label = fig6_labels$fill
+p_fig6_r2 <- make_diagonal_heatmap_panel(
+    data = fig6_r2_data, x_var = "COV2_missing_val", y_var = "COV2_CL_corr",
+    val_FREM_col = "FREM_pct_inside_5_95", val_FEM_col = "FEM_pct_inside_5_95",
+    limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
+    x_label = fig6_labels$x, y_label = label_COV2_CL_corr, fill_label = fig6_labels$fill
 )
 
 # Row 3: CL_spread
-p_fig6_r3_c1 <- make_heatmap_panel(
-  data = fig6_r3_data, x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "FREM_pct_inside_5_95",
-  limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
-  x_label = fig6_labels$x, y_label = label_CL_spread, fill_label = fig6_labels$fill
-)
-p_fig6_r3_c2 <- make_heatmap_panel(
-  data = fig6_r3_data, x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "FEM_pct_inside_5_95",
-  limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
-  x_label = fig6_labels$x, y_label = label_CL_spread, fill_label = fig6_labels$fill
+p_fig6_r3 <- make_diagonal_heatmap_panel(
+    data = fig6_r3_data, x_var = "COV2_missing_val", y_var = "CL_spread",
+    val_FREM_col = "FREM_pct_inside_5_95", val_FEM_col = "FEM_pct_inside_5_95",
+    limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
+    x_label = fig6_labels$x, y_label = label_CL_spread, fill_label = fig6_labels$fill
 )
 
 # Row 4: RUV_PK_cv
-p_fig6_r4_c1 <- make_heatmap_panel(
-  data = fig6_r4_data, x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "FREM_pct_inside_5_95",
-  limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
-  x_label = fig6_labels$x, y_label = label_RUV_PK_cv, fill_label = fig6_labels$fill
-)
-p_fig6_r4_c2 <- make_heatmap_panel(
-  data = fig6_r4_data, x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "FEM_pct_inside_5_95",
-  limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
-  x_label = fig6_labels$x, y_label = label_RUV_PK_cv, fill_label = fig6_labels$fill
+p_fig6_r4 <- make_diagonal_heatmap_panel(
+    data = fig6_r4_data, x_var = "COV2_missing_val", y_var = "RUV_PK_cv",
+    val_FREM_col = "FREM_pct_inside_5_95", val_FEM_col = "FEM_pct_inside_5_95",
+    limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
+    x_label = fig6_labels$x, y_label = label_RUV_PK_cv, fill_label = fig6_labels$fill
 )
 
-fig6 <- (p_fig6_r1_c1 + p_fig6_r1_c2) /
-        (p_fig6_r2_c1 + p_fig6_r2_c2) /
-        (p_fig6_r3_c1 + p_fig6_r3_c2) /
-        (p_fig6_r4_c1 + p_fig6_r4_c2) +
-  plot_layout(guides = "collect") &
-  theme(legend.position = "bottom")
+fig6 <- p_fig6_r1 / p_fig6_r2 / p_fig6_r3 / p_fig6_r4 / guide_area() / p_diag_legend +
+    plot_layout(heights = c(1, 1, 1, 1, 0.4, 0.6), guides = "collect") &
+    theme(legend.position = "bottom")
 
-ggsave(here("output/figures/PAGE/figure_6.svg"), fig6, device = grDevices::svg, width = 10, height = 12)
+ggsave(here("output/figures/publication/figure_6.svg"), fig6, device = grDevices::svg, width = 6, height = 14)
 ```
 
-```{r display-fig6, echo=FALSE, fig.width=10, fig.height=12}
+```{r display-fig6, echo=FALSE, fig.width=6, fig.height=14, out.width="50%", fig.align="center"}
 fig6
 ```
 
 ---
 
-# Figure 7: Global results, metric 1 (Difference in absolute bias)
+# Figure 7: Global results: Difference in absolute bias
 
 Difference in absolute bias (FFEM - FREM) grouped by the number of concentrations available (0, 1, or 2) across missing covariate values (x-axis).
 
@@ -307,10 +406,10 @@ fig7_r3_data <- combined_results |> filter(task_code %in% c("00000", "00010", "1
 fig7_r4_data <- combined_results |> filter(task_code %in% c("00000", "00001", "10000", "10001"))
 
 fig7_all_vals <- c(
-  fig7_r1_data$median_improvement_abs_bias,
-  fig7_r2_data$median_improvement_abs_bias,
-  fig7_r3_data$median_improvement_abs_bias,
-  fig7_r4_data$median_improvement_abs_bias
+    fig7_r1_data$median_improvement_abs_bias,
+    fig7_r2_data$median_improvement_abs_bias,
+    fig7_r3_data$median_improvement_abs_bias,
+    fig7_r4_data$median_improvement_abs_bias
 )
 limits_fig7 <- range(fig7_all_vals, na.rm = TRUE)
 ```
@@ -318,80 +417,80 @@ limits_fig7 <- range(fig7_all_vals, na.rm = TRUE)
 ```{r fig7-panels, include=FALSE}
 # Row 1: COV1_COV2_corr
 p_fig7_r1_c1 <- make_heatmap_panel(
-  data = fig7_r1_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig7_labels$fill, title = fig7_labels$title_col1
+    data = fig7_r1_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig7_labels$fill, title = fig7_labels$title_col1
 )
 p_fig7_r1_c2 <- make_heatmap_panel(
-  data = fig7_r1_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig7_labels$fill, title = fig7_labels$title_col2
+    data = fig7_r1_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig7_labels$fill, title = fig7_labels$title_col2
 )
 p_fig7_r1_c3 <- make_heatmap_panel(
-  data = fig7_r1_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig7_labels$fill, title = fig7_labels$title_col3
+    data = fig7_r1_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig7_labels$fill, title = fig7_labels$title_col3
 )
 
 # Row 2: COV2_CL_corr
 p_fig7_r2_c1 <- make_heatmap_panel(
-  data = fig7_r2_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_COV2_CL_corr, fill_label = fig7_labels$fill
+    data = fig7_r2_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_COV2_CL_corr, fill_label = fig7_labels$fill
 )
 p_fig7_r2_c2 <- make_heatmap_panel(
-  data = fig7_r2_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_COV2_CL_corr, fill_label = fig7_labels$fill
+    data = fig7_r2_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_COV2_CL_corr, fill_label = fig7_labels$fill
 )
 p_fig7_r2_c3 <- make_heatmap_panel(
-  data = fig7_r2_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_COV2_CL_corr, fill_label = fig7_labels$fill
+    data = fig7_r2_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_COV2_CL_corr, fill_label = fig7_labels$fill
 )
 
 # Row 3: CL_spread
 p_fig7_r3_c1 <- make_heatmap_panel(
-  data = fig7_r3_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_CL_spread, fill_label = fig7_labels$fill
+    data = fig7_r3_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_CL_spread, fill_label = fig7_labels$fill
 )
 p_fig7_r3_c2 <- make_heatmap_panel(
-  data = fig7_r3_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_CL_spread, fill_label = fig7_labels$fill
+    data = fig7_r3_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_CL_spread, fill_label = fig7_labels$fill
 )
 p_fig7_r3_c3 <- make_heatmap_panel(
-  data = fig7_r3_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_CL_spread, fill_label = fig7_labels$fill
+    data = fig7_r3_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_CL_spread, fill_label = fig7_labels$fill
 )
 
 # Row 4: RUV_PK_cv
 p_fig7_r4_c1 <- make_heatmap_panel(
-  data = fig7_r4_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_RUV_PK_cv, fill_label = fig7_labels$fill
+    data = fig7_r4_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_RUV_PK_cv, fill_label = fig7_labels$fill
 )
 p_fig7_r4_c2 <- make_heatmap_panel(
-  data = fig7_r4_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_RUV_PK_cv, fill_label = fig7_labels$fill
+    data = fig7_r4_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_RUV_PK_cv, fill_label = fig7_labels$fill
 )
 p_fig7_r4_c3 <- make_heatmap_panel(
-  data = fig7_r4_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "median_improvement_abs_bias",
-  limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
-  x_label = fig7_labels$x, y_label = label_RUV_PK_cv, fill_label = fig7_labels$fill
+    data = fig7_r4_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "median_improvement_abs_bias",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint,
+    x_label = fig7_labels$x, y_label = label_RUV_PK_cv, fill_label = fig7_labels$fill
 )
 
 fig7 <- (p_fig7_r1_c1 + p_fig7_r1_c2 + p_fig7_r1_c3) /
-        (p_fig7_r2_c1 + p_fig7_r2_c2 + p_fig7_r2_c3) /
-        (p_fig7_r3_c1 + p_fig7_r3_c2 + p_fig7_r3_c3) /
-        (p_fig7_r4_c1 + p_fig7_r4_c2 + p_fig7_r4_c3) +
-  plot_layout(guides = "collect") &
-  theme(legend.position = "bottom")
+    (p_fig7_r2_c1 + p_fig7_r2_c2 + p_fig7_r2_c3) /
+    (p_fig7_r3_c1 + p_fig7_r3_c2 + p_fig7_r3_c3) /
+    (p_fig7_r4_c1 + p_fig7_r4_c2 + p_fig7_r4_c3) +
+    plot_layout(guides = "collect") &
+    theme(legend.position = "bottom")
 
-ggsave(here("output/figures/PAGE/figure_7.svg"), fig7, device = grDevices::svg, width = 12, height = 12)
+ggsave(here("output/figures/publication/figure_7.svg"), fig7, device = grDevices::svg, width = 12, height = 12)
 ```
 
 ```{r display-fig7, echo=FALSE, fig.width=12, fig.height=12}
