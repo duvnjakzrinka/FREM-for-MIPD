@@ -220,8 +220,8 @@ calc_expected_metric <- function(sub_df, y_col_name) {
 
 # Helper function to generate integrated expected values table for a parameter row
 calc_row_expected_summary <- function(row_data, param_var, metric_col, digits = 1) {
-    # Extract unique parameter levels
-    param_levels <- sort(unique(row_data[[param_var]]))
+    # Extract unique parameter levels as numeric
+    param_levels <- sort(unique(as.numeric(row_data[[param_var]])))
     conc_levels <- c(0, 1, 2)
     
     res_list <- list()
@@ -229,7 +229,7 @@ calc_row_expected_summary <- function(row_data, param_var, metric_col, digits = 
     
     for (p_val in param_levels) {
         for (c_val in conc_levels) {
-            sub_df <- row_data |> filter(.data[[param_var]] == p_val, available_conc == c_val)
+            sub_df <- row_data |> filter(abs(as.numeric(.data[[param_var]]) - p_val) < 1e-6, available_conc == c_val)
             exp_val <- calc_expected_metric(sub_df, metric_col)
             
             # Format text label
@@ -240,7 +240,7 @@ calc_row_expected_summary <- function(row_data, param_var, metric_col, digits = 
             
             res_list[[idx]] <- data.frame(
                 param_var = param_var,
-                param_val = as.character(p_val),
+                param_val = p_val,
                 available_conc = c_val,
                 expected_val = exp_val,
                 label = fmt_str,
@@ -251,6 +251,43 @@ calc_row_expected_summary <- function(row_data, param_var, metric_col, digits = 
     }
     
     return(do.call(rbind, res_list))
+}
+
+# Helper function to generate standardized single-column Expected Value tile panels
+make_ev_column_panel <- function(data, y_var, fill_var, label_var, limits, fill_low, fill_mid, fill_high, midpoint, fill_label = NULL, title = "Exp.") {
+    # Ensure numeric sorting for y-axis categories matching make_heatmap_panel
+    y_vals_sorted <- sort(unique(as.numeric(data[[y_var]])))
+    data[[y_var]] <- factor(as.numeric(data[[y_var]]), levels = y_vals_sorted)
+    data$x_dummy <- factor(title)
+
+    p <- ggplot(data, aes(x = x_dummy, y = .data[[y_var]], fill = .data[[fill_var]])) +
+        geom_tile(color = "white", linewidth = 0.2) +
+        geom_text(aes(label = .data[[label_var]]), color = "black", size = 2.8, fontface = "bold") +
+        scale_fill_gradient2(
+            low = fill_low,
+            mid = fill_mid,
+            high = fill_high,
+            midpoint = midpoint,
+            limits = limits,
+            na.value = "grey80",
+            guide = guide_colorbar(raster = FALSE)
+        ) +
+        theme_FU() +
+        labs(
+            x = NULL,
+            y = NULL,
+            fill = fill_label,
+            title = title
+        ) +
+        theme(
+            axis.text.y = element_blank(),
+            axis.ticks.y = element_blank(),
+            axis.title.y = element_blank(),
+            axis.text.x = element_text(size = 8, fontface = "bold"),
+            plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+        )
+
+    return(p)
 }
 
 # Helper function to generate split-tile legend key
@@ -607,7 +644,7 @@ kable(exp_fig7_table, caption = "Integrated Expected Median Difference in Absolu
 
 ```{r plot-fig5-expected-validation, echo=FALSE, fig.width=10, fig.height=8}
 make_exp_summary_plot <- function(data, title, fill_label, fill_low, fill_mid, fill_high, midpoint) {
-    data$param_val_f <- factor(data$param_val, levels = sort(unique(as.numeric(data$param_val))))
+    data$param_val_f <- factor(as.numeric(data$param_val), levels = sort(unique(as.numeric(data$param_val))))
     data$conc_f <- factor(paste0(data$available_conc, " conc."), levels = c("0 conc.", "1 conc.", "2 conc."))
     
     ggplot(data, aes(x = conc_f, y = param_val_f, fill = expected_val)) +
@@ -637,4 +674,166 @@ make_exp_summary_plot(
     fill_label = "Median Diff Bias",
     fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint
 )
+```
+
+---
+
+# Figure 5b: Global results: % of patients with FREM better (with Adjacent Population Expected Values)
+
+Percentage of patients where FREM performed better, with each concentration panel paired with its adjacent integrated population-weighted expected value column.
+
+```{r fig5b-panels, include=FALSE}
+# Create EV column panels for each row and concentration
+# Row 1
+p_fig5_r1_c1_ev <- make_ev_column_panel(
+    data = exp_fig5_r1 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+p_fig5_r1_c2_ev <- make_ev_column_panel(
+    data = exp_fig5_r1 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+p_fig5_r1_c3_ev <- make_ev_column_panel(
+    data = exp_fig5_r1 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+
+# Row 2
+p_fig5_r2_c1_ev <- make_ev_column_panel(
+    data = exp_fig5_r2 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+p_fig5_r2_c2_ev <- make_ev_column_panel(
+    data = exp_fig5_r2 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+p_fig5_r2_c3_ev <- make_ev_column_panel(
+    data = exp_fig5_r2 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+
+# Row 3
+p_fig5_r3_c1_ev <- make_ev_column_panel(
+    data = exp_fig5_r3 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+p_fig5_r3_c2_ev <- make_ev_column_panel(
+    data = exp_fig5_r3 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+p_fig5_r3_c3_ev <- make_ev_column_panel(
+    data = exp_fig5_r3 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+
+# Row 4
+p_fig5_r4_c1_ev <- make_ev_column_panel(
+    data = exp_fig5_r4 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+p_fig5_r4_c2_ev <- make_ev_column_panel(
+    data = exp_fig5_r4 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+p_fig5_r4_c3_ev <- make_ev_column_panel(
+    data = exp_fig5_r4 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+)
+
+# Assemble 6-column composite rows
+row1_fig5b <- (p_fig5_r1_c1 + p_fig5_r1_c1_ev + p_fig5_r1_c2 + p_fig5_r1_c2_ev + p_fig5_r1_c3 + p_fig5_r1_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row2_fig5b <- (p_fig5_r2_c1 + p_fig5_r2_c1_ev + p_fig5_r2_c2 + p_fig5_r2_c2_ev + p_fig5_r2_c3 + p_fig5_r2_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row3_fig5b <- (p_fig5_r3_c1 + p_fig5_r3_c1_ev + p_fig5_r3_c2 + p_fig5_r3_c2_ev + p_fig5_r3_c3 + p_fig5_r3_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row4_fig5b <- (p_fig5_r4_c1 + p_fig5_r4_c1_ev + p_fig5_r4_c2 + p_fig5_r4_c2_ev + p_fig5_r4_c3 + p_fig5_r4_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+
+fig5b <- (row1_fig5b / row2_fig5b / row3_fig5b / row4_fig5b) +
+    plot_layout(guides = "collect") &
+    theme(legend.position = "bottom")
+
+ggsave(here("output/figures/publication/figure_5_ext.svg"), fig5b, device = grDevices::svg, width = 15, height = 12)
+```
+
+```{r display-fig5b, echo=FALSE, fig.width=15, fig.height=12}
+fig5b
+```
+
+---
+
+# Figure 7b: Global results: Difference in absolute bias (with Adjacent Population Expected Values)
+
+Difference in absolute bias (FFEM - FREM), with each concentration panel paired with its adjacent integrated population-weighted expected value column.
+
+```{r fig7b-panels, include=FALSE}
+# Create EV column panels for Figure 7
+# Row 1
+p_fig7_r1_c1_ev <- make_ev_column_panel(
+    data = exp_fig7_r1 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+p_fig7_r1_c2_ev <- make_ev_column_panel(
+    data = exp_fig7_r1 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+p_fig7_r1_c3_ev <- make_ev_column_panel(
+    data = exp_fig7_r1 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+
+# Row 2
+p_fig7_r2_c1_ev <- make_ev_column_panel(
+    data = exp_fig7_r2 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+p_fig7_r2_c2_ev <- make_ev_column_panel(
+    data = exp_fig7_r2 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+p_fig7_r2_c3_ev <- make_ev_column_panel(
+    data = exp_fig7_r2 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+
+# Row 3
+p_fig7_r3_c1_ev <- make_ev_column_panel(
+    data = exp_fig7_r3 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+p_fig7_r3_c2_ev <- make_ev_column_panel(
+    data = exp_fig7_r3 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+p_fig7_r3_c3_ev <- make_ev_column_panel(
+    data = exp_fig7_r3 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+
+# Row 4
+p_fig7_r4_c1_ev <- make_ev_column_panel(
+    data = exp_fig7_r4 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+p_fig7_r4_c2_ev <- make_ev_column_panel(
+    data = exp_fig7_r4 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+p_fig7_r4_c3_ev <- make_ev_column_panel(
+    data = exp_fig7_r4 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+)
+
+# Assemble 6-column composite rows
+row1_fig7b <- (p_fig7_r1_c1 + p_fig7_r1_c1_ev + p_fig7_r1_c2 + p_fig7_r1_c2_ev + p_fig7_r1_c3 + p_fig7_r1_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row2_fig7b <- (p_fig7_r2_c1 + p_fig7_r2_c1_ev + p_fig7_r2_c2 + p_fig7_r2_c2_ev + p_fig7_r2_c3 + p_fig7_r2_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row3_fig7b <- (p_fig7_r3_c1 + p_fig7_r3_c1_ev + p_fig7_r3_c2 + p_fig7_r3_c2_ev + p_fig7_r3_c3 + p_fig7_r3_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row4_fig7b <- (p_fig7_r4_c1 + p_fig7_r4_c1_ev + p_fig7_r4_c2 + p_fig7_r4_c2_ev + p_fig7_r4_c3 + p_fig7_r4_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+
+fig7b <- (row1_fig7b / row2_fig7b / row3_fig7b / row4_fig7b) +
+    plot_layout(guides = "collect") &
+    theme(legend.position = "bottom")
+
+ggsave(here("output/figures/publication/figure_7_ext.svg"), fig7b, device = grDevices::svg, width = 15, height = 12)
+```
+
+```{r display-fig7b, echo=FALSE, fig.width=15, fig.height=12}
+fig7b
 ```
