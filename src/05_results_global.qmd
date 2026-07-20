@@ -254,7 +254,7 @@ calc_row_expected_summary <- function(row_data, param_var, metric_col, digits = 
 }
 
 # Helper function to generate standardized single-column Expected Value tile panels
-make_ev_column_panel <- function(data, y_var, fill_var, label_var, limits, fill_low, fill_mid, fill_high, midpoint, fill_label = NULL, title = "Exp.") {
+make_ev_column_panel <- function(data, y_var, fill_var, label_var, limits, fill_low, fill_mid, fill_high, midpoint, fill_label = NULL, title = "Expected") {
     # Ensure numeric sorting for y-axis categories matching make_heatmap_panel
     y_vals_sorted <- sort(unique(as.numeric(data[[y_var]])))
     data[[y_var]] <- factor(as.numeric(data[[y_var]]), levels = y_vals_sorted)
@@ -319,7 +319,7 @@ make_diagonal_legend <- function() {
 
 # Figure 5: Global results: % of patients with FREM better
 
-Percentage of patients where FREM performed better (absolute bias was smaller) grouped by the number of concentrations available (0, 1, or 2) across missing covariate values (x-axis), paired with adjacent integrated population-weighted expected value columns.
+Impact of different model variables (rows) and their values (y-axis) on the % of patients with FREM better, grouped by the number of concentrations available (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent expected values (bias weighted by the probability of observing a covariate, assuming a normal distribution)
 
 ```{r fig5-data, include=FALSE}
 # Columns represent available_conc (0, 1, 2)
@@ -352,7 +352,7 @@ p_fig5_r1_c1 <- make_heatmap_panel(
 )
 p_fig5_r1_c1_ev <- make_ev_column_panel(
     data = exp_fig5_r1 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 p_fig5_r1_c2 <- make_heatmap_panel(
     data = fig5_r1_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "prop_pos_abs_bias",
@@ -361,7 +361,7 @@ p_fig5_r1_c2 <- make_heatmap_panel(
 )
 p_fig5_r1_c2_ev <- make_ev_column_panel(
     data = exp_fig5_r1 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 p_fig5_r1_c3 <- make_heatmap_panel(
     data = fig5_r1_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "prop_pos_abs_bias",
@@ -370,7 +370,7 @@ p_fig5_r1_c3 <- make_heatmap_panel(
 )
 p_fig5_r1_c3_ev <- make_ev_column_panel(
     data = exp_fig5_r1 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 
 # Row 2: COV2_CL_corr
@@ -381,7 +381,7 @@ p_fig5_r2_c1 <- make_heatmap_panel(
 )
 p_fig5_r2_c1_ev <- make_ev_column_panel(
     data = exp_fig5_r2 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 p_fig5_r2_c2 <- make_heatmap_panel(
     data = fig5_r2_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "prop_pos_abs_bias",
@@ -390,7 +390,7 @@ p_fig5_r2_c2 <- make_heatmap_panel(
 )
 p_fig5_r2_c2_ev <- make_ev_column_panel(
     data = exp_fig5_r2 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 p_fig5_r2_c3 <- make_heatmap_panel(
     data = fig5_r2_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "prop_pos_abs_bias",
@@ -399,7 +399,7 @@ p_fig5_r2_c3 <- make_heatmap_panel(
 )
 p_fig5_r2_c3_ev <- make_ev_column_panel(
     data = exp_fig5_r2 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 
 # Row 3: CL_spread
@@ -410,7 +410,7 @@ p_fig5_r3_c1 <- make_heatmap_panel(
 )
 p_fig5_r3_c1_ev <- make_ev_column_panel(
     data = exp_fig5_r3 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 p_fig5_r3_c2 <- make_heatmap_panel(
     data = fig5_r3_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "prop_pos_abs_bias",
@@ -419,7 +419,7 @@ p_fig5_r3_c2 <- make_heatmap_panel(
 )
 p_fig5_r3_c2_ev <- make_ev_column_panel(
     data = exp_fig5_r3 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 p_fig5_r3_c3 <- make_heatmap_panel(
     data = fig5_r3_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "prop_pos_abs_bias",
@@ -428,7 +428,7 @@ p_fig5_r3_c3 <- make_heatmap_panel(
 )
 p_fig5_r3_c3_ev <- make_ev_column_panel(
     data = exp_fig5_r3 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 
 # Row 4: RUV_PK_cv
@@ -439,7 +439,7 @@ p_fig5_r4_c1 <- make_heatmap_panel(
 )
 p_fig5_r4_c1_ev <- make_ev_column_panel(
     data = exp_fig5_r4 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 p_fig5_r4_c2 <- make_heatmap_panel(
     data = fig5_r4_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "prop_pos_abs_bias",
@@ -448,7 +448,7 @@ p_fig5_r4_c2 <- make_heatmap_panel(
 )
 p_fig5_r4_c2_ev <- make_ev_column_panel(
     data = exp_fig5_r4 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 p_fig5_r4_c3 <- make_heatmap_panel(
     data = fig5_r4_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "prop_pos_abs_bias",
@@ -457,7 +457,7 @@ p_fig5_r4_c3 <- make_heatmap_panel(
 )
 p_fig5_r4_c3_ev <- make_ev_column_panel(
     data = exp_fig5_r4 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill, title = "Exp."
+    limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, fill_label = fig5_labels$fill
 )
 
 row1_fig5 <- (p_fig5_r1_c1 + p_fig5_r1_c1_ev + p_fig5_r1_c2 + p_fig5_r1_c2_ev + p_fig5_r1_c3 + p_fig5_r1_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
@@ -480,7 +480,7 @@ fig5
 
 # Figure 6: Global results: coverage with 5%-95% prediction interval
 
-Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in a single diagonally split panel per scenario.
+Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in a single diagonally split panel per model scenario for different values of missing covariate and a priori predictions.
 
 ```{r fig6-data, include=FALSE}
 # A Priori data (available_conc == 0)
@@ -549,7 +549,7 @@ fig6
 
 # Figure 7: Global results: Difference in absolute bias
 
-Difference in absolute bias (FFEM - FREM) grouped by the number of concentrations available (0, 1, or 2) across missing covariate values (x-axis), paired with adjacent integrated population-weighted expected value columns.
+Impact of different model variables (rows) and their values (y-axis) on the difference in absolute bias (FFEM - FREM), grouped by the number of concentrations available (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent expected values (bias weighted by the probability of observing a covariate, assuming a normal distribution).
 
 ```{r fig7-data, include=FALSE}
 # Columns represent available_conc (0, 1, 2)
@@ -582,7 +582,7 @@ p_fig7_r1_c1 <- make_heatmap_panel(
 )
 p_fig7_r1_c1_ev <- make_ev_column_panel(
     data = exp_fig7_r1 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 p_fig7_r1_c2 <- make_heatmap_panel(
     data = fig7_r1_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "median_improvement_abs_bias",
@@ -591,7 +591,7 @@ p_fig7_r1_c2 <- make_heatmap_panel(
 )
 p_fig7_r1_c2_ev <- make_ev_column_panel(
     data = exp_fig7_r1 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 p_fig7_r1_c3 <- make_heatmap_panel(
     data = fig7_r1_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr", fill_var = "median_improvement_abs_bias",
@@ -600,7 +600,7 @@ p_fig7_r1_c3 <- make_heatmap_panel(
 )
 p_fig7_r1_c3_ev <- make_ev_column_panel(
     data = exp_fig7_r1 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 
 # Row 2: COV2_CL_corr
@@ -611,7 +611,7 @@ p_fig7_r2_c1 <- make_heatmap_panel(
 )
 p_fig7_r2_c1_ev <- make_ev_column_panel(
     data = exp_fig7_r2 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 p_fig7_r2_c2 <- make_heatmap_panel(
     data = fig7_r2_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "median_improvement_abs_bias",
@@ -620,7 +620,7 @@ p_fig7_r2_c2 <- make_heatmap_panel(
 )
 p_fig7_r2_c2_ev <- make_ev_column_panel(
     data = exp_fig7_r2 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 p_fig7_r2_c3 <- make_heatmap_panel(
     data = fig7_r2_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV2_CL_corr", fill_var = "median_improvement_abs_bias",
@@ -629,7 +629,7 @@ p_fig7_r2_c3 <- make_heatmap_panel(
 )
 p_fig7_r2_c3_ev <- make_ev_column_panel(
     data = exp_fig7_r2 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 
 # Row 3: CL_spread
@@ -640,7 +640,7 @@ p_fig7_r3_c1 <- make_heatmap_panel(
 )
 p_fig7_r3_c1_ev <- make_ev_column_panel(
     data = exp_fig7_r3 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 p_fig7_r3_c2 <- make_heatmap_panel(
     data = fig7_r3_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "median_improvement_abs_bias",
@@ -649,7 +649,7 @@ p_fig7_r3_c2 <- make_heatmap_panel(
 )
 p_fig7_r3_c2_ev <- make_ev_column_panel(
     data = exp_fig7_r3 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 p_fig7_r3_c3 <- make_heatmap_panel(
     data = fig7_r3_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "CL_spread", fill_var = "median_improvement_abs_bias",
@@ -658,7 +658,7 @@ p_fig7_r3_c3 <- make_heatmap_panel(
 )
 p_fig7_r3_c3_ev <- make_ev_column_panel(
     data = exp_fig7_r3 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 
 # Row 4: RUV_PK_cv
@@ -669,7 +669,7 @@ p_fig7_r4_c1 <- make_heatmap_panel(
 )
 p_fig7_r4_c1_ev <- make_ev_column_panel(
     data = exp_fig7_r4 |> filter(available_conc == 0), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 p_fig7_r4_c2 <- make_heatmap_panel(
     data = fig7_r4_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "median_improvement_abs_bias",
@@ -678,7 +678,7 @@ p_fig7_r4_c2 <- make_heatmap_panel(
 )
 p_fig7_r4_c2_ev <- make_ev_column_panel(
     data = exp_fig7_r4 |> filter(available_conc == 1), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 p_fig7_r4_c3 <- make_heatmap_panel(
     data = fig7_r4_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "RUV_PK_cv", fill_var = "median_improvement_abs_bias",
@@ -687,7 +687,7 @@ p_fig7_r4_c3 <- make_heatmap_panel(
 )
 p_fig7_r4_c3_ev <- make_ev_column_panel(
     data = exp_fig7_r4 |> filter(available_conc == 2), y_var = "param_val", fill_var = "expected_val", label_var = "label",
-    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill, title = "Exp."
+    limits = limits_fig7, fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint, fill_label = fig7_labels$fill
 )
 
 row1_fig7 <- (p_fig7_r1_c1 + p_fig7_r1_c1_ev + p_fig7_r1_c2 + p_fig7_r1_c2_ev + p_fig7_r1_c3 + p_fig7_r1_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
