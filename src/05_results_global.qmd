@@ -193,6 +193,66 @@ make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FE
     return(p)
 }
 
+# Helper function to compute population-weighted expected value across COV2_missing_val (-2.5 to 2.5)
+calc_expected_metric <- function(sub_df, y_col_name) {
+    # Sort data by missing covariate value (x-axis)
+    sub_df <- sub_df |> arrange(COV2_missing_val)
+    z_scores <- sub_df$COV2_missing_val
+    y_vals <- sub_df[[y_col_name]]
+    
+    # Return NA if incomplete
+    if (length(z_scores) < 2 || any(is.na(y_vals))) {
+        return(NA_real_)
+    }
+    
+    # 1. Fit smooth cubic spline function to all 11 missing covariate points (-2.5 to 2.5)
+    smooth_fit <- splinefun(z_scores, y_vals)
+    
+    # 2. Define integrand: fitted spline value * standard normal density dnorm(x)
+    integrand <- function(x) {
+        smooth_fit(x) * dnorm(x)
+    }
+    
+    # 3. Integrate over the full range of tested Z-scores [-2.5, 2.5]
+    res <- integrate(integrand, lower = min(z_scores), upper = max(z_scores))
+    return(res$value)
+}
+
+# Helper function to generate integrated expected values table for a parameter row
+calc_row_expected_summary <- function(row_data, param_var, metric_col, digits = 1) {
+    # Extract unique parameter levels
+    param_levels <- sort(unique(row_data[[param_var]]))
+    conc_levels <- c(0, 1, 2)
+    
+    res_list <- list()
+    idx <- 1
+    
+    for (p_val in param_levels) {
+        for (c_val in conc_levels) {
+            sub_df <- row_data |> filter(.data[[param_var]] == p_val, available_conc == c_val)
+            exp_val <- calc_expected_metric(sub_df, metric_col)
+            
+            # Format text label
+            fmt_str <- sprintf(paste0("%.", digits, "f"), exp_val)
+            if (digits == 1) {
+                fmt_str <- paste0(fmt_str, "%")
+            }
+            
+            res_list[[idx]] <- data.frame(
+                param_var = param_var,
+                param_val = as.character(p_val),
+                available_conc = c_val,
+                expected_val = exp_val,
+                label = fmt_str,
+                stringsAsFactors = FALSE
+            )
+            idx <- idx + 1
+        }
+    }
+    
+    return(do.call(rbind, res_list))
+}
+
 # Helper function to generate split-tile legend key
 make_diagonal_legend <- function() {
     legend_df <- data.frame(
@@ -495,4 +555,86 @@ ggsave(here("output/figures/publication/figure_7.svg"), fig7, device = grDevices
 
 ```{r display-fig7, echo=FALSE, fig.width=12, fig.height=12}
 fig7
+```
+
+---
+
+# Integrated Expected Values (Standalone Validation)
+
+This section provides the standalone intermediate validation tables and heatmap plots for the population-weighted expected metrics. Integration is performed across all 11 missing covariate values $z \in [-2.5, 2.5]$ (in steps of $0.5$) weighted by standard normal density $N(0, 1)$.
+
+```{r expected-val-calculation, include=FALSE}
+# Figure 5 Expected Values (% Patients FREM Better)
+exp_fig5_r1 <- calc_row_expected_summary(fig5_r1_data, "COV1_COV2_corr", "prop_pos_abs_bias", digits = 1)
+exp_fig5_r2 <- calc_row_expected_summary(fig5_r2_data, "COV2_CL_corr", "prop_pos_abs_bias", digits = 1)
+exp_fig5_r3 <- calc_row_expected_summary(fig5_r3_data, "CL_spread", "prop_pos_abs_bias", digits = 1)
+exp_fig5_r4 <- calc_row_expected_summary(fig5_r4_data, "RUV_PK_cv", "prop_pos_abs_bias", digits = 1)
+
+exp_fig5_all <- rbind(exp_fig5_r1, exp_fig5_r2, exp_fig5_r3, exp_fig5_r4)
+
+# Figure 7 Expected Values (Median Difference in Bias)
+exp_fig7_r1 <- calc_row_expected_summary(fig7_r1_data, "COV1_COV2_corr", "median_improvement_abs_bias", digits = 2)
+exp_fig7_r2 <- calc_row_expected_summary(fig7_r2_data, "COV2_CL_corr", "median_improvement_abs_bias", digits = 2)
+exp_fig7_r3 <- calc_row_expected_summary(fig7_r3_data, "CL_spread", "median_improvement_abs_bias", digits = 2)
+exp_fig7_r4 <- calc_row_expected_summary(fig7_r4_data, "RUV_PK_cv", "median_improvement_abs_bias", digits = 2)
+
+exp_fig7_all <- rbind(exp_fig7_r1, exp_fig7_r2, exp_fig7_r3, exp_fig7_r4)
+```
+
+## Validation Table: Figure 5 (% Patients FREM Better - Integrated Expected Values)
+
+```{r table-fig5-expected, echo=FALSE}
+exp_fig5_table <- exp_fig5_all |>
+    mutate(available_conc_label = paste0(available_conc, " conc.")) |>
+    select(Parameter = param_var, Level = param_val, available_conc_label, label) |>
+    pivot_wider(names_from = available_conc_label, values_from = label)
+
+kable(exp_fig5_table, caption = "Integrated Expected % of Patients where FREM performed better (weighted over N(0,1) missing covariate distribution)")
+```
+
+## Validation Table: Figure 7 (Median Difference in Bias - Integrated Expected Values)
+
+```{r table-fig7-expected, echo=FALSE}
+exp_fig7_table <- exp_fig7_all |>
+    mutate(available_conc_label = paste0(available_conc, " conc.")) |>
+    select(Parameter = param_var, Level = param_val, available_conc_label, label) |>
+    pivot_wider(names_from = available_conc_label, values_from = label)
+
+kable(exp_fig7_table, caption = "Integrated Expected Median Difference in Absolute Bias [mg/L] (weighted over N(0,1) missing covariate distribution)")
+```
+
+## Standalone Validation Plot: Figure 5 Expected Values
+
+```{r plot-fig5-expected-validation, echo=FALSE, fig.width=10, fig.height=8}
+make_exp_summary_plot <- function(data, title, fill_label, fill_low, fill_mid, fill_high, midpoint) {
+    data$param_val_f <- factor(data$param_val, levels = sort(unique(as.numeric(data$param_val))))
+    data$conc_f <- factor(paste0(data$available_conc, " conc."), levels = c("0 conc.", "1 conc.", "2 conc."))
+    
+    ggplot(data, aes(x = conc_f, y = param_val_f, fill = expected_val)) +
+        geom_tile(color = "white", linewidth = 0.5) +
+        geom_text(aes(label = label), color = "black", size = 3.5, fontface = "bold") +
+        scale_fill_gradient2(low = fill_low, mid = fill_mid, high = fill_high, midpoint = midpoint, guide = guide_colorbar(raster = FALSE)) +
+        facet_wrap(~param_var, scales = "free_y", ncol = 2) +
+        theme_FU() +
+        labs(x = "Available Concentrations", y = "Parameter Setting", fill = fill_label, title = title) +
+        theme(plot.title = element_text(size = 11, face = "bold", hjust = 0.5))
+}
+
+make_exp_summary_plot(
+    data = exp_fig5_all,
+    title = "Validation: Integrated Expected % Patients with FREM Better",
+    fill_label = "% FREM Better",
+    fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint
+)
+```
+
+## Standalone Validation Plot: Figure 7 Expected Values
+
+```{r plot-fig7-expected-validation, echo=FALSE, fig.width=10, fig.height=8}
+make_exp_summary_plot(
+    data = exp_fig7_all,
+    title = "Validation: Integrated Expected Median Difference in Absolute Bias [mg/L]",
+    fill_label = "Median Diff Bias",
+    fill_low = fig7_fill_low, fill_mid = fig7_fill_mid, fill_high = fig7_fill_high, midpoint = fig7_midpoint
+)
 ```
