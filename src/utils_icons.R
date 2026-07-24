@@ -28,6 +28,106 @@ ggsave("output/figures/icons/peak_trough_icon.svg", plot = peak_trough_icon, wid
 
 
 # ---------------------------------------------------------
+# New Icon: Peak-Trough curve with solid/dashed segments and annotations
+# ---------------------------------------------------------
+
+# Define the elimination rate constant (k)
+k_rate <- 0.1
+
+# Generate the time sequence for the solid first-dose curve (0 to 24 hours)
+time_solid <- seq(0, 24, by = 0.5)
+
+# Calculate the concentration values for the first-dose curve (exponential decay)
+conc_solid <- 100 * exp(-k_rate * time_solid)
+
+# Put the first-dose time and concentration into a data frame
+df_solid_icon <- data.frame(time = time_solid, conc = conc_solid)
+
+# Generate the time sequence for the dashed second-dose curve (24 to 48 hours)
+time_dashed <- seq(24, 48, by = 0.5)
+
+# Calculate the concentration values for the second-dose curve (includes carryover from the first dose plus the new 24h dose)
+conc_dashed <- 100 * exp(-k_rate * time_dashed) + 100 * exp(-k_rate * (time_dashed - 24))
+
+# Put the second-dose time and concentration into a data frame
+df_dashed_icon <- data.frame(time = time_dashed, conc = conc_dashed)
+
+# Define the pre-dose trough concentration at 24 hours to position the "X" symbol
+trough_y_val <- 100 * exp(-k_rate * 24)
+
+# Define the peak concentration at 24 hours to connect the trough and the peak
+peak_y_val <- trough_y_val + 100
+
+# Define the final concentration at 48 hours to position the "?" symbol
+end_y_val <- 100 * exp(-k_rate * 48) + 100 * exp(-k_rate * (48 - 24))
+
+# Create the plot using ggplot2
+peak_trough_dashed_icon <- ggplot() +
+  # Draw the solid line for the first dose interval (0 to 24 hours)
+  geom_line(
+    data = df_solid_icon,
+    aes(x = time, y = conc),
+    linewidth = 2,
+    color = "black",
+    lineend = "round"
+  ) +
+  # Draw a vertical dashed segment at 24h to connect the trough to the new peak
+  geom_segment(
+    aes(x = 24, y = trough_y_val, xend = 24, yend = peak_y_val),
+    linewidth = 2,
+    color = "black",
+    linetype = "22"
+  ) +
+  # Draw the dashed line for the second dose interval (24 to 48 hours)
+  geom_line(
+    data = df_dashed_icon,
+    aes(x = time, y = conc),
+    linewidth = 2,
+    color = "black",
+    linetype = "22",
+    lineend = "round"
+  ) +
+  # Add the 'X' text label centered at the trough at 24h
+  annotate(
+    "text",
+    x = 24,
+    y = trough_y_val,
+    label = "X",
+    size = 12,
+    fontface = "bold",
+    color = "#E57050"
+  ) +
+  # Add the '?' text label centered at the end of the curve at 48h
+  annotate(
+    "text",
+    x = 48,
+    y = end_y_val,
+    label = "?",
+    size = 12,
+    fontface = "bold",
+    color = "#E57050"
+  ) +
+  # Add vertical limits to the y-axis to ensure labels at the bottom do not get cropped
+  ylim(-30, 130) +
+  # Remove all axes, grids, and background elements for a clean icon style
+  theme_void()
+
+# Print the generated plot object to the graphic device (optional)
+print(peak_trough_dashed_icon)
+
+# Export the plot to an SVG file in the figures directory with a transparent background
+ggsave(
+  "output/figures/icons/peak_trough_dashed_icon.svg",
+  plot = peak_trough_dashed_icon,
+  width = 2,
+  height = 2,
+  bg = "transparent"
+)
+
+
+
+
+# ---------------------------------------------------------
 # a) RUV - Simple C-T profile with points around it
 # ---------------------------------------------------------
 time_ruv <- seq(0, 24, length.out = 100)
@@ -62,11 +162,11 @@ df_corr <- data.frame(cov1, cov2)
 
 corr_icon <- ggplot(df_corr, aes(x = cov1, y = cov2)) +
   geom_point(size = 6, color = "black", alpha = 1) +
- theme_void() +
+  theme_void() +
   theme(
-  axis.line.x = element_line(linewidth = 6),
-  axis.line.y = element_line(linewidth = 6)
-)
+    axis.line.x = element_line(linewidth = 6),
+    axis.line.y = element_line(linewidth = 6)
+  )
 
 print(corr_icon)
 
@@ -77,7 +177,7 @@ ggsave("output/figures/icons/corr_icon.svg", plot = corr_icon, width = 2, height
 # c) Covariate effect size - Two PK profiles with different k
 # ---------------------------------------------------------
 time_eff <- seq(0, 24, length.out = 100)
-conc_ref <- 100 * exp(-0.1 * time_eff)  # Reference group
+conc_ref <- 100 * exp(-0.1 * time_eff) # Reference group
 conc_cov <- 100 * exp(-0.25 * time_eff) # Group with covariate effect (faster clearance)
 
 df_eff <- data.frame(
@@ -118,15 +218,16 @@ ggsave("output/figures/icons/iiv_icon.svg", plot = iiv_icon, width = 2, height =
 # e) Directionality of covariate effects - Reference, higher k, and lower k
 # ---------------------------------------------------------
 time_dir <- seq(0, 24, length.out = 100)
-conc_ref <- 100 * exp(-0.10 * time_dir)  # Reference group
+conc_ref <- 100 * exp(-0.10 * time_dir) # Reference group
 conc_high <- 100 * exp(-0.25 * time_dir) # Higher k (faster clearance)
-conc_low <- 100 * exp(-0.06 * time_dir)  # Lower k (slower clearance)
+conc_low <- 100 * exp(-0.06 * time_dir) # Lower k (slower clearance)
 
 df_dir <- data.frame(
   time = rep(time_dir, 3),
   conc = c(conc_ref, conc_high, conc_low),
   group = factor(rep(c("Reference", "Higher k", "Lower k"), each = 100),
-                 levels = c("Reference", "Higher k", "Lower k"))
+    levels = c("Reference", "Higher k", "Lower k")
+  )
 )
 
 dir_icon <- ggplot(df_dir, aes(x = time, y = conc, linetype = group)) +
@@ -138,5 +239,3 @@ dir_icon <- ggplot(df_dir, aes(x = time, y = conc, linetype = group)) +
 print(dir_icon)
 
 ggsave("output/figures/icons/covariate_directionality_icon.svg", plot = dir_icon, width = 2, height = 2, bg = "transparent")
-
-
