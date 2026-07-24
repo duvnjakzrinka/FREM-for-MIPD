@@ -22,7 +22,7 @@ if (file.exists(output_file)) {
 
 files_to_merge <- list.files(
   path = here("output/results/"),
-  pattern = "^summary.*\\.csv$", 
+  pattern = "^short_summary.*\\.csv$", 
   full.names = TRUE              
 )
 
