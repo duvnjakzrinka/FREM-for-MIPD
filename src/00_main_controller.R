@@ -335,6 +335,23 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
             )
           )
         }
+
+        # Render 03_scenario_key_plots.qmd to output/src/ with file and scenario name
+        log_msg(paste("  - Rendering 03_scenario_key_plots.qmd for conc_av:", conc_av))
+        quarto_render(
+          input = "src/03_scenario_key_plots.qmd",
+          output_file = paste0("03_scenario_key_plots_", scenario_id, "_", design, "_", conc_av, ".html"),
+          execute_params = list(
+            "scenario_source_file" = scenario_config_path,
+            "design_source_file" = design_config_path,
+            "conc_av" = conc_av,
+            "subtitle" = paste0(
+              "Scenario ID: ", scenario_id, 
+              "<br>Study design: ", design,
+              "<br>Number of concentrations available: ", conc_av
+            )
+          )
+        )
       }, error = function(e) {
         log_msg(paste("Error in Step 6 (Results) for Scenario", scenario_id, "conc_av", conc_av, ":", e$message), type = "ERROR")
       })
