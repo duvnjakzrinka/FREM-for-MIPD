@@ -3,9 +3,9 @@ title: "Scenario Key Plots"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: "Scenario number:"
-  scenario_source_file: "config/true_mod_params/10000___cov2_-1__corr_0p5__eff_0p7__iiv_80__ruv_20.R"
+  scenario_source_file: "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
   design_source_file: "config/study_design/01_q1d.R"
-  conc_av: 0
+  conc_av: 1
 ---
 
 ```{r}
@@ -60,9 +60,12 @@ col_grid_major <- "gray60"
 col_grid_minor <- "gray70"
 
 # Smaller plot export dimensions make text and labels relatively larger
-plot_width  <- 5.5
-plot_height <- 3.5
-plot_dpi    <- 300
+plot_width   <- 5.5
+plot_height  <- 3.5
+plot_dpi     <- 300
+
+# Poster scatter plots export dimensions (less wide)
+poster_width <- 4.0
 
 # Figure 5 export dimensions (for vertically stacked facets)
 fig5_width  <- 3
@@ -161,6 +164,18 @@ IPRED_wide <- all_data |>
     COV2_est = COV2$value
   )
 
+if (params$conc_av > 0) {
+  DV_TRUEIPRED_df <- all_data_raw |> 
+    filter(MDV == 0, EVID == 0, FREMTYPE == 0) |> 
+    group_by(ID, model_type) |> 
+    summarise(DV_TRUEIPRED = mean(DV - TRUEIPRED, na.rm = TRUE), .groups = "drop") |> 
+    pivot_wider(id_cols = ID, names_from = model_type, values_from = DV_TRUEIPRED, names_prefix = "DV_TRUEIPRED_") |> 
+    mutate(DV_TRUEIPRED = coalesce(DV_TRUEIPRED_FREM, DV_TRUEIPRED_FEM))
+
+  IPRED_wide <- IPRED_wide |> 
+    left_join(DV_TRUEIPRED_df |> select(ID, DV_TRUEIPRED), by = "ID")
+}
+
 IPRED_summary <- IPRED_wide |> 
   summarise(
     scenario_code = unique(scenario_code),
@@ -205,7 +220,7 @@ ggsave(
 
 # 2. First plot in the "Poster" section
 ```{r}
-#| fig-width: 5.5
+#| fig-width: 4.0
 #| fig-height: 3.5
 y_grid_fig2 <- pretty(IPRED_wide$improvement_abs_bias)
 x_grid_fig2 <- pretty(IPRED_wide$COV2_est)
@@ -215,6 +230,7 @@ p_abs_COV2_est_ETA <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
   geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
   geom_point(alpha = point_alpha) +
   scale_color_gradientn(colors = grad_colors) +
   geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black") + 
@@ -225,7 +241,6 @@ p_abs_COV2_est_ETA <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
   annotate("text", x = COV2_center, y = -Inf, label = "median",
            color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
-  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
   annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
            color = "black", vjust = -0.5, hjust = -0.1) +
   annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
@@ -244,22 +259,65 @@ print(p_abs_COV2_est_ETA)
 
 ggsave(
   here("output", "figures", "presentation", paste0("poster_cov2_vs_improvement_", scenario_code, ".png")),
-  plot = p_abs_COV2_est_ETA, width = plot_width, height = plot_height, dpi = plot_dpi
+  plot = p_abs_COV2_est_ETA, width = poster_width, height = plot_height, dpi = plot_dpi
+)
+```
+
+# 2b. First plot in the "Poster" section (colored by TRUECOV1)
+```{r}
+#| fig-width: 4.0
+#| fig-height: 3.5
+p_abs_COV2_est_COV1 <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est, color = TRUECOV1)) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
+  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
+  geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
+  geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
+  geom_point(alpha = point_alpha) +
+  scale_color_gradientn(colors = grad_colors) +
+  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black") + 
+  annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
+           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black") +
+  annotate("text", x = COV2_center, y = -Inf, label = "population",
+           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+  annotate("text", x = COV2_center, y = -Inf, label = "median",
+           color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
+           color = "black", vjust = -0.5, hjust = -0.1) +
+  annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
+  annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
+           hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
+  labs(x = label_COV2_est, y = label_improvement_abs_bias, color = label_TRUECOV1) +
+  theme_FU() + 
+  theme(
+    legend.position = "bottom",
+    legend.direction = "horizontal",
+    panel.grid = element_blank()
+  )
+
+print(p_abs_COV2_est_COV1)
+
+ggsave(
+  here("output", "figures", "presentation", paste0("poster_cov2_vs_improvement_cov1_", scenario_code, ".png")),
+  plot = p_abs_COV2_est_COV1, width = poster_width, height = plot_height, dpi = plot_dpi
 )
 ```
 
 # 3. Second plot in the "Poster" section
 ```{r}
-#| fig-width: 5.5
+#| fig-width: 4.0
 #| fig-height: 3.5
 y_grid_fig3 <- pretty(IPRED_wide$improvement_abs_bias)
 x_grid_fig3 <- pretty(IPRED_wide$true_value)
 
-p_abs_poster <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value, color = CONDETA1)) +
+p_abs_poster <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value, color = TRUECOV1)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
   geom_hline(yintercept = y_grid_fig3, color = col_grid_major, linewidth = 0.3) +
   geom_vline(xintercept = x_grid_fig3, color = col_grid_major, linewidth = 0.3) +
+  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) +
   geom_point(alpha = point_alpha) +
   scale_color_gradientn(colors = grad_colors) +
   geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = "black") +
@@ -267,14 +325,13 @@ p_abs_poster <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value,
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
   annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "median",
            color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
-  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) +
   annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
            color = "black", vjust = -0.5, hjust = -0.1) +
   annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
            hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
   annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
            hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
-  labs(x = label_true_value, y = label_improvement_abs_bias, color = label_CONDETA1) +
+  labs(x = label_true_value, y = label_improvement_abs_bias, color = label_TRUECOV1) +
   theme_FU() +
   theme(
     legend.position = "bottom",
@@ -286,8 +343,52 @@ print(p_abs_poster)
 
 ggsave(
   here("output", "figures", "presentation", paste0("poster_ipred_vs_improvement_", scenario_code, ".png")),
-  plot = p_abs_poster, width = plot_width, height = plot_height, dpi = plot_dpi
+  plot = p_abs_poster, width = poster_width, height = plot_height, dpi = plot_dpi
 )
+```
+
+# 3b. Second plot in the "Poster" section (a posteriori scenarios only: colored by DV - IPRED)
+```{r}
+#| fig-width: 4.0
+#| fig-height: 3.5
+if (params$conc_av > 0) {
+  y_grid_fig3 <- pretty(IPRED_wide$improvement_abs_bias)
+  x_grid_fig3 <- pretty(IPRED_wide$true_value)
+
+  p_abs_poster_res <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value, color = DV_TRUEIPRED)) +
+    annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
+    annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
+    geom_hline(yintercept = y_grid_fig3, color = col_grid_major, linewidth = 0.3) +
+    geom_vline(xintercept = x_grid_fig3, color = col_grid_major, linewidth = 0.3) +
+    geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) +
+    geom_point(alpha = point_alpha) +
+    scale_color_gradientn(colors = grad_colors) +
+    geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = "black") +
+    annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "simulated",
+             color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+    annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "median",
+             color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+    annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
+             color = "black", vjust = -0.5, hjust = -0.1) +
+    annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
+             hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
+    annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
+             hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
+    labs(x = label_true_value, y = label_improvement_abs_bias, color = label_DV_TRUEIPRED) +
+    theme_FU() +
+    theme(
+      legend.position = "bottom",
+      legend.direction = "horizontal",
+      panel.grid = element_blank()
+    )
+
+  print(p_abs_poster_res)
+
+  ggsave(
+    here("output", "figures", "presentation", paste0("poster_ipred_vs_improvement_dv_ipred_", scenario_code, ".png")),
+    plot = p_abs_poster_res, width = poster_width, height = plot_height, dpi = plot_dpi
+  )
+}
 ```
 
 # 4. Estimated CL distribution (Overlaid FREM, FEM, and TRUECL)
