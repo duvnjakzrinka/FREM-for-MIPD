@@ -7,7 +7,6 @@ library(here)
 library(knitr)
 library(dplyr)
 library(readr)
-
 ```
 
 ```{r}
@@ -16,42 +15,43 @@ output_file <- here("output/tables/summary_scenario_results.csv")
 
 # 1. FORCE DELETE the old file so we don't accidentally look at stale data
 if (file.exists(output_file)) {
-  file.remove(output_file)
-  message("--- Deleted old master file to start fresh ---")
+    file.remove(output_file)
+    message("--- Deleted old master file to start fresh ---")
 }
 
 files_to_merge <- list.files(
-  path = here("output/results/"),
-  pattern = "^summary.*\\.csv$", 
-  full.names = TRUE              
+    path = here("output/results/"),
+    pattern = "^short_summary.*\\.csv$",
+    full.names = TRUE
 )
 
 # 2. Bulletproof process_data function with built-in error checking
 process_data <- function(df, filename) {
-  
-  # Failsafe: Check if scenario_code is actually spelled the way we think it is
-  if (!"scenario_code" %in% colnames(df)) {
-    stop(paste("\nCRITICAL ERROR: 'scenario_code' is missing from file:", filename, 
-               "\nColumns actually found:", paste(colnames(df), collapse=", ")))
-  }
-  
-  if (!"task_code" %in% colnames(df)) {
-    df <- df |> mutate(task_code = NA_character_)
-  }
-  
-  df <- df |> 
-    mutate(
-      task_code = coalesce(as.character(task_code), substr(as.character(scenario_code), 1, 5))
-    )
-  
-  return(df)
+    # Failsafe: Check if scenario_code is actually spelled the way we think it is
+    if (!"scenario_code" %in% colnames(df)) {
+        stop(paste(
+            "\nCRITICAL ERROR: 'scenario_code' is missing from file:", filename,
+            "\nColumns actually found:", paste(colnames(df), collapse = ", ")
+        ))
+    }
+
+    if (!"task_code" %in% colnames(df)) {
+        df <- df |> mutate(task_code = NA_character_)
+    }
+
+    df <- df |>
+        mutate(
+            task_code = coalesce(as.character(task_code), substr(as.character(scenario_code), 1, 5))
+        )
+
+    return(df)
 }
 
 message("Starting merge process. Found ", length(files_to_merge), " files.")
 
 # 3. Read and verify the FIRST file
 message("Processing File 1: ", basename(files_to_merge[1]))
-first_data <- read_csv(files_to_merge[1], show_col_types = FALSE) 
+first_data <- read_csv(files_to_merge[1], show_col_types = FALSE)
 first_data <- process_data(first_data, basename(files_to_merge[1]))
 
 # Establish master columns
@@ -59,32 +59,33 @@ master_columns <- colnames(first_data)
 
 # Console check to prove the column exists before writing
 if ("task_code" %in% master_columns) {
-  message("SUCCESS: 'task_code' column was successfully generated in File 1.")
+    message("SUCCESS: 'task_code' column was successfully generated in File 1.")
 } else {
-  stop("ERROR: process_data failed to generate 'task_code'.")
+    stop("ERROR: process_data failed to generate 'task_code'.")
 }
 
 write_csv(first_data, output_file)
 
 # 4. Loop the rest
 for (i in 2:length(files_to_merge)) {
-  tryCatch({
-    
-    temp_data <- read_csv(files_to_merge[i], show_col_types = FALSE)
-    temp_data <- process_data(temp_data, basename(files_to_merge[i]))
-    
-    # Align columns
-    missing_cols <- setdiff(master_columns, colnames(temp_data))
-    if (length(missing_cols) > 0) {
-      temp_data[missing_cols] <- NA
-    }
-    temp_data <- temp_data |> select(all_of(master_columns))
-    
-    write_csv(temp_data, output_file, append = TRUE)
-    
-  }, error = function(e) {
-    warning(paste("\nError on file:", basename(files_to_merge[i]), "\nReason:", e$message))
-  })
+    tryCatch(
+        {
+            temp_data <- read_csv(files_to_merge[i], show_col_types = FALSE)
+            temp_data <- process_data(temp_data, basename(files_to_merge[i]))
+
+            # Align columns
+            missing_cols <- setdiff(master_columns, colnames(temp_data))
+            if (length(missing_cols) > 0) {
+                temp_data[missing_cols] <- NA
+            }
+            temp_data <- temp_data |> select(all_of(master_columns))
+
+            write_csv(temp_data, output_file, append = TRUE)
+        },
+        error = function(e) {
+            warning(paste("\nError on file:", basename(files_to_merge[i]), "\nReason:", e$message))
+        }
+    )
 }
 
 message("--- Merge Complete ---")
