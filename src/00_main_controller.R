@@ -3,6 +3,7 @@ library(quarto)
 library(here)
 library(doParallel)
 library(foreach)
+library(stringr) # tidyverse package for string manipulation
 
 source("src/utils_execute_NONMEM.R")
 source("src/utils_setup.R")
@@ -26,20 +27,41 @@ init_logging()
 config <- read_yaml("config/run_control.yml")
 if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
   log_msg("generate_scenarios is TRUE. Generating scenarios and overriding scenario_to_run_no.")
+  
+  # Generate scenario files from grid search configuration
   scenario_files <- generate_scenarios_from_grid()
-  scenario_list <- unique(sub("\\.R$", "", scenario_files))
-  scenario_list <- sort(scenario_list)
+  
+  # Standardize scenario list using tidyverse stringr and native pipe |>
+  # 1. str_remove("\\.R$"): Strip the .R extension from filenames
+  # 2. unique(): Keep unique scenario names
+  # 3. sort(): Alphabetically sort scenario names
+  scenario_list <- scenario_files |>
+    str_remove("\\.R$") |>
+    unique() |>
+    sort()
+    
   log_msg(paste("Generated scenarios to run:", paste(scenario_list, collapse = ", ")))
 } else {
+  # Load scenario list from run_control.yml configuration
   scenario_list <- config$scenario_to_run_no
   
   # If "all" is specified, fetch all scenario IDs from config/true_mod_params
   if (any(scenario_list == "all")) {
+    # Find all scenario parameter files in config directory matching pattern
     scenario_files <- list.files("config/true_mod_params", pattern = "^[01]{5}___.*\\.R$")
-    scenario_list <- unique(sub("\\.R$", "", scenario_files))
-    # Sort alphabetically
-    scenario_list <- sort(scenario_list)
+    
+    # Strip extension, remove duplicates, and sort using tidyverse pipeline
+    scenario_list <- scenario_files |>
+      str_remove("\\.R$") |>
+      unique() |>
+      sort()
+      
     log_msg(paste("Expanded 'all' to scenarios:", paste(scenario_list, collapse = ", ")))
+  } else {
+    # Remove any trailing '.R' extension from user-configured scenario IDs
+    # using tidyverse str_remove with native pipe |>
+    scenario_list <- scenario_list |>
+      str_remove("\\.R$")
   }
 }
 
@@ -313,6 +335,23 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
             )
           )
         }
+
+        # Render 03_scenario_key_plots.qmd to output/src/ with file and scenario name
+        log_msg(paste("  - Rendering 03_scenario_key_plots.qmd for conc_av:", conc_av))
+        quarto_render(
+          input = "src/03_scenario_key_plots.qmd",
+          output_file = paste0("03_scenario_key_plots_", scenario_id, "_", design, "_", conc_av, ".html"),
+          execute_params = list(
+            "scenario_source_file" = scenario_config_path,
+            "design_source_file" = design_config_path,
+            "conc_av" = conc_av,
+            "subtitle" = paste0(
+              "Scenario ID: ", scenario_id, 
+              "<br>Study design: ", design,
+              "<br>Number of concentrations available: ", conc_av
+            )
+          )
+        )
       }, error = function(e) {
         log_msg(paste("Error in Step 6 (Results) for Scenario", scenario_id, "conc_av", conc_av, ":", e$message), type = "ERROR")
       })

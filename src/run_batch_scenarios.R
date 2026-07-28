@@ -60,6 +60,18 @@ grid_3 <- list(
   )
 )
 
+# grid_4 <- list(
+#   base_file = "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+#   variables = list(
+#     COV2_missing_val = list(min = -2.5, max = 2.5, length_out = 11),
+#     COV1_COV2_corr   = list(min = -0.9, max = 0.9, length_out = 10),
+#     COV2_CL_corr     = list(min = 0.7,  max = 0.9, length_out = 1),
+#     CL_spread        = list(min = 80,   max = 160, length_out = 1),
+#     RUV_PK_cv        = list(min = 20,   max = 80,  length_out = 1)
+#   )
+# )
+
+
 # Combine all 3 grid configurations into a single list for iteration
 scenario_grids <- list(grid_1, grid_2, grid_3)
 
