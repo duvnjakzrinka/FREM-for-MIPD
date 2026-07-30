@@ -705,3 +705,126 @@ ggsave(here("output/figures/publication/figure_7.svg"), fig7, device = grDevices
 ```{r display-fig7, echo=FALSE, fig.width=15, fig.height=12}
 fig7
 ```
+
+---
+
+# Figure 8: FFEM regression coefficients
+
+Heatmaps of FFEM regression coefficients (`$FFEM$coefficients` matrix) across different levels of COV1-COV2 correlation (top panel) and COV2-CL correlation (bottom panel).
+
+```{r fig8-data, include=FALSE}
+# Load varcov bundle files
+bundle_files <- list.files(here("artifacts", "varcov_short"), pattern = "_varcov_bundle\\.rds$", full.names = TRUE)
+if (length(bundle_files) == 0) {
+    bundle_files <- list.files(here("artifacts", "varcov"), pattern = "_varcov_bundle\\.rds$", full.names = TRUE)
+}
+
+coef_list <- list()
+for (f in bundle_files) {
+    b <- readRDS(f)
+    scen_no <- b$scenario_no
+    task_code <- substr(scen_no, 1, 5)
+
+    corr_val <- NA_real_
+    if (grepl("__corr_", scen_no)) {
+        raw_corr <- sub(".*__corr_([^_]+).*", "\\1", scen_no)
+        corr_val <- as.numeric(gsub("p", ".", raw_corr))
+    }
+
+    eff_val <- NA_real_
+    if (grepl("__eff_", scen_no)) {
+        raw_eff <- sub(".*__eff_([^_]+).*", "\\1", scen_no)
+        eff_val <- as.numeric(gsub("p", ".", raw_eff))
+    }
+
+    coef_mat <- b$FFEM$coefficients
+
+    coef_list[[length(coef_list) + 1]] <- data.frame(
+        scenario_no = scen_no,
+        task_code = task_code,
+        COV1_COV2_corr = corr_val,
+        COV2_CL_corr = eff_val,
+        `CL ~ COV1` = coef_mat["CL", "COV1"],
+        `CL ~ COV2` = coef_mat["CL", "COV2"],
+        `VC ~ COV1` = coef_mat["VC", "COV1"],
+        `VC ~ COV2` = coef_mat["VC", "COV2"],
+        check.names = FALSE,
+        stringsAsFactors = FALSE
+    )
+}
+
+df_all_coefs <- do.call(rbind, coef_list)
+
+# Panel 1: COV1_COV2_corr variation (tasks: 00000, 01000, 10000, 11000)
+fig8_p1_data <- df_all_coefs |>
+    filter(task_code %in% c("00000", "01000", "10000", "11000")) |>
+    distinct(COV1_COV2_corr, `CL ~ COV1`, `CL ~ COV2`, `VC ~ COV1`, `VC ~ COV2`) |>
+    pivot_longer(
+        cols = c("CL ~ COV1", "CL ~ COV2", "VC ~ COV1", "VC ~ COV2"),
+        names_to = "coef_type",
+        values_to = "value"
+    )
+
+# Panel 2: COV2_CL_corr variation (tasks: 00000, 00100, 10000, 10100)
+fig8_p2_data <- df_all_coefs |>
+    filter(task_code %in% c("00000", "00100", "10000", "10100")) |>
+    distinct(COV2_CL_corr, `CL ~ COV1`, `CL ~ COV2`, `VC ~ COV1`, `VC ~ COV2`) |>
+    pivot_longer(
+        cols = c("CL ~ COV1", "CL ~ COV2", "VC ~ COV1", "VC ~ COV2"),
+        names_to = "coef_type",
+        values_to = "value"
+    )
+
+coef_levels <- c("CL ~ COV1", "CL ~ COV2", "VC ~ COV1", "VC ~ COV2")
+fig8_p1_data$coef_type <- factor(fig8_p1_data$coef_type, levels = coef_levels)
+fig8_p2_data$coef_type <- factor(fig8_p2_data$coef_type, levels = coef_levels)
+
+fig8_p1_data$COV1_COV2_corr <- factor(fig8_p1_data$COV1_COV2_corr, levels = sort(unique(fig8_p1_data$COV1_COV2_corr)))
+fig8_p2_data$COV2_CL_corr <- factor(fig8_p2_data$COV2_CL_corr, levels = sort(unique(fig8_p2_data$COV2_CL_corr)))
+
+limits_fig8 <- range(c(fig8_p1_data$value, fig8_p2_data$value), na.rm = TRUE)
+```
+
+```{r fig8-panels, include=FALSE}
+make_fig8_panel <- function(data, y_var, y_label, title) {
+    ggplot(data, aes(x = coef_type, y = .data[[y_var]], fill = value)) +
+        geom_tile(color = "white", linewidth = 0.3) +
+        geom_text(aes(label = sprintf("%.4f", value)), color = "black", size = 3, fontface = "bold") +
+        scale_fill_gradient2(
+            low = "#2166AC",
+            mid = "#F7F7F7",
+            high = "#B2182B",
+            midpoint = 0,
+            limits = limits_fig8,
+            na.value = "grey80",
+            guide = guide_colorbar(raster = FALSE)
+        ) +
+        theme_FU() +
+        labs(
+            x = "Coefficient Type",
+            y = y_label,
+            fill = "Coefficient Value",
+            title = title
+        ) +
+        theme(
+            axis.text = element_text(size = 9),
+            axis.title = element_text(size = 10),
+            plot.title = element_text(size = 11, face = "bold", hjust = 0.5)
+        )
+}
+
+p_fig8_p1 <- make_fig8_panel(fig8_p1_data, "COV1_COV2_corr", label_COV1_COV2_corr, "FFEM Regression Coefficients across COV1-COV2 Correlation")
+p_fig8_p2 <- make_fig8_panel(fig8_p2_data, "COV2_CL_corr", label_COV2_CL_corr, "FFEM Regression Coefficients across COV2-CL Correlation")
+
+fig8 <- (p_fig8_p1 / p_fig8_p2) +
+    plot_layout(guides = "collect") &
+    theme(legend.position = "right")
+
+ggsave(here("output/figures/publication/figure_8.svg"), fig8, device = grDevices::svg, width = 10, height = 8)
+ggsave(here("output/figures/publication/figure_8.png"), fig8, width = 10, height = 8)
+```
+
+```{r display-fig8, echo=FALSE, fig.width=10, fig.height=8}
+fig8
+```
+
