@@ -1,0 +1,417 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{mathtools}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!80!black,
+    citecolor=blue!80!black,
+    urlcolor=blue!80!black,
+    pdftitle={Mathematical Derivation of Empirical Bayes Estimates in Full Random-Effects Models (FREM) and Full Fixed-Effects Models (FFEM)}
+}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{remark}{Remark}[section]
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codeblue}{rgb}{0.0,0.2,0.8}
+\definecolor{backcolour}{rgb}{0.97,0.97,0.97}
+
+\lstdefinestyle{nonmemstyle}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{codeblue}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{red},
+    basicstyle=\ttfamily\small,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2
+}
+\lstset{style=nonmemstyle}
+
+\title{\Large \textbf{Empirical Bayes Estimation in Population Pharmacometrics:}\\ \huge \textbf{Mathematical Derivation for Full Random-Effects (FREM) and Full Fixed-Effects (FFEM) Models}\\[0.5em] \large Formulated for Mathematical Rigor and Precision}
+\author{\textbf{Zrinka Duvnjak}}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This document provides a strictly precise mathematical derivation of Empirical Bayes Estimates (EBEs) in Nonlinear Mixed-Effects (NLME) modeling, comparing the \textbf{Full Random-Effects Model (FREM)} and the traditional \textbf{Full Fixed-Effects Model (FFEM)}. We present the continuous probability density functions, maximum a posteriori (MAP) objective function formulations, linear Gaussian conditioning properties, and explicit individual parameter derivations under both frameworks. Special attention is given to the treatment of observed and missing covariates, residual error models, and covariance structure marginalization.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Introduction and Statistical Notation}
+
+In population pharmacometrics and biostatistics, Nonlinear Mixed-Effects (NLME) models describe hierarchical data observed across individuals $i = 1, \dots, N$. Each individual possesses a vector of continuous random effects $\boldsymbol{\eta}_i \in \mathbb{R}^K$ representing inter-individual variability (IIV). 
+
+Throughout this document, we adopt the following formal statistical conventions:
+\begin{itemize}
+    \item Random vectors are denoted in bold lowercase, e.g., $\boldsymbol{\eta}_i, \boldsymbol{y}_i$.
+    \item Fixed population structural parameters are denoted by $\boldsymbol{\theta} \in \mathbb{R}^P$.
+    \item Symmetric, positive-definite variance-covariance matrices are denoted by $\boldsymbol{\Omega} \in \mathbb{R}^{K \times K}$.
+    \item Probability density functions (PDFs) of continuous random variables are denoted by $f_{\boldsymbol{X}}(\boldsymbol{x})$, rather than discrete probability measures $P(X)$.
+\end{itemize}
+
+\begin{definition}[Population Parameter Vector]
+The vector of population parameters is denoted by $\boldsymbol{\psi} = (\boldsymbol{\theta}, \boldsymbol{\Omega}, \boldsymbol{\Sigma})$, where $\boldsymbol{\theta}$ represents fixed structural effects, $\boldsymbol{\Omega} = \text{Cov}(\boldsymbol{\eta}_i)$ is the random-effects covariance matrix, and $\boldsymbol{\Sigma}$ characterizes residual unexplained variability (RUV).
+\end{definition}
+
+In typical workflows, population parameter estimation ($\hat{\boldsymbol{\psi}}$) is performed via maximum likelihood estimation (e.g., Stochastic Approximation Expectation-Maximization [SAEM] or Importance Sampling [IMP]). In this paper, population parameters $\hat{\boldsymbol{\psi}}$ are assumed to be fixed (either previously estimated or specified as true parameters in a simulation framework). Our primary focus is the mathematical derivation of the individual random-effects vector estimate, known as the \textbf{Empirical Bayes Estimate (EBE)}.
+
+---
+
+\section{Empirical Bayes Estimation (EBE) via Maximum A Posteriori (MAP)}
+
+\subsection{Bayes' Theorem for Continuous Densities}
+
+For a given individual $i$, let $\boldsymbol{y}_i$ denote the vector of observed data, and let $\boldsymbol{\eta}_i$ denote the unobserved individual random effect vector. By Bayes' theorem for continuous random variables, the posterior probability density function of $\boldsymbol{\eta}_i$ given $\boldsymbol{y}_i$ and population parameter estimates $\hat{\boldsymbol{\psi}}$ is:
+
+\begin{equation}
+f_{\boldsymbol{\eta} \mid \boldsymbol{Y}}(\boldsymbol{\eta}_i \mid \boldsymbol{y}_i; \hat{\boldsymbol{\psi}}) = \frac{f_{\boldsymbol{Y} \mid \boldsymbol{\eta}}(\boldsymbol{y}_i \mid \boldsymbol{\eta}_i; \hat{\boldsymbol{\psi}}) \cdot f_{\boldsymbol{\eta}}(\boldsymbol{\eta}_i; \hat{\boldsymbol{\Omega}})}{f_{\boldsymbol{Y}}(\boldsymbol{y}_i; \hat{\boldsymbol{\psi}})}
+\label{eq:bayes_continuous}
+\end{equation}
+
+where:
+\begin{enumerate}
+    \item $f_{\boldsymbol{\eta}}(\boldsymbol{\eta}_i; \hat{\boldsymbol{\Omega}})$ is the \textbf{prior probability density} of the random effects.
+    \item $f_{\boldsymbol{Y} \mid \boldsymbol{\eta}}(\boldsymbol{y}_i \mid \boldsymbol{\eta}_i; \hat{\boldsymbol{\psi}})$ is the \textbf{conditional observational likelihood}.
+    \item $f_{\boldsymbol{Y}}(\boldsymbol{y}_i; \hat{\boldsymbol{\psi}}) = \int_{\mathbb{R}^K} f_{\boldsymbol{Y} \mid \boldsymbol{\eta}}(\boldsymbol{y}_i \mid \boldsymbol{\eta}_i; \hat{\boldsymbol{\psi}}) f_{\boldsymbol{\eta}}(\boldsymbol{\eta}_i; \hat{\boldsymbol{\Omega}}) d\boldsymbol{\eta}_i$ is the marginal likelihood (marginal evidence), acting as a normalizing constant independent of $\boldsymbol{\eta}_i$.
+\end{enumerate}
+
+Thus, the posterior density is proportional to the product of the prior density and observational likelihood:
+\begin{equation}
+f_{\boldsymbol{\eta} \mid \boldsymbol{Y}}(\boldsymbol{\eta}_i \mid \boldsymbol{y}_i; \hat{\boldsymbol{\psi}}) \propto f_{\boldsymbol{\eta}}(\boldsymbol{\eta}_i; \hat{\boldsymbol{\Omega}}) \cdot f_{\boldsymbol{Y} \mid \boldsymbol{\eta}}(\boldsymbol{y}_i \mid \boldsymbol{\eta}_i; \hat{\boldsymbol{\psi}})
+\end{equation}
+
+\subsection{Maximum A Posteriori (MAP) Estimation and Objective Function Value}
+
+\begin{definition}[Empirical Bayes Estimate]
+The Empirical Bayes Estimate $\hat{\boldsymbol{\eta}}_i$ for individual $i$ is defined as the mode of the posterior density distribution (Maximum A Posteriori estimate):
+\begin{equation}
+\hat{\boldsymbol{\eta}}_i \coloneqq \arg\max_{\boldsymbol{\eta}_i \in \mathbb{R}^K} f_{\boldsymbol{\eta} \mid \boldsymbol{Y}}(\boldsymbol{\eta}_i \mid \boldsymbol{y}_i; \hat{\boldsymbol{\psi}})
+\end{equation}
+\end{definition}
+
+Taking the negative twice natural logarithm of the posterior density converts the maximization problem into an equivalent minimization of the individual Objective Function Value $\text{OFV}_i(\boldsymbol{\eta}_i)$:
+
+\begin{align}
+\text{OFV}_i(\boldsymbol{\eta}_i) &\coloneqq -2 \log f_{\boldsymbol{\eta} \mid \boldsymbol{Y}}(\boldsymbol{\eta}_i \mid \boldsymbol{y}_i; \hat{\boldsymbol{\psi}}) \notag \\
+&= -2 \log f_{\boldsymbol{\eta}}(\boldsymbol{\eta}_i; \hat{\boldsymbol{\Omega}}) - 2 \log f_{\boldsymbol{Y} \mid \boldsymbol{\eta}}(\boldsymbol{y}_i \mid \boldsymbol{\eta}_i; \hat{\boldsymbol{\psi}}) + C
+\label{eq:ofv_general}
+\end{align}
+
+where $C = 2 \log f_{\boldsymbol{Y}}(\boldsymbol{y}_i; \hat{\boldsymbol{\psi}})$ is a constant independent of $\boldsymbol{\eta}_i$ and can be omitted during numerical optimization.
+
+---
+
+\section{Derivation of EBEs in Full Random-Effects Models (FREM)}
+
+\subsection{FREM Structural Specification}
+
+In the \textbf{Full Random-Effects Model (FREM)}, individual covariates $\boldsymbol{z}_i \in \mathbb{R}^M$ are not entered as fixed deterministic parameters in structural equations. Instead, covariates are incorporated directly into the joint vector of random effects along with pharmacokinetics (PK) parameters.
+
+Let $\boldsymbol{\eta}_i \in \mathbb{R}^{K_{\text{PK}} + M}$ be partitioned as:
+\begin{equation}
+\boldsymbol{\eta}_i = \begin{bmatrix} \boldsymbol{\eta}_{i, \text{PK}} \\ \boldsymbol{\eta}_{i, \text{cov}} \end{bmatrix}
+\end{equation}
+where $\boldsymbol{\eta}_{i, \text{PK}} \in \mathbb{R}^{K_{\text{PK}}}$ corresponds to individual PK parameter deviations, and $\boldsymbol{\eta}_{i, \text{cov}} \in \mathbb{R}^M$ corresponds to individual covariate deviations.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{images/image1.png}
+    \caption{Conceptual comparison of FREM (joint multivariate normal distribution over PK parameters and covariates) vs.\ FFEM (conditional distribution given fixed covariates).}
+    \label{fig:frem_vs_ffem_concept}
+\end{figure}
+
+\subsection{FREM Prior Contribution}
+
+The prior distribution for $\boldsymbol{\eta}_i$ in FREM is a joint Multivariate Normal (MVN) distribution centered at zero:
+\begin{equation}
+\boldsymbol{\eta}_i \sim \mathcal{N}_{K_{\text{PK}} + M}(\mathbf{0}, \boldsymbol{\Omega})
+\end{equation}
+
+where $\boldsymbol{\Omega}$ is structured block-wise as:
+\begin{equation}
+\boldsymbol{\Omega} = \begin{bmatrix} 
+\boldsymbol{\Omega}_{\text{PK, PK}} & \boldsymbol{\Omega}_{\text{PK, cov}} \\ 
+\boldsymbol{\Omega}_{\text{cov, PK}} & \boldsymbol{\Omega}_{\text{cov, cov}} 
+\end{bmatrix}
+\end{equation}
+
+The prior probability density function for a $K$-dimensional MVN random vector is:
+\begin{equation}
+f_{\boldsymbol{\eta}}(\boldsymbol{\eta}_i; \boldsymbol{\Omega}) = (2\pi)^{-K/2} |\boldsymbol{\Omega}|^{-1/2} \exp\left( -\frac{1}{2} \boldsymbol{\eta}_i^T \boldsymbol{\Omega}^{-1} \boldsymbol{\eta}_i \right)
+\end{equation}
+
+Taking $-2 \log f_{\boldsymbol{\eta}}(\boldsymbol{\eta}_i)$, the prior penalty term contribution to $\text{OFV}_i$ is:
+\begin{equation}
+\text{OFV}_{i, \text{prior}}(\boldsymbol{\eta}_i) = \boldsymbol{\eta}_i^T \boldsymbol{\Omega}^{-1} \boldsymbol{\eta}_i + \log |\boldsymbol{\Omega}| + K \log(2\pi)
+\label{eq:frem_prior_ofv}
+\end{equation}
+
+Ignoring constants independent of $\boldsymbol{\eta}_i$, the prior term is simply quadratic:
+\begin{equation}
+\text{OFV}_{i, \text{prior}}(\boldsymbol{\eta}_i) \propto \boldsymbol{\eta}_i^T \boldsymbol{\Omega}^{-1} \boldsymbol{\eta}_i
+\end{equation}
+
+\begin{remark}[Mechanism of $\boldsymbol{\Omega}^{-1}$ Penalization]
+The off-diagonal elements in $\boldsymbol{\Omega}^{-1}$ represent precision (partial correlations). If two components of $\boldsymbol{\eta}_i$ (e.g., PK parameter deviation $\eta_{i, \text{CL}}$ and covariate deviation $\eta_{i, \text{WT}}$) have positive covariance in $\boldsymbol{\Omega}$, realisations where both share the same sign reduce $\boldsymbol{\eta}_i^T \boldsymbol{\Omega}^{-1} \boldsymbol{\eta}_i$, penalizing estimates that deviate from the population correlation structure.
+\end{remark}
+
+\subsection{Linear Gaussian Conditioning in FREM}
+
+By standard multivariate normal linear conditioning theory, if covariate observations are present without drug concentration data, the conditional prior distribution of $\boldsymbol{\eta}_{i, \text{PK}}$ given observed covariate deviations $\boldsymbol{\eta}_{i, \text{cov}} = \boldsymbol{z}_i - \boldsymbol{\mu}_{\text{cov}}$ is given by:
+
+\begin{theorem}[Conditional Gaussian Prior in FREM]
+Under the joint prior $\boldsymbol{\eta}_i \sim \mathcal{N}(\mathbf{0}, \boldsymbol{\Omega})$, the conditional distribution of $\boldsymbol{\eta}_{i, \text{PK}}$ given observed covariates $\boldsymbol{\eta}_{i, \text{cov}} = \boldsymbol{z}_i - \boldsymbol{\mu}_{\text{cov}}$ is:
+\begin{equation}
+\boldsymbol{\eta}_{i, \text{PK}} \mid \boldsymbol{\eta}_{i, \text{cov}} \sim \mathcal{N}\left( \boldsymbol{B} (\boldsymbol{z}_i - \boldsymbol{\mu}_{\text{cov}}), \; \boldsymbol{\Omega}_{\text{PK, PK}} - \boldsymbol{B} \boldsymbol{\Omega}_{\text{cov, PK}} \right)
+\end{equation}
+where the implicit covariate effect regression matrix $\boldsymbol{B}$ is defined as:
+\begin{equation}
+\boldsymbol{B} = \boldsymbol{\Omega}_{\text{PK, cov}} \boldsymbol{\Omega}_{\text{cov, cov}}^{-1}
+\end{equation}
+\end{theorem}
+
+This theorem mathematically proves that FREM naturally reconstructs the covariate relationship through $\boldsymbol{B}$, eliminating the requirement for manual covariate step-selection!
+
+\subsection{FREM Observational Likelihood Contribution}
+
+In FREM, the observation vector $\boldsymbol{y}_i$ is expanded to include \textbf{both} drug concentration observations $\boldsymbol{y}_{i, \text{conc}} \in \mathbb{R}^{J_{\text{conc}}}$ and covariate observations $\boldsymbol{y}_{i, \text{cov}} \in \mathbb{R}^{M_{\text{obs}}}$:
+
+\begin{equation}
+\boldsymbol{y}_i = \begin{bmatrix} \boldsymbol{y}_{i, \text{conc}} \\ \boldsymbol{y}_{i, \text{cov}} \end{bmatrix}
+\end{equation}
+
+Assuming independence of residual errors conditional on $\boldsymbol{\eta}_i$, the conditional joint likelihood factorizes into:
+\begin{equation}
+f_{\boldsymbol{Y} \mid \boldsymbol{\eta}}(\boldsymbol{y}_i \mid \boldsymbol{\eta}_i; \hat{\boldsymbol{\psi}}) = \left( \prod_{j=1}^{J_{\text{conc}}} f_{Y_{\text{conc}, j} \mid \boldsymbol{\eta}}(y_{i, j, \text{conc}} \mid \boldsymbol{\eta}_i) \right) \cdot \left( \prod_{m=1}^{M_{\text{obs}}} f_{Y_{\text{cov}, m} \mid \boldsymbol{\eta}}(y_{i, m, \text{cov}} \mid \boldsymbol{\eta}_i) \right)
+\end{equation}
+
+\subsubsection{Drug Concentration Observational Likelihood}
+For drug concentration observation $j$ measured at time $t_{i,j}$, the structural prediction is:
+\begin{equation}
+\text{pred}_{i, j, \text{conc}} = f_{\text{PK}}(t_{i,j}, \boldsymbol{\theta}_{\text{pop}}, \boldsymbol{\eta}_{i, \text{PK}})
+\end{equation}
+Under an additive RUV model $\varepsilon_{i, j, \text{conc}} \sim \mathcal{N}(0, \sigma_{\text{conc}, j}^2)$, the contribution to $-2 \log L$ is:
+\begin{equation}
+-2 \log f_{Y_{\text{conc}, j} \mid \boldsymbol{\eta}}(y_{i, j, \text{conc}} \mid \boldsymbol{\eta}_i) = \log(\sigma_{\text{conc}, j}^2) + \frac{(y_{i, j, \text{conc}} - \text{pred}_{i, j, \text{conc}})^2}{\sigma_{\text{conc}, j}^2}
+\end{equation}
+
+\subsubsection{Covariate Observational Likelihood}
+For covariate observation $m$, the model prediction is simply:
+\begin{equation}
+\text{pred}_{i, m, \text{cov}} = \theta_{\text{cov}, m} + \eta_{i, m, \text{cov}}
+\end{equation}
+Covariates are assigned a fixed, extremely small residual unexplained variance $\sigma_{\text{cov}, m}^2 \approx 10^{-6} \to 0$. The likelihood contribution is:
+\begin{equation}
+-2 \log f_{Y_{\text{cov}, m} \mid \boldsymbol{\eta}}(y_{i, m, \text{cov}} \mid \boldsymbol{\eta}_i) = \log(\sigma_{\text{cov}, m}^2) + \frac{(y_{i, m, \text{cov}} - (\theta_{\text{cov}, m} + \eta_{i, m, \text{cov}}))^2}{\sigma_{\text{cov}, m}^2}
+\end{equation}
+
+Because $\sigma_{\text{cov}, m}^2 \to 0$, any trial value of $\eta_{i, m, \text{cov}}$ that differs from $y_{i, m, \text{cov}} - \theta_{\text{cov}, m}$ generates an infinitely large penalty in $\text{OFV}_i$. Consequently, the optimization strongly forces:
+\begin{equation}
+\hat{\eta}_{i, m, \text{cov}} \approx y_{i, m, \text{cov}} - \theta_{\text{cov}, m}
+\end{equation}
+
+\subsection{Complete FREM Objective Function Value}
+
+Combining prior and likelihood contributions, the total FREM OFV to minimize with respect to $\boldsymbol{\eta}_i$ is:
+
+\begin{equation}
+\text{OFV}_{i, \text{FREM}}(\boldsymbol{\eta}_i) = \boldsymbol{\eta}_i^T \boldsymbol{\Omega}^{-1} \boldsymbol{\eta}_i + \sum_{j=1}^{J_{\text{conc}}} \left[ \log \sigma_{\text{conc}, j}^2 + \frac{(y_{i, j, \text{conc}} - f_{\text{PK}}(t_{i,j}, \boldsymbol{\theta}, \boldsymbol{\eta}_{i, \text{PK}}))^2}{\sigma_{\text{conc}, j}^2} \right] + \sum_{m=1}^{M_{\text{obs}}} \left[ \log \sigma_{\text{cov}, m}^2 + \frac{(y_{i, m, \text{cov}} - (\theta_{m} + \eta_{i, m, \text{cov}}))^2}{\sigma_{\text{cov}, m}^2} \right]
+\label{eq:frem_full_ofv}
+\end{equation}
+
+---
+
+\section{Derivation of EBEs in Full Fixed-Effects Models (FFEM)}
+
+To contrast FREM with standard practice, we now rigorously derive EBEs under the \textbf{Full Fixed-Effects Model (FFEM)}.
+
+\subsection{FFEM Structural Specification and Covariate Equations}
+
+In FFEM, individual covariates $\boldsymbol{z}_i = (z_{i,1}, \dots, z_{i,M})^T$ are treated as \textbf{fixed, deterministic quantities}. Structural PK parameters (e.g., clearance $\text{CL}_i$) depend explicitly on fixed-effect covariate coefficients $\boldsymbol{\beta}$:
+
+\begin{equation}
+\text{CL}_i = \theta_{\text{POP, CL}} \cdot \left( \prod_{m=1}^M \exp\left( \beta_m (z_{i,m} - \bar{z}_m) \right) \right) \cdot \exp(\eta_{i, \text{CL}})
+\end{equation}
+
+Here, $\eta_{i, \text{CL}}$ captures \textbf{conditional (unexplained)} random variability remaining after conditioning on all fixed covariates.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{images/image5.png}
+    \caption{Sequential inclusion of covariates as fixed effects in FFEM, illustrating reduction of conditional variance $\omega^2_{\text{CL}}$.}
+    \label{fig:ffem_fixed_effects}
+\end{figure}
+
+\subsection{FFEM Prior Contribution}
+
+In FFEM, the random-effects vector contains \textbf{only} PK parameter deviations: $\boldsymbol{\eta}_{i, \text{PK}} \in \mathbb{R}^{K_{\text{PK}}}$. The prior distribution is:
+
+\begin{equation}
+\boldsymbol{\eta}_{i, \text{PK}} \sim \mathcal{N}_{K_{\text{PK}}}(\mathbf{0}, \boldsymbol{\Omega}_{\text{cond}})
+\end{equation}
+
+where $\boldsymbol{\Omega}_{\text{cond}}$ represents the \textbf{conditional variance-covariance matrix} of PK parameters. The prior contribution to the FFEM Objective Function Value is:
+
+\begin{equation}
+\text{OFV}_{i, \text{prior, FFEM}}(\boldsymbol{\eta}_{i, \text{PK}}) = \boldsymbol{\eta}_{i, \text{PK}}^T \boldsymbol{\Omega}_{\text{cond}}^{-1} \boldsymbol{\eta}_{i, \text{PK}}
+\end{equation}
+
+\subsection{FFEM Observational Likelihood Contribution}
+
+In FFEM, observation vector $\boldsymbol{y}_i = \boldsymbol{y}_{i, \text{conc}}$ consists **exclusively** of drug concentrations (covariates are NOT part of observations $\boldsymbol{y}_i$).
+
+Structural concentration predictions explicitly condition on observed covariates $\boldsymbol{z}_i$, fixed parameters $\boldsymbol{\theta}_{\text{pop}}$, covariate coefficients $\boldsymbol{\beta}$, and current trial values of $\boldsymbol{\eta}_{i, \text{PK}}$:
+
+\begin{equation}
+\text{pred}_{i, j, \text{FFEM}} = f_{\text{PK}}\left( t_{i,j}, \, \boldsymbol{\theta}_{\text{pop}}, \, \boldsymbol{\beta}, \, \boldsymbol{z}_i, \, \boldsymbol{\eta}_{i, \text{PK}} \right)
+\end{equation}
+
+Under additive residual error $\varepsilon_{i, j} \sim \mathcal{N}(0, \sigma_j^2)$, the FFEM likelihood contribution is:
+
+\begin{equation}
+-2 \log f_{\boldsymbol{Y} \mid \boldsymbol{\eta}}(\boldsymbol{y}_i \mid \boldsymbol{\eta}_{i, \text{PK}}; \boldsymbol{z}_i) = \sum_{j=1}^{J_{\text{conc}}} \left[ \log(\sigma_j^2) + \frac{(y_{i, j, \text{conc}} - f_{\text{PK}}(t_{i,j}, \boldsymbol{\theta}_{\text{pop}}, \boldsymbol{\beta}, \boldsymbol{z}_i, \boldsymbol{\eta}_{i, \text{PK}}))^2}{\sigma_j^2} \right]
+\end{equation}
+
+\subsection{Complete FFEM Objective Function Value}
+
+Combining prior and likelihood terms, the total FFEM OFV to minimize with respect to $\boldsymbol{\eta}_{i, \text{PK}}$ is:
+
+\begin{equation}
+\text{OFV}_{i, \text{FFEM}}(\boldsymbol{\eta}_{i, \text{PK}}) = \boldsymbol{\eta}_{i, \text{PK}}^T \boldsymbol{\Omega}_{\text{cond}}^{-1} \boldsymbol{\eta}_{i, \text{PK}} + \sum_{j=1}^{J_{\text{conc}}} \left[ \log(\sigma_j^2) + \frac{\left(y_{i, j, \text{conc}} - f_{\text{PK}}(t_{i,j}, \boldsymbol{\theta}_{\text{pop}}, \boldsymbol{\beta}, \boldsymbol{z}_i, \boldsymbol{\eta}_{i, \text{PK}})\right)^2}{\sigma_j^2} \right]
+\label{eq:ffem_full_ofv}
+\end{equation}
+
+---
+
+\section{Rigorous Comparison: FREM vs.\ FFEM EBE Derivations}
+
+Table~\ref{tab:comparison} summarizes the fundamental mathematical distinctions between FREM and FFEM EBE derivations.
+
+\begin{table}[htbp]
+\centering
+\caption{Mathematical comparison of EBE derivations in FREM vs.\ FFEM.}
+\label{tab:comparison}
+\begin{tabular}{lll}
+\toprule
+\textbf{Mathematical Feature} & \textbf{FREM (Full Random-Effects)} & \textbf{FFEM (Full Fixed-Effects)} \\
+\midrule
+Random Vector $\boldsymbol{\eta}_i$ & Joint: $\begin{bmatrix} \boldsymbol{\eta}_{i, \text{PK}} \\ \boldsymbol{\eta}_{i, \text{cov}} \end{bmatrix} \in \mathbb{R}^{K_{\text{PK}} + M}$ & PK only: $\boldsymbol{\eta}_{i, \text{PK}} \in \mathbb{R}^{K_{\text{PK}}}$ \\
+Prior Covariance Matrix & Unconditional joint $\boldsymbol{\Omega}$ & Conditional $\boldsymbol{\Omega}_{\text{cond}}$ \\
+Observation Vector $\boldsymbol{y}_i$ & Combined: $\begin{bmatrix} \boldsymbol{y}_{i, \text{conc}} \\ \boldsymbol{y}_{i, \text{cov}} \end{bmatrix}$ & Drug concentrations only: $\boldsymbol{y}_{i, \text{conc}}$ \\
+Covariate Mechanism & Off-diagonal correlations $\boldsymbol{\Omega}_{\text{PK, cov}}$ & Fixed coefficients $\boldsymbol{\beta}$ \\
+Missing Covariate Handling & Marginal MVN conditioning & Sample median fallback ($\beta \cdot 0$) \\
+Variance Interpretation & Marginal variance ($\omega^2_{\text{marginal}}$) & Conditional variance ($\omega^2_{\text{cond}}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Handling of Missing Covariates and Distributional Consequences}
+
+A crucial distinction between FREM and FFEM occurs when covariate data is missing for individual $i$:
+
+\begin{enumerate}
+    \item \textbf{In FFEM}: If covariate $z_{i, m}$ is unobserved, software conventionally imputes the population median $\bar{z}_m$, effectively setting $\beta_m (z_{i,m} - \bar{z}_m) = 0$. This assumes zero covariate effect for that missing element and fails to inform $\boldsymbol{\eta}_{i, \text{PK}}$ from other observed covariates. Consequently, the individual parameter distribution shrinks artificially towards the population mean.
+    
+    \item \textbf{In FREM}: If covariate $z_{i, m}$ is unobserved, no observation term $y_{i, m, \text{cov}}$ is added to the likelihood. However, the full joint prior $\boldsymbol{\Omega}^{-1}$ automatically performs exact Gaussian linear regression conditioning based on all \textit{available} observed covariates and drug concentrations!
+\end{enumerate}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.75\textwidth]{images/image7.png}
+    \caption{Density distribution of individual clearance (CL) across True, FREM, and FFEM models. FFEM exhibits narrower conditional distribution due to missing covariate median imputation.}
+    \label{fig:density_comparison}
+\end{figure}
+
+---
+
+\section{NONMEM Code Implementation and Dataset Structure}
+
+To illustrate practical software execution, Figure~\ref{fig:slide3_code} displays the NONMEM control stream specification and dataset layout for FREM.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{images/image3.png}
+    \caption{NONMEM code layout and dataset structure for FREM implementation.}
+    \label{fig:slide3_code}
+\end{figure}
+
+\subsection{NONMEM Code Comparison}
+
+\subsubsection{FFEM Control Stream Code}
+\begin{lstlisting}[language=TeX, caption={FFEM NONMEM control stream syntax.}]
+$PK
+  POPCL = THETA(1)
+  ; Covariate effects entered explicitly as fixed THETA parameters:
+  TVCL  = POPCL * EXP(THETA(2) * (COV1 - 50)) * EXP(THETA(3) * (COV2 - 70))
+  CL    = TVCL * EXP(ETA(1))
+
+$OMEGA BLOCK(2)
+  0.25 ; IIV_CL (Conditional Variance)
+  0.02   0.03
+\end{lstlisting}
+
+\subsubsection{FREM Control Stream Code}
+\begin{lstlisting}[language=TeX, caption={FREM NONMEM control stream syntax.}]
+$PK
+  POPCL = THETA(1)
+  ; No fixed covariate effects in structural equations!
+  CL    = POPCL * EXP(ETA(1))
+
+$OMEGA BLOCK(4)
+  0.49 ; IIV_CL (Marginal Variance)
+  0.06   0.04 ; IIV_V
+  -2.11   -0.79    100 ; IIV_COV1 (Covariate 1 variance & covariance)
+  12.31   1.98   -125   625 ; IIV_COV2 (Covariate 2 variance & covariance)
+
+$ERROR
+  IF (FREMTYPE.EQ.0) THEN
+    IPRED = F
+    Y     = IPRED * (1 + EPS(1)) ; Drug concentration RUV
+  ENDIF
+
+  ; Covariates modeled as dependent variable (DV) observations:
+  IF (FREMTYPE.EQ.1) THEN
+    IPRED = THETA(3) + ETA(3)
+    Y     = IPRED + EPS(2) ; RUV fixed to ~0 (EPSCOV)
+  ENDIF
+
+  IF (FREMTYPE.EQ.2) THEN
+    IPRED = THETA(4) + ETA(4)
+    Y     = IPRED + EPS(2)
+  ENDIF
+\end{lstlisting}
+
+---
+
+\section{Summary and Conclusion}
+
+1. **Continuous Formulation**: EBEs are MAP estimates obtained by minimizing the Objective Function Value $\text{OFV}_i(\boldsymbol{\eta}_i)$, which combines the quadratic MVN prior penalty $\boldsymbol{\eta}_i^T \boldsymbol{\Omega}^{-1} \boldsymbol{\eta}_i$ and observational residual likelihood terms.
+2. **FREM vs.\ FFEM**: FREM models covariates as joint random effects with marginal variance $\boldsymbol{\Omega}$, using linear conditioning $\boldsymbol{B} = \boldsymbol{\Omega}_{\text{PK, cov}} \boldsymbol{\Omega}_{\text{cov, cov}}^{-1}$ to estimate covariate effects implicitly. FFEM models covariates deterministically as fixed effects, relying on conditional variance $\boldsymbol{\Omega}_{\text{cond}}$.
+3. **Handling Missing Data**: FREM handles missing covariates naturally through multivariate normal marginalization without requiring artificial median imputation, preserving true parameter variance.
+
+\end{document}
