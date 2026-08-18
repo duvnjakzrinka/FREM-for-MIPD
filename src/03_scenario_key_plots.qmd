@@ -161,31 +161,31 @@ IPRED_wide <- all_data |>
     ETA1 = coalesce(FREM_ETA1, FEM_ETA1),
     ETA4 = coalesce(FREM_ETA4, FEM_ETA4),
     COV2_est = COV2$value,
-    # Categorize individuals by the relative ordering of True, FREM, and FEM predictions
+    # Categorize individuals by the relative ordering of True, FREM, and FFEM predictions
     group = factor(
       case_when(
         # True is the largest
-        true_value >= FREM_value & FREM_value >= FEM_value ~ "True >= FREM >= FEM",
-        true_value >= FEM_value  & FEM_value >= FREM_value  ~ "True >= FEM >= FREM",
+        true_value >= FREM_value & FREM_value >= FEM_value ~ "True >= FREM >= FFEM",
+        true_value >= FEM_value  & FEM_value >= FREM_value  ~ "True >= FFEM >= FREM",
         
         # True is in the middle
-        FREM_value >= true_value & true_value >= FEM_value ~ "FREM >= True >= FEM",
-        FEM_value  >= true_value & true_value >= FREM_value ~ "FEM >= True >= FREM",
+        FREM_value >= true_value & true_value >= FEM_value ~ "FREM >= True >= FFEM",
+        FEM_value  >= true_value & true_value >= FREM_value ~ "FFEM >= True >= FREM",
         
         # True is the smallest
-        FREM_value >= FEM_value  & FEM_value >= true_value  ~ "FREM >= FEM >= True",
-        FEM_value  >= FREM_value & FREM_value >= true_value ~ "FEM >= FREM >= True",
+        FREM_value >= FEM_value  & FEM_value >= true_value  ~ "FREM >= FFEM >= True",
+        FEM_value  >= FREM_value & FREM_value >= true_value ~ "FFEM >= FREM >= True",
         
         # Fallback for NA values
         TRUE                                               ~ NA_character_
       ),
       levels = c(
-        "True >= FREM >= FEM",
-        "True >= FEM >= FREM",
-        "FREM >= True >= FEM",
-        "FEM >= True >= FREM",
-        "FREM >= FEM >= True",
-        "FEM >= FREM >= True"
+        "True >= FREM >= FFEM",
+        "True >= FFEM >= FREM",
+        "FREM >= True >= FFEM",
+        "FFEM >= True >= FREM",
+        "FREM >= FFEM >= True",
+        "FFEM >= FREM >= True"
       )
     )
   )
@@ -213,7 +213,7 @@ IPRED_summary <- IPRED_wide |>
 
 # 0. Density distribution of estimated COV2
 ```{r}
-#| fig-width: 5.5
+#| fig-width: 6.0
 #| fig-height: 3.5
 
 # Calculate the true COV2 value based on scenario parameters:
@@ -239,25 +239,21 @@ p_cov2_density <- ggplot(IPRED_wide, aes(x = COV2_est)) +
   geom_vline(xintercept = x_grid_cov2, color = col_grid_major, linewidth = 0.3) +
   # Density area of FREM estimated COV2 values
   geom_density(fill = col_density_fill, alpha = col_density_alpha) +
-  # Vertical solid (full) line showing the true simulated COV2 value
-  geom_vline(xintercept = COV2_true, linetype = "solid", color = "black", linewidth = 0.8) +
+  # Vertical dashed line showing the true COV2 value
+  geom_vline(xintercept = COV2_true, linetype = "dashed", color = "black", linewidth = 0.8) +
   annotate(
-    "text", x = COV2_true, y = -Inf, label = "simulated",
-    color = "black", angle = 90, vjust = 1.5, hjust = -0.1
+    "text", x = COV2_true, y = Inf, label = "true",
+    color = "black", angle = 90, vjust = 1.5, hjust = 1.1
   ) +
-  annotate(
-    "text", x = COV2_true, y = -Inf, label = "true",
-    color = "black", angle = 90, vjust = -0.5, hjust = -0.1
-  ) +
-  # Vertical dashed line showing the population median value
+  # Vertical dashed line showing the value assumed in FFEM
   geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
   annotate(
-    "text", x = COV2_center, y = -Inf, label = "population",
-    color = "black", angle = 90, vjust = 1.5, hjust = -0.1
+    "text", x = COV2_center, y = Inf, label = "in FFEM",
+    color = "black", angle = 90, vjust = 1.5, hjust = 1.1
   ) +
   annotate(
-    "text", x = COV2_center, y = -Inf, label = "median",
-    color = "black", angle = 90, vjust = -0.5, hjust = -0.1
+    "text", x = COV2_center, y = Inf, label = "assumed",
+    color = "black", angle = 90, vjust = -0.5, hjust = 1.1
   ) +
   labs(
     x = label_COV2_est,
@@ -267,9 +263,6 @@ p_cov2_density <- ggplot(IPRED_wide, aes(x = COV2_est)) +
   theme(
     panel.grid = element_blank()
   )
-
-# Display the density plot
-print(p_cov2_density)
 ```
 
 # 1. Improvement distribution with absolute bias
@@ -283,11 +276,11 @@ p_improv_abs <- ggplot(IPRED_wide, aes(x = improvement_abs_bias)) +
   annotate("rect", xmin = -Inf, xmax = 0, ymin = -Inf, ymax = Inf, fill = bg_neg_fill, alpha = bg_neg_alpha) +
   geom_vline(xintercept = x_grid_fig1, color = col_grid_major, linewidth = 0.3) +
   geom_density(fill = col_density_fill, alpha = col_density_alpha) +
-  geom_vline(xintercept = 0, linetype = "dashed", color = col_vline_true) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "black", linewidth = 0.8) +
   annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
-           hjust = 1.5, vjust = 1.5, color = "darkgreen", fontface = "bold") +
+           hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
   annotate("text", x = -Inf, y = Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
-           hjust = -0.5, vjust = 1.5, color = "darkred", fontface = "bold") +
+           hjust = -0.1, vjust = 1.5, color = "black", fontface = "bold") +
   labs(
     x = label_improvement_abs_bias,
     y = "Density"
@@ -296,13 +289,11 @@ p_improv_abs <- ggplot(IPRED_wide, aes(x = improvement_abs_bias)) +
   theme(
     panel.grid = element_blank()
   )
-
-print(p_improv_abs)
 ```
 
 # 2. First plot in the "Poster" section
 ```{r}
-#| fig-width: 4.0
+#| fig-width: 4.5
 #| fig-height: 3.5
 y_grid_fig2 <- pretty(IPRED_wide$improvement_abs_bias)
 x_grid_fig2 <- pretty(IPRED_wide$COV2_est)
@@ -313,16 +304,18 @@ p_abs_COV2_est_ETA <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_
   geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
-  geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
-  scale_color_gradientn(colors = grad_colors) +
-  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black") + 
-  annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
+  # Vertical dashed line showing true COV2 (drawn behind points)
+  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) + 
+  annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black") +
-  annotate("text", x = COV2_center, y = -Inf, label = "population",
+# Vertical dashed line showing value assumed in FFEM (drawn behind points)
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
+  annotate("text", x = COV2_center, y = -Inf, label = "in FFEM",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-  annotate("text", x = COV2_center, y = -Inf, label = "median",
+  annotate("text", x = COV2_center, y = -Inf, label = "assumed",
            color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
+  scale_color_gradientn(colors = grad_colors) +
   annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
            color = "black", vjust = -0.5, hjust = -0.1) +
   annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
@@ -336,13 +329,11 @@ p_abs_COV2_est_ETA <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_
     legend.direction = "horizontal",
     panel.grid = element_blank()
   )
-
-print(p_abs_COV2_est_ETA)
 ```
 
 # 2b. First plot in the "Poster" section (colored by TRUECOV1)
 ```{r}
-#| fig-width: 4.0
+#| fig-width: 4.5
 #| fig-height: 3.5
 p_abs_COV2_est_COV1 <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est, color = TRUECOV1)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
@@ -350,16 +341,18 @@ p_abs_COV2_est_COV1 <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2
   geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
-  geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
-  scale_color_gradientn(colors = grad_colors) +
-  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black") + 
-  annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
+  # Vertical dashed line showing true COV2 (drawn behind points)
+  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) + 
+  annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black") +
-  annotate("text", x = COV2_center, y = -Inf, label = "population",
+# Vertical dashed line showing value assumed in FFEM (drawn behind points)
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
+  annotate("text", x = COV2_center, y = -Inf, label = "in FFEM",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-  annotate("text", x = COV2_center, y = -Inf, label = "median",
+  annotate("text", x = COV2_center, y = -Inf, label = "assumed",
            color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
+  scale_color_gradientn(colors = grad_colors) +
   annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
            color = "black", vjust = -0.5, hjust = -0.1) +
   annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
@@ -373,14 +366,12 @@ p_abs_COV2_est_COV1 <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2
     legend.direction = "horizontal",
     panel.grid = element_blank()
   )
-
-print(p_abs_COV2_est_COV1)
 ```
 
 
 # 2c. First plot in the "Poster" section (colored by mathematical prediction groups)
 ```{r}
-#| fig-width: 5.0
+#| fig-width: 5.5
 #| fig-height: 4.0
 # Create plot comparing estimated missing covariate (COV2_est) vs improvement in absolute bias, colored by mathematical group
 p_abs_COV2_est_group <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est, color = group)) +
@@ -390,34 +381,36 @@ p_abs_COV2_est_group <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV
   geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
+# Vertical dashed line showing true COV2 (drawn behind points)
+  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) + 
+  annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true",
+           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+  # Vertical dashed line showing value assumed in FFEM (drawn behind points)
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
+  annotate("text", x = COV2_center, y = -Inf, label = "in FFEM",
+           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+  annotate("text", x = COV2_center, y = -Inf, label = "assumed",
+           color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
   geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
   scale_color_manual(
     values = c(
       # True is the largest (Upper lines)
-      "True >= FREM >= FEM" = fu_col$dark_blue,   # #004659 (primary upper line)
-      "True >= FEM >= FREM" = fu_col$blue,        # #00A4D1 (opposite upper line)
+      "True >= FREM >= FFEM" = fu_col$dark_blue,   # #004659 (primary upper line)
+      "True >= FFEM >= FREM" = fu_col$blue,        # #00A4D1 (opposite upper line)
       
       # True is in the middle (In-between transition)
-      "FREM >= True >= FEM" = fu_col$orange,      # #E57050 (in-between scatter)
-      "FEM >= True >= FREM" = fu_col$light_green,       # #86B0A0 (opposite in-between)
+      "FREM >= True >= FFEM" = fu_col$orange,      # #E57050 (in-between scatter)
+      "FFEM >= True >= FREM" = fu_col$light_green, # #86B0A0 (opposite in-between)
       
       # True is the smallest (Lower symmetrical lines)
-      "FREM >= FEM >= True" = fu_col$red,         # #813353 (primary lower symmetrical line)
-      "FEM >= FREM >= True" = fu_col$dark_green   # #58756A (opposite lower line)
+      "FREM >= FFEM >= True" = fu_col$red,         # #813353 (primary lower symmetrical line)
+      "FFEM >= FREM >= True" = fu_col$dark_green   # #58756A (opposite lower line)
     ),
     drop = FALSE,
     na.value = "gray60"
   ) +
   guides(color = guide_legend(ncol = 2, byrow = FALSE, override.aes = list(shape = 16, size = 3))) +
-  geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black") + 
-  annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
-           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black") +
-  annotate("text", x = COV2_center, y = -Inf, label = "population",
-           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-  annotate("text", x = COV2_center, y = -Inf, label = "median",
-           color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
-  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
+    annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
            color = "black", vjust = -0.5, hjust = -0.1) +
   annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
            hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
@@ -432,26 +425,21 @@ p_abs_COV2_est_group <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV
     legend.text = element_text(size = 8),
     panel.grid = element_blank()
   )
-
-# Display plot
-print(p_abs_COV2_est_group)
 ```
 
 # 2d. Combined Figure 2 (2b as A, 2a as B, 2c as C using patchwork)
 ```{r}
-#| fig-width: 12.0
+#| fig-width: 13.0
 #| fig-height: 4.5
 p_fig2_combined <- (p_abs_COV2_est_COV1 | p_abs_COV2_est_ETA | p_abs_COV2_est_group) +
   plot_annotation(
     tag_levels = 'A'
   )
-
-print(p_fig2_combined)
 ```
 
 # 2e. First plot in the "Poster" section (a posteriori scenarios only: colored by DV - IPRED)
 ```{r}
-#| fig-width: 4.0
+#| fig-width: 4.5
 #| fig-height: 3.5
 if (params$conc_av > 0) {
   y_grid_fig2 <- pretty(IPRED_wide$improvement_abs_bias)
@@ -463,16 +451,18 @@ if (params$conc_av > 0) {
     geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
     geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
     geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) +
-    geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
-    scale_color_gradientn(colors = grad_colors) +
-    geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black") +
-    annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "simulated",
+    # Vertical dashed line showing true COV2 (drawn behind points)
+    geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) +
+    annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true",
              color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-    geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black") +
-    annotate("text", x = COV2_center, y = -Inf, label = "population",
+# Vertical dashed line showing value assumed in FFEM (drawn behind points)
+    geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
+    annotate("text", x = COV2_center, y = -Inf, label = "in FFEM",
              color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-    annotate("text", x = COV2_center, y = -Inf, label = "median",
+    annotate("text", x = COV2_center, y = -Inf, label = "assumed",
              color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
+    scale_color_gradientn(colors = grad_colors) +
     annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
              color = "black", vjust = -0.5, hjust = -0.1) +
     annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
@@ -486,8 +476,6 @@ if (params$conc_av > 0) {
       legend.direction = "horizontal",
       panel.grid = element_blank()
     )
-
-  print(p_abs_COV2_est_res)
 }
 ```
 
@@ -525,8 +513,6 @@ p_abs_poster <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value,
     legend.direction = "horizontal",
     panel.grid = element_blank()
   )
-
-print(p_abs_poster)
 ```
 
 # 3b. Second plot in the "Poster" section (a posteriori scenarios only: colored by DV - IPRED)
@@ -563,8 +549,6 @@ if (params$conc_av > 0) {
       legend.direction = "horizontal",
       panel.grid = element_blank()
     )
-
-  print(p_abs_poster_res)
 }
 ```
 
@@ -585,25 +569,46 @@ tvcl_val <- median(cl_true$value, na.rm = TRUE)
 p_cl_overlay <- ggplot(cl_combined, aes(x = value, fill = type, color = type)) +
   geom_density(alpha = 0.3, linewidth = 0.8) +
 
-  geom_vline(xintercept = CL_median, linetype = "dashed", color = "black", linewidth = 1) +
-  annotate("text", x = CL_median, y = Inf, label = "Typical population\nTVCL",
-           color = "black", angle = 90, vjust = -0.3, hjust = 1.1, fontface = "bold", lineheight = 0.9) +
+  geom_vline(xintercept = CL_median, linetype = "dashed", color = "black", linewidth = 0.8) +
+  annotate("text", x = CL_median, y = Inf, label = "TVCL of\ntypical population",
+           color = "black", angle = 90, vjust = -0.3, hjust = 1.1, lineheight = 0.9) +
 
-  geom_vline(xintercept = tvcl_val, linetype = "solid", color = "black", linewidth = 1) +
+  geom_vline(xintercept = tvcl_val, linetype = "dashed", color = "black", linewidth = 0.8) +
   annotate("text", x = tvcl_val, y = Inf, label = "True TVCL",
-           color = "black", angle = 90, vjust = -0.5, hjust = 1.1, fontface = "bold") +
+           color = "black", angle = 90, vjust = -0.5, hjust = 1.1) +
   scale_fill_manual(values = c("True" = col_true, "FREM" = col_frem, "FFEM" = col_fem)) +
   scale_color_manual(values = c("True" = col_true, "FREM" = col_frem, "FFEM" = col_fem)) +
   labs(
-    x = label_CL_individual,
+    x = "Estimated individual CL",
     y = "Density",
     fill = "",
     color = ""
   ) +
   theme_FU() +
   theme(legend.position = "bottom")
+```
 
-print(p_cl_overlay)
+# 4b. Combined Composite Figure (Panels A to F using patchwork)
+```{r}
+#| fig-width: 13.0
+#| fig-height: 8.0
+
+# Combine panels into a 2x3 composite layout:
+# Top row (A, B, C):
+#   - Panel A: COV2 density distribution (Figure 0)
+#   - Panel B: Overlaid CL distribution (Figure 4)
+#   - Panel C: Improvement distribution with absolute bias (Figure 1)
+# Bottom row (D, E, F):
+#   - Panel D: COV2 vs Improvement colored by TRUECOV1 (Figure 2b)
+#   - Panel E: COV2 vs Improvement colored by CONDETA1 (Figure 2)
+#   - Panel F: COV2 vs Improvement colored by IPRED group (Figure 2c)
+p_composite <- (p_cov2_density | p_cl_overlay | p_improv_abs) /
+               (p_abs_COV2_est_COV1 | p_abs_COV2_est_ETA | p_abs_COV2_est_group) +
+  plot_annotation(
+    tag_levels = 'A'
+  )
+
+print(p_composite)
 ```
 
 # 5. Profile for Classical Individual (2000 simulations, a priori conc_av == 0)
