@@ -211,11 +211,10 @@ IPRED_summary <- IPRED_wide |>
   )
 ```
 
-# 0. Density distribution of estimated COV2
 ```{r}
-#| fig-width: 6.0
-#| fig-height: 3.5
-
+# -------------------------------------------------------------------------
+# 0. DENSITY DISTRIBUTION OF ESTIMATED COV2 (FIGURE 0)
+# -------------------------------------------------------------------------
 # Calculate the true COV2 value based on scenario parameters:
 # - COV2_center: population median (or mean for normal distribution)
 # - COV2_spread: standard deviation (for normal) or CV% (for log-normal)
@@ -265,10 +264,10 @@ p_cov2_density <- ggplot(IPRED_wide, aes(x = COV2_est)) +
   )
 ```
 
-# 1. Improvement distribution with absolute bias
 ```{r}
-#| fig-width: 5.5
-#| fig-height: 3.5
+# -------------------------------------------------------------------------
+# 1. IMPROVEMENT DISTRIBUTION WITH ABSOLUTE BIAS (FIGURE 1)
+# -------------------------------------------------------------------------
 x_grid_fig1 <- pretty(IPRED_wide$improvement_abs_bias)
 
 p_improv_abs <- ggplot(IPRED_wide, aes(x = improvement_abs_bias)) +
@@ -291,30 +290,29 @@ p_improv_abs <- ggplot(IPRED_wide, aes(x = improvement_abs_bias)) +
   )
 ```
 
-# 2. First plot in the "Poster" section
 ```{r}
-#| fig-width: 4.5
-#| fig-height: 3.5
+# -------------------------------------------------------------------------
+# 2. SCATTER PLOTS: COV2 vs IMPROVEMENT (FIGURES 2, 2b, 2c)
+# -------------------------------------------------------------------------
 y_grid_fig2 <- pretty(IPRED_wide$improvement_abs_bias)
 x_grid_fig2 <- pretty(IPRED_wide$COV2_est)
 
+# Colored by CONDETA1 (Figure 2)
 p_abs_COV2_est_ETA <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est, color = CONDETA1)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
   geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
-  # Vertical dashed line showing true COV2 (drawn behind points)
   geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) + 
   annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-# Vertical dashed line showing value assumed in FFEM (drawn behind points)
-  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) + 
   annotate("text", x = COV2_center, y = -Inf, label = "in FFEM",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
   annotate("text", x = COV2_center, y = -Inf, label = "assumed",
            color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
-geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
+  geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
   scale_color_gradientn(colors = grad_colors) +
   annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
            color = "black", vjust = -0.5, hjust = -0.1) +
@@ -322,36 +320,30 @@ geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_al
            hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
   annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
            hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
-  labs(x = label_COV2_est, y = label_improvement_abs_bias, color = label_CONDETA1 ) +
+  labs(x = label_COV2_est, y = label_improvement_abs_bias, color = label_CONDETA1) +
   theme_FU() + 
   theme(
     legend.position = "bottom",
     legend.direction = "horizontal",
     panel.grid = element_blank()
   )
-```
 
-# 2b. First plot in the "Poster" section (colored by TRUECOV1)
-```{r}
-#| fig-width: 4.5
-#| fig-height: 3.5
+# Colored by TRUECOV1 (Figure 2b)
 p_abs_COV2_est_COV1 <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est, color = TRUECOV1)) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
   geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
-  # Vertical dashed line showing true COV2 (drawn behind points)
   geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) + 
   annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-# Vertical dashed line showing value assumed in FFEM (drawn behind points)
-  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) + 
   annotate("text", x = COV2_center, y = -Inf, label = "in FFEM",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
   annotate("text", x = COV2_center, y = -Inf, label = "assumed",
            color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
-geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
+  geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
   scale_color_gradientn(colors = grad_colors) +
   annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
            color = "black", vjust = -0.5, hjust = -0.1) +
@@ -366,27 +358,18 @@ geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_al
     legend.direction = "horizontal",
     panel.grid = element_blank()
   )
-```
 
-
-# 2c. First plot in the "Poster" section (colored by mathematical prediction groups)
-```{r}
-#| fig-width: 5.5
-#| fig-height: 4.0
-# Create plot comparing estimated missing covariate (COV2_est) vs improvement in absolute bias, colored by mathematical group
+# Colored by mathematical groups (Figure 2c)
 p_abs_COV2_est_group <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est, color = group)) +
-  # Background shading for positive (green) and negative (red) improvement regions
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
   annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
   geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
   geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) + 
-# Vertical dashed line showing true COV2 (drawn behind points)
   geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) + 
   annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-  # Vertical dashed line showing value assumed in FFEM (drawn behind points)
-  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
+  geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) + 
   annotate("text", x = COV2_center, y = -Inf, label = "in FFEM",
            color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
   annotate("text", x = COV2_center, y = -Inf, label = "assumed",
@@ -394,23 +377,18 @@ p_abs_COV2_est_group <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV
   geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
   scale_color_manual(
     values = c(
-      # True is the largest (Upper lines)
-      "True >= FREM >= FFEM" = fu_col$dark_blue,   # #004659 (primary upper line)
-      "True >= FFEM >= FREM" = fu_col$blue,        # #00A4D1 (opposite upper line)
-      
-      # True is in the middle (In-between transition)
-      "FREM >= True >= FFEM" = fu_col$orange,      # #E57050 (in-between scatter)
-      "FFEM >= True >= FREM" = fu_col$light_green, # #86B0A0 (opposite in-between)
-      
-      # True is the smallest (Lower symmetrical lines)
-      "FREM >= FFEM >= True" = fu_col$red,         # #813353 (primary lower symmetrical line)
-      "FFEM >= FREM >= True" = fu_col$dark_green   # #58756A (opposite lower line)
+      "True >= FREM >= FFEM" = fu_col$dark_blue,
+      "True >= FFEM >= FREM" = fu_col$blue,
+      "FREM >= True >= FFEM" = fu_col$orange,
+      "FFEM >= True >= FREM" = fu_col$light_green,
+      "FREM >= FFEM >= True" = fu_col$red,
+      "FFEM >= FREM >= True" = fu_col$dark_green
     ),
     drop = FALSE,
     na.value = "gray60"
   ) +
   guides(color = guide_legend(ncol = 2, byrow = FALSE, override.aes = list(shape = 16, size = 3))) +
-    annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
+  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
            color = "black", vjust = -0.5, hjust = -0.1) +
   annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
            hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
@@ -427,136 +405,10 @@ p_abs_COV2_est_group <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV
   )
 ```
 
-# 2d. Combined Figure 2 (2b as A, 2a as B, 2c as C using patchwork)
 ```{r}
-#| fig-width: 13.0
-#| fig-height: 4.5
-p_fig2_combined <- (p_abs_COV2_est_COV1 | p_abs_COV2_est_ETA | p_abs_COV2_est_group) +
-  plot_annotation(
-    tag_levels = 'A'
-  )
-```
-
-# 2e. First plot in the "Poster" section (a posteriori scenarios only: colored by DV - IPRED)
-```{r}
-#| fig-width: 4.5
-#| fig-height: 3.5
-if (params$conc_av > 0) {
-  y_grid_fig2 <- pretty(IPRED_wide$improvement_abs_bias)
-  x_grid_fig2 <- pretty(IPRED_wide$COV2_est)
-
-  p_abs_COV2_est_res <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = COV2_est, color = DV_TRUEIPRED)) +
-    annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
-    annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
-    geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
-    geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
-    geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) +
-    # Vertical dashed line showing true COV2 (drawn behind points)
-    geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) +
-    annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true",
-             color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-# Vertical dashed line showing value assumed in FFEM (drawn behind points)
-    geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
-    annotate("text", x = COV2_center, y = -Inf, label = "in FFEM",
-             color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-    annotate("text", x = COV2_center, y = -Inf, label = "assumed",
-             color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
-geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
-    scale_color_gradientn(colors = grad_colors) +
-    annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
-             color = "black", vjust = -0.5, hjust = -0.1) +
-    annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
-             hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
-    annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
-             hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
-    labs(x = label_COV2_est, y = label_improvement_abs_bias, color = label_DV_TRUEIPRED) +
-    theme_FU() +
-    theme(
-      legend.position = "bottom",
-      legend.direction = "horizontal",
-      panel.grid = element_blank()
-    )
-}
-```
-
-
-# 3. Second plot in the "Poster" section
-```{r}
-#| fig-width: 4.0
-#| fig-height: 3.5
-y_grid_fig3 <- pretty(IPRED_wide$improvement_abs_bias)
-x_grid_fig3 <- pretty(IPRED_wide$true_value)
-
-p_abs_poster <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value, color = TRUECOV1)) +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
-  annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
-  geom_hline(yintercept = y_grid_fig3, color = col_grid_major, linewidth = 0.3) +
-  geom_vline(xintercept = x_grid_fig3, color = col_grid_major, linewidth = 0.3) +
-  geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) +
-  geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
-  scale_color_gradientn(colors = grad_colors) +
-  geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = "black") +
-  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "simulated",
-           color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-  annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "median",
-           color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
-  annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
-           color = "black", vjust = -0.5, hjust = -0.1) +
-  annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
-           hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
-  annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
-           hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
-  labs(x = label_true_value, y = label_improvement_abs_bias, color = label_TRUECOV1) +
-  theme_FU() +
-  theme(
-    legend.position = "bottom",
-    legend.direction = "horizontal",
-    panel.grid = element_blank()
-  )
-```
-
-# 3b. Second plot in the "Poster" section (a posteriori scenarios only: colored by DV - IPRED)
-```{r}
-#| fig-width: 4.0
-#| fig-height: 3.5
-if (params$conc_av > 0) {
-  y_grid_fig3 <- pretty(IPRED_wide$improvement_abs_bias)
-  x_grid_fig3 <- pretty(IPRED_wide$true_value)
-
-  p_abs_poster_res <- ggplot(IPRED_wide, aes(y = improvement_abs_bias, x = true_value, color = DV_TRUEIPRED)) +
-    annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
-    annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
-    geom_hline(yintercept = y_grid_fig3, color = col_grid_major, linewidth = 0.3) +
-    geom_vline(xintercept = x_grid_fig3, color = col_grid_major, linewidth = 0.3) +
-    geom_hline(yintercept = IPRED_summary$median_improvement_abs_bias, color = "black", linewidth = 1) +
-    geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
-    scale_color_gradientn(colors = grad_colors) +
-    geom_vline(xintercept = IPRED_summary$true_value_median, linetype = "dashed", color = "black") +
-    annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "simulated",
-             color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
-    annotate("text", x = IPRED_summary$true_value_median, y = -Inf, label = "median",
-             color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
-    annotate("text", x = -Inf, y = IPRED_summary$median_improvement_abs_bias, label = "median",
-             color = "black", vjust = -0.5, hjust = -0.1) +
-    annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary$prop_pos_abs_bias, 1), "%"),
-             hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
-    annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary$prop_pos_abs_bias, 1), "%"),
-             hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
-    labs(x = label_true_value, y = label_improvement_abs_bias, color = label_DV_TRUEIPRED) +
-    theme_FU() +
-    theme(
-      legend.position = "bottom",
-      legend.direction = "horizontal",
-      panel.grid = element_blank()
-    )
-}
-```
-
-# 4. Estimated CL distribution (Overlaid FREM, FEM, and TRUECL)
-```{r}
-#| fig-width: 5.5
-#| fig-height: 3.5
-# Prepare combined dataframe for overlaid CL distributions
+# -------------------------------------------------------------------------
+# 4. ESTIMATED CL DISTRIBUTION (FIGURE 4)
+# -------------------------------------------------------------------------
 cl_frem <- CL |> filter(model_type == "FREM") |> select(ID, value) |> mutate(type = "FREM")
 cl_ffem <- CL |> filter(model_type == "FEM")  |> select(ID, value) |> mutate(type = "FFEM")
 cl_true <- CL |> filter(model_type == "FREM") |> select(ID, value = true_value) |> mutate(type = "True")
@@ -568,11 +420,9 @@ tvcl_val <- median(cl_true$value, na.rm = TRUE)
 
 p_cl_overlay <- ggplot(cl_combined, aes(x = value, fill = type, color = type)) +
   geom_density(alpha = 0.3, linewidth = 0.8) +
-
   geom_vline(xintercept = CL_median, linetype = "dashed", color = "black", linewidth = 0.8) +
   annotate("text", x = CL_median, y = Inf, label = "TVCL of\ntypical population",
            color = "black", angle = 90, vjust = -0.3, hjust = 1.1, lineheight = 0.9) +
-
   geom_vline(xintercept = tvcl_val, linetype = "dashed", color = "black", linewidth = 0.8) +
   annotate("text", x = tvcl_val, y = Inf, label = "True TVCL",
            color = "black", angle = 90, vjust = -0.5, hjust = 1.1) +
@@ -588,12 +438,13 @@ p_cl_overlay <- ggplot(cl_combined, aes(x = value, fill = type, color = type)) +
   theme(legend.position = "bottom")
 ```
 
-# 4b. Combined Composite Figure (Panels A to F using patchwork)
 ```{r}
 #| fig-width: 13.0
 #| fig-height: 8.0
 
-# Combine panels into a 2x3 composite layout:
+# -------------------------------------------------------------------------
+# COMPOSITE 6-PANEL FIGURE (PANELS A TO F)
+# -------------------------------------------------------------------------
 # Top row (A, B, C):
 #   - Panel A: COV2 density distribution (Figure 0)
 #   - Panel B: Overlaid CL distribution (Figure 4)
@@ -609,375 +460,4 @@ p_composite <- (p_cov2_density | p_cl_overlay | p_improv_abs) /
   )
 
 print(p_composite)
-```
-
-# 5. Profile for Classical Individual (2000 simulations, a priori conc_av == 0)
-```{r}
-#| fig-width: 6.5
-#| fig-height: 3.5
-if (params$conc_av == 0) {
-  # 1) Select classical patient using strict priority: COV1 median > CL median > V median
-  patient_summaries <- FREM |> 
-    filter(FREMTYPE == 0, EVID == 0) |> 
-    select(ID, TRUECOV1, TRUECL, TRUEV) |> 
-    distinct()
-  
-# Calculate medians and standard deviations across population for normalization
-  med_cov1 <- median(patient_summaries$TRUECOV1, na.rm = TRUE)
-  med_cl   <- median(patient_summaries$TRUECL, na.rm = TRUE)
-  med_v    <- median(patient_summaries$TRUEV, na.rm = TRUE)
-  
-  sd_cov1  <- sd(patient_summaries$TRUECOV1, na.rm = TRUE)
-  sd_cl    <- sd(patient_summaries$TRUECL, na.rm = TRUE)
-  sd_v     <- sd(patient_summaries$TRUEV, na.rm = TRUE)
-  if (is.na(sd_cov1) || sd_cov1 == 0) sd_cov1 <- 1
-  if (is.na(sd_cl)   || sd_cl == 0)   sd_cl   <- 1
-  if (is.na(sd_v)    || sd_v == 0)    sd_v    <- 1
-  
-# Strict hierarchical priority: Covariate 1 first, then Clearance, then Volume
-  patient_summaries <- patient_summaries |> 
-    mutate(
-      diff_cov1 = abs(TRUECOV1 - med_cov1) / sd_cov1,
-      diff_cl   = abs(TRUECL - med_cl) / sd_cl,
-      diff_v    = abs(TRUEV - med_v) / sd_v,
-      hierarchical_dist = 100 * diff_cov1 + 10 * diff_cl + diff_v
-    )
-  
-  classical_patient <- patient_summaries |> 
-        arrange(hierarchical_dist) |> 
-    slice(1)
-  
-  classical_id      <- classical_patient$ID
-  classical_cov1    <- classical_patient$TRUECOV1
-  classical_true_cl <- classical_patient$TRUECL
-  classical_true_v  <- classical_patient$TRUEV
-  
-  # 2) Load variance-covariance bundle and compiled rxode2 model
-  varcov_bundle <- readRDS(here("artifacts", "varcov", paste0(scenario_no, "_", design_no, "_varcov_bundle.rds")))
-  compiled_mod  <- rxode2::rxode2(mod_no_IIV)
-  
-  cov1_center <- varcov_bundle$frem_means[["COV1"]]
-  mean_shift  <- as.numeric(classical_cov1 - cov1_center)
-  
-  n_sim <- 2000L
-  time_grid <- seq(0, 24, by = 0.5)
-  
-  # Simulation helper function
-  simulate_classical_profile <- function(model_label, bundle_object) {
-    base_mean <- if (model_label == "FREM") {
-      varcov_bundle$frem_means[c("CL", "VC")]
-    } else {
-      bundle_object$conditional_mean[c("CL", "VC")]
-    }
-    
-    cov1_slope <- bundle_object$coefficients[c("CL", "VC"), "COV1"]
-    conditional_cov <- bundle_object$conditional_cov[c("CL", "VC"), c("CL", "VC")]
-    
-    cl_mean <- as.numeric(base_mean["CL"]) + as.numeric(cov1_slope["CL"]) * mean_shift
-    vc_mean <- as.numeric(base_mean["VC"]) + as.numeric(cov1_slope["VC"]) * mean_shift
-    
-    # Draw 2000 ETAs using MASS::mvrnorm directly without loading MASS at header
-    set.seed(123)
-    zero_etas <- MASS::mvrnorm(n = n_sim, mu = c(0, 0), Sigma = conditional_cov)
-    cl_eta_final <- cl_mean + zero_etas[, 1]
-    vc_eta_final <- vc_mean + zero_etas[, 2]
-    
-    sim_input_fast <- data.frame(
-      id = seq_len(n_sim),
-      ICL = if (PK_dist == "lognorm") CL_median * exp(cl_eta_final) else cl_eta_final,
-      IV  = if (PK_dist == "lognorm") VC_median * exp(vc_eta_final) else vc_eta_final
-    )
-    
-    dose_ev <- data.frame(id = sim_input_fast$id, time = 0, amt = dose_amt, cmt = 1, evid = 1)
-    obs_evs <- expand.grid(id = sim_input_fast$id, time = time_grid, amt = 0, cmt = 1, evid = 0)
-    ev_tab  <- bind_rows(dose_ev, obs_evs) |> arrange(id, time)
-    
-    rxode2::setRxThreads(threads = 1)
-    sim_output <- rxode2::rxSolve(
-      compiled_mod,
-      ev_tab,
-      iCov = sim_input_fast,
-      covsInterpolation = "linear",
-      addCov = FALSE,
-      returnType = "data.frame"
-    )
-    
-    summary_by_time <- sim_output |> 
-      group_by(time) |> 
-      summarise(
-        mid   = median(c1, na.rm = TRUE),
-        lower = quantile(c1, probs = 0.05, na.rm = TRUE),
-        upper = quantile(c1, probs = 0.95, na.rm = TRUE),
-        .groups = "drop"
-      ) |> 
-      mutate(type = model_label)
-    
-    return(summary_by_time)
-  }
-  
-  frem_sims <- simulate_classical_profile("FREM", varcov_bundle$red_FREM)
-  fem_sims  <- simulate_classical_profile("FFEM", varcov_bundle$FFEM)
-  
-  c_t_1_all <- bind_rows(frem_sims, fem_sims) |> 
-    mutate(type = factor(type, levels = c("FREM", "FFEM")))
-  
-  # True profile simulation for the classical patient
-  true_input  <- data.frame(id = 1, ICL = classical_true_cl, IV = classical_true_v)
-  true_ev_tab <- bind_rows(
-    data.frame(id = 1, time = 0, amt = dose_amt, cmt = 1, evid = 1),
-    data.frame(id = 1, time = time_grid, amt = 0, cmt = 1, evid = 0)
-  ) |> arrange(id, time)
-  
-  true_output <- rxode2::rxSolve(
-    compiled_mod,
-    true_ev_tab,
-    iCov = true_input,
-    covsInterpolation = "linear",
-    addCov = FALSE,
-    returnType = "data.frame"
-  )
-  
-  c_t_1 <- true_output |> 
-    select(time, c1) |> 
-    mutate(source = "TRUE")
-  
-# Extract predicted end-point values at t = 24h
-  pred_end_pts <- c_t_1_all |> 
-    filter(time <= 24) |> 
-    group_by(type) |> 
-    filter(time == max(time)) |> 
-    ungroup()
-  
-  true_end_pt <- c_t_1 |> 
-    filter(source == "TRUE", time <= 24) |> 
-    filter(time == max(time)) |> 
-    select(-source)
-  
-  # Create ggplot with 2 side-by-side columns
-  p1 <- ggplot(c_t_1_all |> filter(time <= 24),
-              aes(x = time, y = mid, colour = type)) +
-    labs(
-x = "Time [h]",
-         y = "Concentration [mg/L]",
-         colour = "Model type"
-) +
-    scale_color_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
-    theme_bw() +
-    xlim(c(0, 24)) +
-    ylim(c(0, NA)) +
-    facet_wrap(~type, ncol = 2) +
-# Simulated 90% uncertainty band
-    geom_ribbon(aes(x = time, ymin = lower, ymax = upper, fill = type), 
-                na.rm = TRUE, alpha = 0.2) +
-# Model median predicted profile
-    geom_line(linewidth = 1) +
-    scale_fill_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
-    theme(legend.position = "none") +
-# True profile line (solid black line)
-    geom_line(data = c_t_1 |> filter(source == "TRUE", time <= 24) |> select(-source),
-              aes(x = time, y = c1), color = "black", linewidth = 1)
-
-  # Print population medians and selected individual characteristics as text before plot appearance
-  cat("Population Medians:\n",
-      "  - Median COV1: ", round(med_cov1, 3), "\n",
-      "  - Median True CL: ", round(med_cl, 3), "\n",
-      "  - Median True V: ", round(med_v, 3), "\n\n",
-      "Selected Classical Individual (ID: ", classical_id, "):\n",
-      "  - COV1: ", round(classical_cov1, 3), "\n",
-      "  - True CL: ", round(classical_true_cl, 3), "\n",
-      "  - True V: ", round(classical_true_v, 3), "\n\n",
-      sep = "")
-
-  print(p1)
-}
-```
-
-# 6. Profiles for Representative Individuals (a posteriori conc_av > 0)
-```{r}
-#| fig-width: 6.5
-#| fig-height: 3.5
-if (params$conc_av > 0) {
-  # 1) Calculate population medians and standard deviations for TRUECOV1, TRUECL, TRUEV
-  patient_summaries <- FREM |> 
-    filter(FREMTYPE == 0, EVID == 0) |> 
-    select(ID, TRUECOV1, TRUECL, TRUEV) |> 
-    distinct()
-  
-  med_cov1 <- median(patient_summaries$TRUECOV1, na.rm = TRUE)
-  med_cl   <- median(patient_summaries$TRUECL, na.rm = TRUE)
-  med_v    <- median(patient_summaries$TRUEV, na.rm = TRUE)
-  
-  sd_cov1  <- sd(patient_summaries$TRUECOV1, na.rm = TRUE)
-  sd_cl    <- sd(patient_summaries$TRUECL, na.rm = TRUE)
-  sd_v     <- sd(patient_summaries$TRUEV, na.rm = TRUE)
-  if (is.na(sd_cov1) || sd_cov1 == 0) sd_cov1 <- 1
-  if (is.na(sd_cl)   || sd_cl == 0)   sd_cl   <- 1
-  if (is.na(sd_v)    || sd_v == 0)    sd_v    <- 1
-  
-  # Calculate normalized differences with strict priority: COV1 > CL > V
-  patient_summaries <- patient_summaries |> 
-    mutate(
-      diff_cov1 = abs(TRUECOV1 - med_cov1) / sd_cov1,
-      diff_cl   = abs(TRUECL - med_cl) / sd_cl,
-      diff_v    = abs(TRUEV - med_v) / sd_v,
-      hierarchical_dist = 100 * diff_cov1 + 10 * diff_cl + diff_v
-    )
-  
-  # 2) Calculate observation deviation from true individual prediction (DV - TRUEIPRED)
-  obs_noise <- FREM |> 
-    filter(MDV == 0, EVID == 0, FREMTYPE == 0) |> 
-    group_by(ID) |> 
-    summarise(dv_noise = mean(DV - TRUEIPRED, na.rm = TRUE), .groups = "drop")
-  
-  patient_summaries <- patient_summaries |> 
-    left_join(obs_noise, by = "ID")
-  
-  # Filter top candidates prioritizing COV1, then CL, then V
-  candidates <- patient_summaries |> 
-    arrange(diff_cov1) |> 
-    head(200) |> 
-    arrange(diff_cl) |> 
-    head(60) |> 
-    arrange(diff_v)
-  
-  # 3) Select the 3 representative RUV cases:
-  # Case 1: Zero / minimal deviation from individual prediction (DV ≈ TRUEIPRED)
-  case_zero <- candidates |> 
-    arrange(abs(dv_noise)) |> 
-    slice(1) |> 
-    mutate(case_title = "Case 1: Minimal / Zero Observation Noise (DV ≈ TRUEIPRED)")
-  
-  # Case 2: Negative deviation (DV < TRUEIPRED)
-  case_neg <- candidates |> 
-    filter(dv_noise < 0) |> 
-    arrange(dv_noise) |> 
-    slice(1) |> 
-    mutate(case_title = "Case 2: Negative Observation Noise (DV < TRUEIPRED)")
-  
-  # Case 3: Positive deviation (DV > TRUEIPRED)
-  case_pos <- candidates |> 
-    filter(dv_noise > 0) |> 
-    arrange(desc(dv_noise)) |> 
-    slice(1) |> 
-    mutate(case_title = "Case 3: Positive Observation Noise (DV > TRUEIPRED)")
-  
-  selected_cases <- bind_rows(case_zero, case_neg, case_pos) |> 
-    distinct(ID, .keep_all = TRUE)
-  
-  # 4) Setup compiled rxode2 model
-  compiled_mod <- rxode2::rxode2(mod_no_IIV)
-  rxode2::setRxThreads(threads = 1)
-  
-  # Print population medians once before displaying individual case plots
-  cat("Population Medians:\n",
-      "  - Median COV1: ", round(med_cov1, 3), "\n",
-      "  - Median True CL: ", round(med_cl, 3), "\n",
-      "  - Median True V: ", round(med_v, 3), "\n\n",
-      sep = "")
-
-  # 5) Simulate and plot each representative case
-  for (i in seq_len(nrow(selected_cases))) {
-    cur_patient <- selected_cases[i, ]
-    cur_id      <- cur_patient$ID
-    
-    frem_indiv <- FREM |> filter(ID == cur_id)
-    fem_indiv  <- FEM  |> filter(ID == cur_id)
-    
-    frem_cl <- unique(frem_indiv$CL)
-    frem_v  <- unique(frem_indiv$V)
-    
-    fem_cl  <- unique(fem_indiv$CL)
-    fem_v   <- unique(fem_indiv$V)
-    
-    true_cl <- cur_patient$TRUECL
-    true_v  <- cur_patient$TRUEV
-    
-    # Observed concentrations (MDV == 0)
-    classical_obs <- frem_indiv |> 
-      filter(MDV == 0, EVID == 0, FREMTYPE == 0) |> 
-      select(TIME, DV)
-    
-    # Time window: plot up to 24 hours after the last observed concentration
-    last_obs_time  <- max(classical_obs$TIME, na.rm = TRUE)
-    next_pred_time <- round(last_obs_time / 24) * 24 + 24
-    
-    # Event table up to next predicted timing
-    dose_ev <- frem_indiv |> 
-      filter(EVID == 1, TIME < next_pred_time) |> 
-      transmute(id = 1, time = TIME, amt = AMT, cmt = 1, evid = 1)
-    
-    time_grid <- seq(0, next_pred_time, by = 0.2)
-    obs_evs   <- data.frame(id = 1, time = time_grid, amt = 0, cmt = 1, evid = 0)
-    ev_tab    <- bind_rows(dose_ev, obs_evs) |> arrange(id, time)
-    
-    # Simulate FREM predicted profile
-    frem_sim <- rxode2::rxSolve(
-      compiled_mod,
-      ev_tab,
-      iCov = data.frame(id = 1, ICL = frem_cl, IV = frem_v),
-      covsInterpolation = "linear",
-      addCov = FALSE,
-      returnType = "data.frame"
-    ) |> 
-      select(time, c1) |> 
-      mutate(type = "FREM")
-    
-    # Simulate FEM predicted profile
-    fem_sim <- rxode2::rxSolve(
-      compiled_mod,
-      ev_tab,
-      iCov = data.frame(id = 1, ICL = fem_cl, IV = fem_v),
-      covsInterpolation = "linear",
-      addCov = FALSE,
-      returnType = "data.frame"
-    ) |> 
-      select(time, c1) |> 
-      mutate(type = "FFEM")
-    
-    c_t_pred <- bind_rows(frem_sim, fem_sim) |> 
-      mutate(type = factor(type, levels = c("FREM", "FFEM")))
-    
-    # Simulate TRUE profile
-    true_sim <- rxode2::rxSolve(
-      compiled_mod,
-      ev_tab,
-      iCov = data.frame(id = 1, ICL = true_cl, IV = true_v),
-      covsInterpolation = "linear",
-      addCov = FALSE,
-      returnType = "data.frame"
-    ) |> 
-      select(time, c1)
-    
-    # Create side-by-side faceted plot without title or subtitle
-    p_case <- ggplot(c_t_pred, aes(x = time, y = c1, colour = type)) +
-      labs(
-        x = "Time [h]",
-        y = "Concentration [mg/L]",
-        colour = "Model type"
-      ) +
-      scale_color_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
-      theme_bw() +
-      xlim(c(0, next_pred_time)) +
-      ylim(c(0, NA)) +
-      facet_wrap(~type, ncol = 2) +
-      # Model predicted profile (colored line)
-      geom_line(linewidth = 1) +
-      theme(legend.position = "none") +
-      # True profile (solid black line)
-      geom_line(data = true_sim, aes(x = time, y = c1), color = "black", linewidth = 1) +
-      # Available concentration observations (marked with black X)
-      geom_point(data = classical_obs, aes(x = TIME, y = DV), shape = 4, color = "black", size = 3, stroke = 1.5)
-    
-    # Print individual information as text before displaying the plot
-    cat(cur_patient$case_title, "\n",
-        "  - ID: ", cur_id, "\n",
-        "  - COV1: ", round(cur_patient$TRUECOV1, 3), "\n",
-        "  - True CL: ", round(cur_patient$TRUECL, 3), "\n",
-        "  - True V: ", round(cur_patient$TRUEV, 3), "\n",
-        "  - DV noise (DV - TRUEIPRED): ", round(cur_patient$dv_noise, 3), "\n\n",
-        sep = "")
-
-    print(p_case)
-  }
-}
 ```

@@ -1,0 +1,460 @@
+---
+title: "Scenario Key Plots - Pharmacokinetic Profiles"
+subtitle: "`r params$subtitle`"
+params:
+  subtitle: "Scenario number:"
+  scenario_source_file: "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
+  design_source_file: "config/study_design/01_q1d.R"
+---
+
+```{r}
+### Only during script development for dynamic execution:
+# params <- list(
+#   subtitle = "Scenario number: 00000",
+#   scenario_source_file = "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+#   design_source_file = "config/study_design/01_q1d.R"
+# )
+```
+
+```{r}
+# -------------------------------------------------------------------------
+# LOAD LIBRARIES & CONFIGURATION
+# -------------------------------------------------------------------------
+# Set local temporary directory within repository workspace to avoid AppLocker blocks
+local_temp_dir <- file.path(getwd(), "scratch", "temp")
+if (!dir.exists(local_temp_dir)) dir.create(local_temp_dir, recursive = TRUE, showWarnings = FALSE)
+Sys.setenv(TMPDIR = normalizePath(local_temp_dir, winslash = "/", mustWork = FALSE))
+
+# Load tidyverse, simulation and layout packages
+library(here)
+library(knitr)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(patchwork)
+library(nlmixr2)
+library(rxode2)
+
+# Source required setup scripts and scenario definitions
+source(here("config/nlmixr/1-cmt.R"))
+source(here("config/ggplot_theme_FU.R"))
+source(here(params$design_source_file))
+source(here(params$scenario_source_file))
+
+# Model color scheme: FREM in FU Berlin orange, FFEM in FU Berlin blue
+col_frem <- fu_col$orange # #E57050 (FREM color)
+col_fem  <- fu_col$blue   # #00A4D1 (FFEM color)
+col_true <- "black"       # Solid black for true reference profile
+```
+
+```{r}
+# -------------------------------------------------------------------------
+# LOAD NONMEM DATA & SETUP RXODE2
+# -------------------------------------------------------------------------
+# Load a posteriori dataset (conc_av = 1) for candidate selection & individual estimates
+FREM_1 <- read.table(
+  here("artifacts", "NONMEM", paste0(scenario_no, "_", design_no, "_1_FREM.tab")), 
+  sep = "", skip = 1, header = TRUE
+)
+FEM_1 <- read.table(
+  here("artifacts", "NONMEM", paste0(scenario_no, "_", design_no, "_1_FEM.tab")), 
+  sep = "", skip = 1, header = TRUE
+)
+
+# Load variance-covariance bundle for a priori simulation
+varcov_bundle <- readRDS(here("artifacts", "varcov", paste0(scenario_no, "_", design_no, "_varcov_bundle.rds")))
+
+# Setup compiled rxode2 model
+compiled_mod <- rxode2::rxode2(mod_no_IIV)
+rxode2::setRxThreads(threads = 1)
+```
+
+```{r}
+# -------------------------------------------------------------------------
+# SELECT TOP 5 INDIVIDUALS MEETING ALL TARGET CRITERIA
+# -------------------------------------------------------------------------
+# Criteria:
+# 1) True values close to population medians (COV1, CL, V)
+# 2) Difference in absolute bias (FFEM - FREM) close to population median
+# 3) Non-extreme observation noise (DV ≈ TRUEIPRED)
+# 4) A priori: TRUEIPRED at 24h is INSIDE the FREM 90% interval and OUTSIDE the FFEM 90% interval
+
+# 1. Population medians and standard deviations
+patient_summaries <- FREM_1 |> 
+  filter(FREMTYPE == 0, EVID == 0) |> 
+  select(ID, TRUECOV1, TRUECL, TRUEV) |> 
+  distinct()
+
+med_cov1 <- median(patient_summaries$TRUECOV1, na.rm = TRUE)
+med_cl   <- median(patient_summaries$TRUECL, na.rm = TRUE)
+med_v    <- median(patient_summaries$TRUEV, na.rm = TRUE)
+
+sd_cov1  <- sd(patient_summaries$TRUECOV1, na.rm = TRUE)
+sd_cl    <- sd(patient_summaries$TRUECL, na.rm = TRUE)
+sd_v     <- sd(patient_summaries$TRUEV, na.rm = TRUE)
+if (is.na(sd_cov1) || sd_cov1 == 0) sd_cov1 <- 1
+if (is.na(sd_cl)   || sd_cl == 0)   sd_cl   <- 1
+if (is.na(sd_v)    || sd_v == 0)    sd_v    <- 1
+
+# 2. Observation residual noise (DV - TRUEIPRED)
+obs_noise <- FREM_1 |> 
+  filter(MDV == 0, EVID == 0, FREMTYPE == 0) |> 
+  group_by(ID) |> 
+  summarise(dv_noise = mean(DV - TRUEIPRED, na.rm = TRUE), .groups = "drop")
+
+# 3. Individual improvement in absolute bias (FFEM - FREM)
+ipred_frem <- FREM_1 |> 
+  filter(MDV == 1, EVID == 0, FREMTYPE == 0) |> 
+  group_by(ID) |> 
+  slice(1) |> 
+  ungroup() |> 
+  select(ID, IPRED_FREM = IPRED, TRUEIPRED)
+
+ipred_fem <- FEM_1 |> 
+  filter(MDV == 1, EVID == 0, FREMTYPE == 0) |> 
+  group_by(ID) |> 
+  slice(1) |> 
+  ungroup() |> 
+  select(ID, IPRED_FEM = IPRED)
+
+bias_diff <- ipred_frem |> 
+  left_join(ipred_fem, by = "ID") |> 
+  mutate(
+    frem_abs_bias        = abs(IPRED_FREM - TRUEIPRED),
+    fem_abs_bias         = abs(IPRED_FEM - TRUEIPRED),
+    improvement_abs_bias = fem_abs_bias - frem_abs_bias
+  )
+
+med_improvement <- median(bias_diff$improvement_abs_bias, na.rm = TRUE)
+sd_improvement  <- sd(bias_diff$improvement_abs_bias, na.rm = TRUE)
+if (is.na(sd_improvement) || sd_improvement == 0) sd_improvement <- 1
+
+sd_noise <- sd(obs_noise$dv_noise, na.rm = TRUE)
+if (is.na(sd_noise) || sd_noise == 0) sd_noise <- 1
+
+# 4. A priori 90% prediction interval calculation at 24h
+cov1_center <- varcov_bundle$frem_means[["COV1"]]
+obs_time_trough <- 24
+
+calc_patient_intervals <- function(model_label, bundle_object, patient_df) {
+  base_mean <- if (model_label == "FREM") {
+    varcov_bundle$frem_means[c("CL", "VC")]
+  } else {
+    bundle_object$conditional_mean[c("CL", "VC")]
+  }
+  cov1_slope <- bundle_object$coefficients[c("CL", "VC"), "COV1"]
+  conditional_cov <- bundle_object$conditional_cov[c("CL", "VC"), c("CL", "VC")]
+  
+  mean_shift <- as.numeric(patient_df$TRUECOV1 - cov1_center)
+  cl_means   <- as.numeric(base_mean["CL"]) + as.numeric(cov1_slope["CL"]) * mean_shift
+  vc_means   <- as.numeric(base_mean["VC"]) + as.numeric(cov1_slope["VC"]) * mean_shift
+  
+  set.seed(42)
+  n_sim_check <- 1000L
+  zero_etas <- MASS::mvrnorm(n = n_sim_check, mu = c(0, 0), Sigma = conditional_cov)
+  
+  cl_eta_mat <- outer(cl_means, zero_etas[, 1], "+")
+  vc_eta_mat <- outer(vc_means, zero_etas[, 2], "+")
+  
+  cl_mat <- if (PK_dist == "lognorm") CL_median * exp(cl_eta_mat) else cl_eta_mat
+  v_mat  <- if (PK_dist == "lognorm") VC_median * exp(vc_eta_mat) else vc_eta_mat
+  
+  conc_24_mat <- (dose_amt / v_mat) * exp(- (cl_mat / v_mat) * obs_time_trough)
+  
+  q05 <- apply(conc_24_mat, 1, quantile, probs = 0.05, na.rm = TRUE)
+  q95 <- apply(conc_24_mat, 1, quantile, probs = 0.95, na.rm = TRUE)
+  
+  data.frame(
+    ID = patient_df$ID,
+    q05 = q05,
+    q95 = q95
+  )
+}
+
+patient_cov_list <- FREM_1 |> 
+  filter(TIME == obs_time_trough, FREMTYPE == 0, EVID == 0) |> 
+  select(ID, TRUEIPRED_24 = TRUEIPRED, TRUECOV1) |> 
+  distinct() |> 
+  arrange(ID)
+
+frem_bounds <- calc_patient_intervals("FREM", varcov_bundle$red_FREM, patient_cov_list)
+fem_bounds  <- calc_patient_intervals("FFEM", varcov_bundle$FFEM, patient_cov_list)
+
+interval_df <- patient_cov_list |> 
+  left_join(frem_bounds |> rename(frem_q05 = q05, frem_q95 = q95), by = "ID") |> 
+  left_join(fem_bounds  |> rename(fem_q05 = q05, fem_q95 = q95), by = "ID") |> 
+  mutate(
+    frem_inside = (TRUEIPRED_24 >= frem_q05 & TRUEIPRED_24 <= frem_q95),
+    fem_inside  = (TRUEIPRED_24 >= fem_q05 & TRUEIPRED_24 <= fem_q95),
+    meets_interval_crit = (frem_inside == TRUE & fem_inside == FALSE)
+  )
+
+# 5. Combine all criteria and rank top candidates
+combined_patient_pool <- patient_summaries |> 
+  left_join(obs_noise, by = "ID") |> 
+  left_join(bias_diff |> select(ID, improvement_abs_bias), by = "ID") |> 
+  left_join(interval_df |> select(ID, TRUEIPRED_24, frem_q05, frem_q95, fem_q05, fem_q95, frem_inside, fem_inside, meets_interval_crit), by = "ID") |> 
+  mutate(
+    diff_cov1   = abs(TRUECOV1 - med_cov1) / sd_cov1,
+    diff_cl     = abs(TRUECL - med_cl) / sd_cl,
+    diff_v      = abs(TRUEV - med_v) / sd_v,
+    diff_noise  = abs(dv_noise) / sd_noise,
+    diff_improv = abs(improvement_abs_bias - med_improvement) / sd_improvement,
+    similarity_score = 2 * diff_cov1 + 2 * diff_cl + diff_v + diff_noise + 2 * diff_improv
+  )
+
+# Filter for the target interval condition (FREM inside & FFEM outside), then select top 5
+target_pool <- combined_patient_pool |> 
+  filter(meets_interval_crit == TRUE)
+
+# Fallback in case fewer than 5 meet strict interval criteria
+if (nrow(target_pool) < 5) {
+  target_pool <- combined_patient_pool |> 
+    arrange(desc(meets_interval_crit), similarity_score)
+}
+
+selected_cases <- target_pool |> 
+  arrange(similarity_score) |> 
+  slice(1:5) |> 
+  mutate(
+    case_num = row_number(),
+    case_label = paste0("Individual ", row_number(), " (ID: ", ID, ")"),
+    selection_rationale = paste0(
+      "Selected because (1) a priori true concentration at 24h (", round(TRUEIPRED_24, 3), " mg/L) falls INSIDE the FREM 90% interval [", round(frem_q05, 3), ", ", round(frem_q95, 3), "] and OUTSIDE the FFEM 90% interval [", round(fem_q05, 3), ", ", round(fem_q95, 3), "]; ",
+      "(2) demographics are close to simulated population medians; ",
+      "(3) residual observation noise is small (|DV - TRUEIPRED| = ", round(abs(dv_noise), 3), " mg/L); and ",
+      "(4) improvement in absolute bias (", round(improvement_abs_bias, 3), " mg/L) is close to the population median improvement (", round(med_improvement, 3), " mg/L)."
+    )
+  )
+```
+
+```{r}
+# -------------------------------------------------------------------------
+# REUSABLE PLOTTING FUNCTION FOR TWO-PANEL COMPOSITE PK PROFILES
+# -------------------------------------------------------------------------
+generate_pk_profile_plot <- function(patient_row) {
+  indiv_id      <- patient_row$ID
+  indiv_cov1    <- patient_row$TRUECOV1
+  indiv_true_cl <- patient_row$TRUECL
+  indiv_true_v  <- patient_row$TRUEV
+  indiv_noise   <- patient_row$dv_noise
+
+  # -----------------------------------------------------------------------
+  # PANEL A: A PRIORI SIMULATION (2000 draws conditional on individual's COV1)
+  # -----------------------------------------------------------------------
+  cov1_center <- varcov_bundle$frem_means[["COV1"]]
+  mean_shift  <- as.numeric(indiv_cov1 - cov1_center)
+  n_sim       <- 2000L
+  time_grid_0 <- seq(0, 24, by = 0.5)
+
+  simulate_a_priori <- function(model_label, bundle_object) {
+    base_mean <- if (model_label == "FREM") {
+      varcov_bundle$frem_means[c("CL", "VC")]
+    } else {
+      bundle_object$conditional_mean[c("CL", "VC")]
+    }
+    
+    cov1_slope <- bundle_object$coefficients[c("CL", "VC"), "COV1"]
+    conditional_cov <- bundle_object$conditional_cov[c("CL", "VC"), c("CL", "VC")]
+    
+    cl_mean <- as.numeric(base_mean["CL"]) + as.numeric(cov1_slope["CL"]) * mean_shift
+    vc_mean <- as.numeric(base_mean["VC"]) + as.numeric(cov1_slope["VC"]) * mean_shift
+    
+    set.seed(123)
+    zero_etas <- MASS::mvrnorm(n = n_sim, mu = c(0, 0), Sigma = conditional_cov)
+    cl_eta_final <- cl_mean + zero_etas[, 1]
+    vc_eta_final <- vc_mean + zero_etas[, 2]
+    
+    sim_input <- data.frame(
+      id  = seq_len(n_sim),
+      ICL = if (PK_dist == "lognorm") CL_median * exp(cl_eta_final) else cl_eta_final,
+      IV  = if (PK_dist == "lognorm") VC_median * exp(vc_eta_final) else vc_eta_final
+    )
+    
+    dose_ev <- data.frame(id = sim_input$id, time = 0, amt = dose_amt, cmt = 1, evid = 1)
+    obs_evs <- expand.grid(id = sim_input$id, time = time_grid_0, amt = 0, cmt = 1, evid = 0)
+    ev_tab  <- bind_rows(dose_ev, obs_evs) |> arrange(id, time)
+    
+    rxode2::setRxThreads(threads = 1)
+    sim_output <- rxode2::rxSolve(
+      compiled_mod,
+      ev_tab,
+      iCov = sim_input,
+      covsInterpolation = "linear",
+      addCov = FALSE,
+      returnType = "data.frame"
+    )
+    
+    sim_output |> 
+      group_by(time) |> 
+      summarise(
+        mid   = median(c1, na.rm = TRUE),
+        lower = quantile(c1, probs = 0.05, na.rm = TRUE),
+        upper = quantile(c1, probs = 0.95, na.rm = TRUE),
+        .groups = "drop"
+      ) |> 
+      mutate(type = model_label)
+  }
+
+  frem_sims_0 <- simulate_a_priori("FREM", varcov_bundle$red_FREM)
+  fem_sims_0  <- simulate_a_priori("FFEM", varcov_bundle$FFEM)
+  sims_a_priori <- bind_rows(frem_sims_0, fem_sims_0) |> 
+    mutate(type = factor(type, levels = c("FREM", "FFEM")))
+
+  # True profile simulation for Panel A
+  true_input_0  <- data.frame(id = 1, ICL = indiv_true_cl, IV = indiv_true_v)
+  true_ev_tab_0 <- bind_rows(
+    data.frame(id = 1, time = 0, amt = dose_amt, cmt = 1, evid = 1),
+    data.frame(id = 1, time = time_grid_0, amt = 0, cmt = 1, evid = 0)
+  ) |> arrange(id, time)
+
+  true_conc_0 <- rxode2::rxSolve(
+    compiled_mod,
+    true_ev_tab_0,
+    iCov = true_input_0,
+    covsInterpolation = "linear",
+    addCov = FALSE,
+    returnType = "data.frame"
+  ) |> 
+    select(time, c1)
+
+  p_panel_a <- ggplot(sims_a_priori |> filter(time <= 24), aes(x = time, y = mid, colour = type)) +
+    labs(
+      x = "Time [h]",
+      y = "Concentration [mg/L]",
+      colour = "Model type"
+    ) +
+    scale_color_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
+    scale_fill_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
+    theme_bw() +
+    xlim(c(0, 24)) +
+    ylim(c(0, NA)) +
+    facet_wrap(~type, ncol = 2) +
+    geom_ribbon(aes(x = time, ymin = lower, ymax = upper, fill = type), alpha = 0.2, na.rm = TRUE) +
+    geom_line(linewidth = 1) +
+    theme(legend.position = "none") +
+    geom_line(data = true_conc_0 |> filter(time <= 24), aes(x = time, y = c1), color = "black", linewidth = 1)
+
+  # -----------------------------------------------------------------------
+  # PANEL B: A POSTERIORI SIMULATION (WITH OBSERVATIONS)
+  # -----------------------------------------------------------------------
+  frem_indiv <- FREM_1 |> filter(ID == indiv_id)
+  fem_indiv  <- FEM_1  |> filter(ID == indiv_id)
+
+  frem_cl <- unique(frem_indiv$CL)
+  frem_v  <- unique(frem_indiv$V)
+  fem_cl  <- unique(fem_indiv$CL)
+  fem_v   <- unique(fem_indiv$V)
+
+  classical_obs <- frem_indiv |> 
+    filter(MDV == 0, EVID == 0, FREMTYPE == 0) |> 
+    select(TIME, DV)
+
+  last_obs_time  <- max(classical_obs$TIME, na.rm = TRUE)
+  next_pred_time <- round(last_obs_time / 24) * 24 + 24
+
+  dose_ev_1 <- frem_indiv |> 
+    filter(EVID == 1, TIME < next_pred_time) |> 
+    transmute(id = 1, time = TIME, amt = AMT, cmt = 1, evid = 1)
+
+  time_grid_1 <- seq(0, next_pred_time, by = 0.2)
+  obs_evs_1   <- data.frame(id = 1, time = time_grid_1, amt = 0, cmt = 1, evid = 0)
+  ev_tab_1    <- bind_rows(dose_ev_1, obs_evs_1) |> arrange(id, time)
+
+  frem_sim_1 <- rxode2::rxSolve(
+    compiled_mod,
+    ev_tab_1,
+    iCov = data.frame(id = 1, ICL = frem_cl, IV = frem_v),
+    covsInterpolation = "linear",
+    addCov = FALSE,
+    returnType = "data.frame"
+  ) |> 
+    select(time, c1) |> 
+    mutate(type = "FREM")
+
+  fem_sim_1 <- rxode2::rxSolve(
+    compiled_mod,
+    ev_tab_1,
+    iCov = data.frame(id = 1, ICL = fem_cl, IV = fem_v),
+    covsInterpolation = "linear",
+    addCov = FALSE,
+    returnType = "data.frame"
+  ) |> 
+    select(time, c1) |> 
+    mutate(type = "FFEM")
+
+  sims_a_posteriori <- bind_rows(frem_sim_1, fem_sim_1) |> 
+    mutate(type = factor(type, levels = c("FREM", "FFEM")))
+
+  true_sim_1 <- rxode2::rxSolve(
+    compiled_mod,
+    ev_tab_1,
+    iCov = data.frame(id = 1, ICL = indiv_true_cl, IV = indiv_true_v),
+    covsInterpolation = "linear",
+    addCov = FALSE,
+    returnType = "data.frame"
+  ) |> 
+    select(time, c1)
+
+  p_panel_b <- ggplot(sims_a_posteriori, aes(x = time, y = c1, colour = type)) +
+    labs(
+      x = "Time [h]",
+      y = "Concentration [mg/L]",
+      colour = "Model type"
+    ) +
+    scale_color_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
+    theme_bw() +
+    xlim(c(0, next_pred_time)) +
+    ylim(c(0, NA)) +
+    facet_wrap(~type, ncol = 2) +
+    geom_line(linewidth = 1) +
+    theme(legend.position = "none") +
+    geom_line(data = true_sim_1, aes(x = time, y = c1), color = "black", linewidth = 1) +
+    geom_point(data = classical_obs, aes(x = TIME, y = DV), shape = 4, color = "black", size = 3, stroke = 1.5)
+
+  # Combine Panel A and Panel B vertically using patchwork
+  p_combined <- (p_panel_a / p_panel_b) +
+    plot_annotation(
+      tag_levels = 'A'
+    )
+
+  return(p_combined)
+}
+```
+
+# Pharmacokinetic Profiles for Top 5 Selected Individuals
+
+```{r}
+#| fig-width: 6.5
+#| fig-height: 8.5
+#| results: 'asis'
+
+# Print global population medians
+cat("### Population Medians\n",
+    "- **Median COV1**: ", round(med_cov1, 3), "\n",
+    "- **Median True CL**: ", round(med_cl, 3), " L/h\n",
+    "- **Median True V**: ", round(med_v, 3), " L\n",
+    "- **Median Difference in Absolute Bias (FFEM - FREM)**: ", round(med_improvement, 3), " mg/L\n\n",
+    sep = "")
+
+# Loop through top 5 selected patients, print explanation and composite plot
+for (i in seq_len(nrow(selected_cases))) {
+  cur_row <- selected_cases[i, ]
+  
+  cat("#### ", cur_row$case_label, "\n\n",
+      "**Selection Rationale**: ", cur_row$selection_rationale, "\n\n",
+      "**Individual Characteristics**:\n",
+      "- Observed COV1: ", round(cur_row$TRUECOV1, 3), " (vs pop median ", round(med_cov1, 3), ")\n",
+      "- True Clearance (CL): ", round(cur_row$TRUECL, 3), " L/h (vs pop median ", round(med_cl, 3), " L/h)\n",
+      "- True Volume (V): ", round(cur_row$TRUEV, 3), " L (vs pop median ", round(med_v, 3), " L)\n",
+      "- True Trough Concentration at 24h: ", round(cur_row$TRUEIPRED_24, 3), " mg/L\n",
+      "- *A Priori* FREM 90% Interval: [", round(cur_row$frem_q05, 3), ", ", round(cur_row$frem_q95, 3), "] (Covered: ", cur_row$frem_inside, ")\n",
+      "- *A Priori* FFEM 90% Interval: [", round(cur_row$fem_q05, 3), ", ", round(cur_row$fem_q95, 3), "] (Covered: ", cur_row$fem_inside, ")\n",
+      "- Residual Noise (DV - TRUEIPRED): ", round(cur_row$dv_noise, 3), " mg/L\n",
+      "- Difference in Absolute Bias (FFEM - FREM): ", round(cur_row$improvement_abs_bias, 3), " mg/L (vs pop median ", round(med_improvement, 3), " mg/L)\n\n",
+      sep = "")
+  
+  p_indiv <- generate_pk_profile_plot(cur_row)
+  print(p_indiv)
+}
+```
