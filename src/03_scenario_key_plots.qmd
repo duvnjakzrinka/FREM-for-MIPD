@@ -608,15 +608,16 @@ print(p_cl_overlay)
 
 # 5. Profile for Classical Individual (2000 simulations, a priori conc_av == 0)
 ```{r}
-#| fig-width: 3
-#| fig-height: 5.5
+#| fig-width: 6.5
+#| fig-height: 3.5
 if (params$conc_av == 0) {
-  # 1) Select classical patient closest to dataset medians of TRUECOV1, TRUECL, TRUEV
+  # 1) Select classical patient using strict priority: COV1 median > CL median > V median
   patient_summaries <- FREM |> 
     filter(FREMTYPE == 0, EVID == 0) |> 
     select(ID, TRUECOV1, TRUECL, TRUEV) |> 
     distinct()
   
+# Calculate medians and standard deviations across population for normalization
   med_cov1 <- median(patient_summaries$TRUECOV1, na.rm = TRUE)
   med_cl   <- median(patient_summaries$TRUECL, na.rm = TRUE)
   med_v    <- median(patient_summaries$TRUEV, na.rm = TRUE)
@@ -628,15 +629,21 @@ if (params$conc_av == 0) {
   if (is.na(sd_cl)   || sd_cl == 0)   sd_cl   <- 1
   if (is.na(sd_v)    || sd_v == 0)    sd_v    <- 1
   
+# Strict hierarchical priority: Covariate 1 first, then Clearance, then Volume
+  patient_summaries <- patient_summaries |> 
+    mutate(
+      diff_cov1 = abs(TRUECOV1 - med_cov1) / sd_cov1,
+      diff_cl   = abs(TRUECL - med_cl) / sd_cl,
+      diff_v    = abs(TRUEV - med_v) / sd_v,
+      hierarchical_dist = 100 * diff_cov1 + 10 * diff_cl + diff_v
+    )
+  
   classical_patient <- patient_summaries |> 
-    mutate(dist = ((TRUECOV1 - med_cov1)/sd_cov1)^2 + 
-                  ((TRUECL - med_cl)/sd_cl)^2 + 
-                  ((TRUEV - med_v)/sd_v)^2) |> 
-    arrange(dist) |> 
+        arrange(hierarchical_dist) |> 
     slice(1)
   
-  classical_id     <- classical_patient$ID
-  classical_cov1   <- classical_patient$TRUECOV1
+  classical_id      <- classical_patient$ID
+  classical_cov1    <- classical_patient$TRUECOV1
   classical_true_cl <- classical_patient$TRUECL
   classical_true_v  <- classical_patient$TRUEV
   
@@ -648,7 +655,7 @@ if (params$conc_av == 0) {
   mean_shift  <- as.numeric(classical_cov1 - cov1_center)
   
   n_sim <- 2000L
-  time_grid <- seq(0, 28, by = 0.5)
+  time_grid <- seq(0, 24, by = 0.5)
   
   # Simulation helper function
   simulate_classical_profile <- function(model_label, bundle_object) {
@@ -704,9 +711,10 @@ if (params$conc_av == 0) {
   }
   
   frem_sims <- simulate_classical_profile("FREM", varcov_bundle$red_FREM)
-  fem_sims  <- simulate_classical_profile("FEM", varcov_bundle$FFEM)
+  fem_sims  <- simulate_classical_profile("FFEM", varcov_bundle$FFEM)
   
-  c_t_1_all <- bind_rows(frem_sims, fem_sims)
+  c_t_1_all <- bind_rows(frem_sims, fem_sims) |> 
+    mutate(type = factor(type, levels = c("FREM", "FFEM")))
   
   # True profile simulation for the classical patient
   true_input  <- data.frame(id = 1, ICL = classical_true_cl, IV = classical_true_v)
@@ -728,27 +736,243 @@ if (params$conc_av == 0) {
     select(time, c1) |> 
     mutate(source = "TRUE")
   
-  # Create ggplot matching requested specifications
-  p1 <- ggplot(c_t_1_all |> filter(time < 24),
+# Extract predicted end-point values at t = 24h
+  pred_end_pts <- c_t_1_all |> 
+    filter(time <= 24) |> 
+    group_by(type) |> 
+    filter(time == max(time)) |> 
+    ungroup()
+  
+  true_end_pt <- c_t_1 |> 
+    filter(source == "TRUE", time <= 24) |> 
+    filter(time == max(time)) |> 
+    select(-source)
+  
+  # Create ggplot with 2 side-by-side columns
+  p1 <- ggplot(c_t_1_all |> filter(time <= 24),
               aes(x = time, y = mid, colour = type)) +
-    labs(x = "Time [h]",
+    labs(
+x = "Time [h]",
          y = "Concentration [mg/L]",
-         colour = "Model type") +
-    scale_color_manual(values = c("FREM" = col_frem, "FEM" = col_fem)) +
+         colour = "Model type"
+) +
+    scale_color_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
     theme_bw() +
-    xlim(c(0, 28)) +
+    xlim(c(0, 24)) +
     ylim(c(0, NA)) +
-    facet_wrap(~type, ncol = 1) +
+    facet_wrap(~type, ncol = 2) +
+# Simulated 90% uncertainty band
     geom_ribbon(aes(x = time, ymin = lower, ymax = upper, fill = type), 
                 na.rm = TRUE, alpha = 0.2) +
+# Model median predicted profile
     geom_line(linewidth = 1) +
-    scale_fill_manual(values = c("FREM" = col_frem, "FEM" = col_fem)) +
+    scale_fill_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
     theme(legend.position = "none") +
-    geom_line(data = c_t_1 |> filter(source == "TRUE", time < 24) |> select(-source),
-              aes(x = time, y = c1), color = "black", linewidth = 1) +
-    geom_point(data = c_t_1 |> filter(source == "TRUE", time < 24) |> filter(time == max(time)) |> select(-source),
-               aes(x = time, y = c1), shape = 4, color = "black", size = 3, stroke = 1.5)
+# True profile line (solid black line)
+    geom_line(data = c_t_1 |> filter(source == "TRUE", time <= 24) |> select(-source),
+              aes(x = time, y = c1), color = "black", linewidth = 1)
+
+  # Print population medians and selected individual characteristics as text before plot appearance
+  cat("Population Medians:\n",
+      "  - Median COV1: ", round(med_cov1, 3), "\n",
+      "  - Median True CL: ", round(med_cl, 3), "\n",
+      "  - Median True V: ", round(med_v, 3), "\n\n",
+      "Selected Classical Individual (ID: ", classical_id, "):\n",
+      "  - COV1: ", round(classical_cov1, 3), "\n",
+      "  - True CL: ", round(classical_true_cl, 3), "\n",
+      "  - True V: ", round(classical_true_v, 3), "\n\n",
+      sep = "")
 
   print(p1)
+}
+```
+
+# 6. Profiles for Representative Individuals (a posteriori conc_av > 0)
+```{r}
+#| fig-width: 6.5
+#| fig-height: 3.5
+if (params$conc_av > 0) {
+  # 1) Calculate population medians and standard deviations for TRUECOV1, TRUECL, TRUEV
+  patient_summaries <- FREM |> 
+    filter(FREMTYPE == 0, EVID == 0) |> 
+    select(ID, TRUECOV1, TRUECL, TRUEV) |> 
+    distinct()
+  
+  med_cov1 <- median(patient_summaries$TRUECOV1, na.rm = TRUE)
+  med_cl   <- median(patient_summaries$TRUECL, na.rm = TRUE)
+  med_v    <- median(patient_summaries$TRUEV, na.rm = TRUE)
+  
+  sd_cov1  <- sd(patient_summaries$TRUECOV1, na.rm = TRUE)
+  sd_cl    <- sd(patient_summaries$TRUECL, na.rm = TRUE)
+  sd_v     <- sd(patient_summaries$TRUEV, na.rm = TRUE)
+  if (is.na(sd_cov1) || sd_cov1 == 0) sd_cov1 <- 1
+  if (is.na(sd_cl)   || sd_cl == 0)   sd_cl   <- 1
+  if (is.na(sd_v)    || sd_v == 0)    sd_v    <- 1
+  
+  # Calculate normalized differences with strict priority: COV1 > CL > V
+  patient_summaries <- patient_summaries |> 
+    mutate(
+      diff_cov1 = abs(TRUECOV1 - med_cov1) / sd_cov1,
+      diff_cl   = abs(TRUECL - med_cl) / sd_cl,
+      diff_v    = abs(TRUEV - med_v) / sd_v,
+      hierarchical_dist = 100 * diff_cov1 + 10 * diff_cl + diff_v
+    )
+  
+  # 2) Calculate observation deviation from true individual prediction (DV - TRUEIPRED)
+  obs_noise <- FREM |> 
+    filter(MDV == 0, EVID == 0, FREMTYPE == 0) |> 
+    group_by(ID) |> 
+    summarise(dv_noise = mean(DV - TRUEIPRED, na.rm = TRUE), .groups = "drop")
+  
+  patient_summaries <- patient_summaries |> 
+    left_join(obs_noise, by = "ID")
+  
+  # Filter top candidates prioritizing COV1, then CL, then V
+  candidates <- patient_summaries |> 
+    arrange(diff_cov1) |> 
+    head(200) |> 
+    arrange(diff_cl) |> 
+    head(60) |> 
+    arrange(diff_v)
+  
+  # 3) Select the 3 representative RUV cases:
+  # Case 1: Zero / minimal deviation from individual prediction (DV ≈ TRUEIPRED)
+  case_zero <- candidates |> 
+    arrange(abs(dv_noise)) |> 
+    slice(1) |> 
+    mutate(case_title = "Case 1: Minimal / Zero Observation Noise (DV ≈ TRUEIPRED)")
+  
+  # Case 2: Negative deviation (DV < TRUEIPRED)
+  case_neg <- candidates |> 
+    filter(dv_noise < 0) |> 
+    arrange(dv_noise) |> 
+    slice(1) |> 
+    mutate(case_title = "Case 2: Negative Observation Noise (DV < TRUEIPRED)")
+  
+  # Case 3: Positive deviation (DV > TRUEIPRED)
+  case_pos <- candidates |> 
+    filter(dv_noise > 0) |> 
+    arrange(desc(dv_noise)) |> 
+    slice(1) |> 
+    mutate(case_title = "Case 3: Positive Observation Noise (DV > TRUEIPRED)")
+  
+  selected_cases <- bind_rows(case_zero, case_neg, case_pos) |> 
+    distinct(ID, .keep_all = TRUE)
+  
+  # 4) Setup compiled rxode2 model
+  compiled_mod <- rxode2::rxode2(mod_no_IIV)
+  rxode2::setRxThreads(threads = 1)
+  
+  # Print population medians once before displaying individual case plots
+  cat("Population Medians:\n",
+      "  - Median COV1: ", round(med_cov1, 3), "\n",
+      "  - Median True CL: ", round(med_cl, 3), "\n",
+      "  - Median True V: ", round(med_v, 3), "\n\n",
+      sep = "")
+
+  # 5) Simulate and plot each representative case
+  for (i in seq_len(nrow(selected_cases))) {
+    cur_patient <- selected_cases[i, ]
+    cur_id      <- cur_patient$ID
+    
+    frem_indiv <- FREM |> filter(ID == cur_id)
+    fem_indiv  <- FEM  |> filter(ID == cur_id)
+    
+    frem_cl <- unique(frem_indiv$CL)
+    frem_v  <- unique(frem_indiv$V)
+    
+    fem_cl  <- unique(fem_indiv$CL)
+    fem_v   <- unique(fem_indiv$V)
+    
+    true_cl <- cur_patient$TRUECL
+    true_v  <- cur_patient$TRUEV
+    
+    # Observed concentrations (MDV == 0)
+    classical_obs <- frem_indiv |> 
+      filter(MDV == 0, EVID == 0, FREMTYPE == 0) |> 
+      select(TIME, DV)
+    
+    # Time window: plot up to 24 hours after the last observed concentration
+    last_obs_time  <- max(classical_obs$TIME, na.rm = TRUE)
+    next_pred_time <- round(last_obs_time / 24) * 24 + 24
+    
+    # Event table up to next predicted timing
+    dose_ev <- frem_indiv |> 
+      filter(EVID == 1, TIME < next_pred_time) |> 
+      transmute(id = 1, time = TIME, amt = AMT, cmt = 1, evid = 1)
+    
+    time_grid <- seq(0, next_pred_time, by = 0.2)
+    obs_evs   <- data.frame(id = 1, time = time_grid, amt = 0, cmt = 1, evid = 0)
+    ev_tab    <- bind_rows(dose_ev, obs_evs) |> arrange(id, time)
+    
+    # Simulate FREM predicted profile
+    frem_sim <- rxode2::rxSolve(
+      compiled_mod,
+      ev_tab,
+      iCov = data.frame(id = 1, ICL = frem_cl, IV = frem_v),
+      covsInterpolation = "linear",
+      addCov = FALSE,
+      returnType = "data.frame"
+    ) |> 
+      select(time, c1) |> 
+      mutate(type = "FREM")
+    
+    # Simulate FEM predicted profile
+    fem_sim <- rxode2::rxSolve(
+      compiled_mod,
+      ev_tab,
+      iCov = data.frame(id = 1, ICL = fem_cl, IV = fem_v),
+      covsInterpolation = "linear",
+      addCov = FALSE,
+      returnType = "data.frame"
+    ) |> 
+      select(time, c1) |> 
+      mutate(type = "FFEM")
+    
+    c_t_pred <- bind_rows(frem_sim, fem_sim) |> 
+      mutate(type = factor(type, levels = c("FREM", "FFEM")))
+    
+    # Simulate TRUE profile
+    true_sim <- rxode2::rxSolve(
+      compiled_mod,
+      ev_tab,
+      iCov = data.frame(id = 1, ICL = true_cl, IV = true_v),
+      covsInterpolation = "linear",
+      addCov = FALSE,
+      returnType = "data.frame"
+    ) |> 
+      select(time, c1)
+    
+    # Create side-by-side faceted plot without title or subtitle
+    p_case <- ggplot(c_t_pred, aes(x = time, y = c1, colour = type)) +
+      labs(
+        x = "Time [h]",
+        y = "Concentration [mg/L]",
+        colour = "Model type"
+      ) +
+      scale_color_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
+      theme_bw() +
+      xlim(c(0, next_pred_time)) +
+      ylim(c(0, NA)) +
+      facet_wrap(~type, ncol = 2) +
+      # Model predicted profile (colored line)
+      geom_line(linewidth = 1) +
+      theme(legend.position = "none") +
+      # True profile (solid black line)
+      geom_line(data = true_sim, aes(x = time, y = c1), color = "black", linewidth = 1) +
+      # Available concentration observations (marked with black X)
+      geom_point(data = classical_obs, aes(x = TIME, y = DV), shape = 4, color = "black", size = 3, stroke = 1.5)
+    
+    # Print individual information as text before displaying the plot
+    cat(cur_patient$case_title, "\n",
+        "  - ID: ", cur_id, "\n",
+        "  - COV1: ", round(cur_patient$TRUECOV1, 3), "\n",
+        "  - True CL: ", round(cur_patient$TRUECL, 3), "\n",
+        "  - True V: ", round(cur_patient$TRUEV, 3), "\n",
+        "  - DV noise (DV - TRUEIPRED): ", round(cur_patient$dv_noise, 3), "\n\n",
+        sep = "")
+
+    print(p_case)
+  }
 }
 ```
