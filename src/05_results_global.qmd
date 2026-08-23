@@ -329,21 +329,21 @@ make_diagonal_legend <- function() {
     return(p)
 }
 
-# Helper function to generate split-tile legend key for Figure 9 (True vs FREM)
+# Helper function to generate split-tile legend key for Figure 9 (FREM vs True)
 make_cov2_diagonal_legend <- function() {
     legend_df <- data.frame(
         x = c(0.5, 0.5, 1.5, 0.5, 1.5, 1.5),
         y = c(0.5, 1.5, 1.5, 0.5, 0.5, 1.5),
         group = c(1, 1, 1, 2, 2, 2),
-        model = c("True", "True", "True", "FREM", "FREM", "FREM")
+        model = c("FREM", "FREM", "FREM", "True", "True", "True")
     )
 
     p <- ggplot() +
         geom_polygon(data = legend_df, aes(x = x, y = y, group = group, fill = model), color = "white", linewidth = 0.9) +
         geom_segment(aes(x = 0.5, y = 0.5, xend = 1.5, yend = 1.5), color = "black", linewidth = 0.9) +
-        scale_fill_manual(values = c("True" = "#4A4A4A", "FREM" = "#D3D3D3"), guide = "none") +
-        annotate("text", x = 0.8, y = 1.22, label = "True", color = "white", size = 6, fontface = "bold") +
-        annotate("text", x = 1.2, y = 0.78, label = "FREM", color = "black", size = 6, fontface = "bold") +
+        scale_fill_manual(values = c("FREM" = "#4A4A4A", "True" = "#D3D3D3"), guide = "none") +
+        annotate("text", x = 0.8, y = 1.22, label = "FREM", color = "white", size = 6, fontface = "bold") +
+        annotate("text", x = 1.2, y = 0.78, label = "True", color = "black", size = 6, fontface = "bold") +
         theme_void() +
         theme(
             plot.title = element_text(size = 13, face = "bold", hjust = 0.5, margin = margin(b = 4)),
@@ -354,6 +354,37 @@ make_cov2_diagonal_legend <- function() {
         coord_fixed()
 
     return(p)
+}
+
+# Helper function to generate integrated expected values table for Figure 6 (FREM vs FEM interval coverage)
+calc_fig6_row_expected_summary <- function(row_data, param_var, digits = 1) {
+    param_levels <- sort(unique(as.numeric(row_data[[param_var]])))
+    conc_levels <- sort(unique(row_data$available_conc))
+
+    res_list <- list()
+    idx <- 1
+
+    for (p_val in param_levels) {
+        for (c_val in conc_levels) {
+            sub_df <- row_data |> filter(abs(as.numeric(.data[[param_var]]) - p_val) < 1e-6, available_conc == c_val)
+            exp_val_frem <- calc_expected_metric(sub_df, "FREM_pct_inside_5_95")
+            exp_val_fem <- calc_expected_metric(sub_df, "FEM_pct_inside_5_95")
+
+            res_list[[idx]] <- data.frame(
+                param_var = param_var,
+                param_val = p_val,
+                available_conc = c_val,
+                exp_val_frem = exp_val_frem,
+                exp_val_fem = exp_val_fem,
+                label_frem = sprintf(paste0("%.", digits, "f"), exp_val_frem),
+                label_fem = sprintf(paste0("%.", digits, "f"), exp_val_fem),
+                stringsAsFactors = FALSE
+            )
+            idx <- idx + 1
+        }
+    }
+
+    return(do.call(rbind, res_list))
 }
 
 # Helper function to generate integrated expected values table for Figure 9
@@ -480,7 +511,7 @@ make_diagonal_ev_column_panel <- function(data, y_var, val_true_col, val_frem_co
             axis.text.y = element_blank(),
             axis.ticks.y = element_blank(),
             axis.title.y = element_blank(),
-            axis.text.x = element_text(size = 8, fontface = "bold"),
+            axis.text.x = element_text(size = 8, face = "bold"),
             plot.title = element_text(size = 9, face = "bold", hjust = 0.5),
             panel.grid.major = element_blank(),
             panel.grid.minor = element_blank()
@@ -654,7 +685,7 @@ fig5
 
 # Figure 6: Global results: coverage with 5%-95% prediction interval
 
-Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in a single diagonally split panel per model scenario for different values of missing covariate and a priori predictions.
+Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in a single diagonally split panel per model scenario for different values of missing covariate and a priori predictions, paired with adjacent expected values (coverage weighted by the probability of observing a covariate, assuming a normal distribution).
 
 ```{r fig6-data, include=FALSE}
 # A Priori data (available_conc == 0)
@@ -663,11 +694,21 @@ fig6_r2_data <- combined_results |> filter(available_conc == 0, task_code %in% c
 fig6_r3_data <- combined_results |> filter(available_conc == 0, task_code %in% c("00000", "00010", "10000", "10010"))
 fig6_r4_data <- combined_results |> filter(available_conc == 0, task_code %in% c("00000", "00001", "10000", "10001"))
 
+# Calculate population expected values for FREM vs FEM in Figure 6
+exp_fig6_r1 <- calc_fig6_row_expected_summary(fig6_r1_data, "COV1_COV2_corr", digits = 1)
+exp_fig6_r2 <- calc_fig6_row_expected_summary(fig6_r2_data, "COV2_CL_corr", digits = 1)
+exp_fig6_r3 <- calc_fig6_row_expected_summary(fig6_r3_data, "CL_spread", digits = 1)
+exp_fig6_r4 <- calc_fig6_row_expected_summary(fig6_r4_data, "RUV_PK_cv", digits = 1)
+
 fig6_all_vals <- c(
     fig6_r1_data$FREM_pct_inside_5_95, fig6_r1_data$FEM_pct_inside_5_95,
     fig6_r2_data$FREM_pct_inside_5_95, fig6_r2_data$FEM_pct_inside_5_95,
     fig6_r3_data$FREM_pct_inside_5_95, fig6_r3_data$FEM_pct_inside_5_95,
-    fig6_r4_data$FREM_pct_inside_5_95, fig6_r4_data$FEM_pct_inside_5_95
+    fig6_r4_data$FREM_pct_inside_5_95, fig6_r4_data$FEM_pct_inside_5_95,
+    exp_fig6_r1$exp_val_frem, exp_fig6_r1$exp_val_fem,
+    exp_fig6_r2$exp_val_frem, exp_fig6_r2$exp_val_fem,
+    exp_fig6_r3$exp_val_frem, exp_fig6_r3$exp_val_fem,
+    exp_fig6_r4$exp_val_frem, exp_fig6_r4$exp_val_fem
 )
 limits_fig6 <- range(fig6_all_vals, na.rm = TRUE)
 ```
@@ -683,6 +724,13 @@ p_fig6_r1 <- make_diagonal_heatmap_panel(
     limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
     x_label = fig6_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig6_labels$fill, title = "Interval Coverage (FREM/FEM Diagonal)"
 )
+p_fig6_r1_ev <- make_diagonal_ev_column_panel(
+    data = exp_fig6_r1, y_var = "param_val",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_fem",
+    label_true_col = "label_frem", label_frem_col = "label_fem",
+    limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
+    fill_label = fig6_labels$fill, title = "Expected"
+)
 
 # Row 2: COV2_CL_corr
 p_fig6_r2 <- make_diagonal_heatmap_panel(
@@ -690,6 +738,13 @@ p_fig6_r2 <- make_diagonal_heatmap_panel(
     val_FREM_col = "FREM_pct_inside_5_95", val_FEM_col = "FEM_pct_inside_5_95",
     limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
     x_label = fig6_labels$x, y_label = label_COV2_CL_corr, fill_label = fig6_labels$fill
+)
+p_fig6_r2_ev <- make_diagonal_ev_column_panel(
+    data = exp_fig6_r2, y_var = "param_val",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_fem",
+    label_true_col = "label_frem", label_frem_col = "label_fem",
+    limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
+    fill_label = fig6_labels$fill, title = "Expected"
 )
 
 # Row 3: CL_spread
@@ -699,6 +754,13 @@ p_fig6_r3 <- make_diagonal_heatmap_panel(
     limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
     x_label = fig6_labels$x, y_label = label_CL_spread, fill_label = fig6_labels$fill
 )
+p_fig6_r3_ev <- make_diagonal_ev_column_panel(
+    data = exp_fig6_r3, y_var = "param_val",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_fem",
+    label_true_col = "label_frem", label_frem_col = "label_fem",
+    limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
+    fill_label = fig6_labels$fill, title = "Expected"
+)
 
 # Row 4: RUV_PK_cv
 p_fig6_r4 <- make_diagonal_heatmap_panel(
@@ -707,15 +769,29 @@ p_fig6_r4 <- make_diagonal_heatmap_panel(
     limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
     x_label = fig6_labels$x, y_label = label_RUV_PK_cv, fill_label = fig6_labels$fill
 )
+p_fig6_r4_ev <- make_diagonal_ev_column_panel(
+    data = exp_fig6_r4, y_var = "param_val",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_fem",
+    label_true_col = "label_frem", label_frem_col = "label_fem",
+    limits = limits_fig6, fill_low = fig6_fill_low, fill_mid = fig6_fill_mid, fill_high = fig6_fill_high, midpoint = fig6_midpoint,
+    fill_label = fig6_labels$fill, title = "Expected"
+)
 
-fig6 <- p_fig6_r1 / p_fig6_r2 / p_fig6_r3 / p_fig6_r4 / guide_area() / p_diag_legend +
+# Assemble each row with main panel + expected value column
+row1_fig6 <- (p_fig6_r1 + p_fig6_r1_ev) + plot_layout(widths = c(1, 0.14))
+row2_fig6 <- (p_fig6_r2 + p_fig6_r2_ev) + plot_layout(widths = c(1, 0.14))
+row3_fig6 <- (p_fig6_r3 + p_fig6_r3_ev) + plot_layout(widths = c(1, 0.14))
+row4_fig6 <- (p_fig6_r4 + p_fig6_r4_ev) + plot_layout(widths = c(1, 0.14))
+
+fig6 <- (row1_fig6 / row2_fig6 / row3_fig6 / row4_fig6 / guide_area() / p_diag_legend) +
     plot_layout(heights = c(1, 1, 1, 1, 0.4, 0.6), guides = "collect") &
     theme(legend.position = "bottom")
 
-ggsave(here("output/figures/publication/figure_6.svg"), fig6, device = grDevices::svg, width = 6, height = 14)
+ggsave(here("output/figures/publication/figure_6.svg"), fig6, device = grDevices::svg, width = 6.8, height = 14)
+ggsave(here("output/figures/publication/figure_6.png"), fig6, width = 6.8, height = 14)
 ```
 
-```{r display-fig6, echo=FALSE, fig.width=6, fig.height=14, out.width="50%", fig.align="center"}
+```{r display-fig6, echo=FALSE, fig.width=6.8, fig.height=14, out.width="50%", fig.align="center"}
 fig6
 ```
 
@@ -1002,9 +1078,9 @@ ggsave(here("output/figures/publication/figure_8.png"), fig8, width = 10, height
 fig8
 ```
 
-# Figure 9: Global results: True vs FREM estimated missing covariate value
+# Figure 9: Global results: FREM estimated vs True missing covariate value
 
-Comparison between the true simulated missing covariate value (top-left triangle) and the FREM estimated median value (bottom-right triangle) across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples available (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent expected values (weighted by the probability of observing a covariate, assuming a normal distribution).
+Comparison between the FREM estimated median value (top-left triangle) and the true simulated missing covariate value (bottom-right triangle) across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples available (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent expected values (weighted by the probability of observing a covariate, assuming a normal distribution).
 
 ```{r fig9-data, include=FALSE}
 # Columns represent available_conc (0, 1, 2)
@@ -1033,160 +1109,160 @@ exp_fig9_r4 <- calc_cov2_row_expected_summary(fig9_r4_data, "RUV_PK_cv", digits 
 # --- Row 1: COV1_COV2_corr ---
 p_fig9_r1_c1 <- make_diagonal_heatmap_panel(
     data = fig9_r1_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig9_labels$fill, title = fig9_labels$title_col1
 )
 p_fig9_r1_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r1 |> filter(available_conc == 0), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 p_fig9_r1_c2 <- make_diagonal_heatmap_panel(
     data = fig9_r1_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig9_labels$fill, title = fig9_labels$title_col2
 )
 p_fig9_r1_c2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r1 |> filter(available_conc == 1), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 p_fig9_r1_c3 <- make_diagonal_heatmap_panel(
     data = fig9_r1_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV1_COV2_corr",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig9_labels$fill, title = fig9_labels$title_col3
 )
 p_fig9_r1_c3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r1 |> filter(available_conc == 2), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 # --- Row 2: COV2_CL_corr ---
 p_fig9_r2_c1 <- make_diagonal_heatmap_panel(
     data = fig9_r2_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "COV2_CL_corr",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_COV2_CL_corr, fill_label = fig9_labels$fill
 )
 p_fig9_r2_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r2 |> filter(available_conc == 0), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 p_fig9_r2_c2 <- make_diagonal_heatmap_panel(
     data = fig9_r2_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "COV2_CL_corr",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_COV2_CL_corr, fill_label = fig9_labels$fill
 )
 p_fig9_r2_c2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r2 |> filter(available_conc == 1), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 p_fig9_r2_c3 <- make_diagonal_heatmap_panel(
     data = fig9_r2_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "COV2_CL_corr",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_COV2_CL_corr, fill_label = fig9_labels$fill
 )
 p_fig9_r2_c3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r2 |> filter(available_conc == 2), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 # --- Row 3: CL_spread ---
 p_fig9_r3_c1 <- make_diagonal_heatmap_panel(
     data = fig9_r3_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "CL_spread",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_CL_spread, fill_label = fig9_labels$fill
 )
 p_fig9_r3_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r3 |> filter(available_conc == 0), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 p_fig9_r3_c2 <- make_diagonal_heatmap_panel(
     data = fig9_r3_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "CL_spread",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_CL_spread, fill_label = fig9_labels$fill
 )
 p_fig9_r3_c2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r3 |> filter(available_conc == 1), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 p_fig9_r3_c3 <- make_diagonal_heatmap_panel(
     data = fig9_r3_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "CL_spread",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_CL_spread, fill_label = fig9_labels$fill
 )
 p_fig9_r3_c3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r3 |> filter(available_conc == 2), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 # --- Row 4: RUV_PK_cv ---
 p_fig9_r4_c1 <- make_diagonal_heatmap_panel(
     data = fig9_r4_data |> filter(available_conc == 0), x_var = "COV2_missing_val", y_var = "RUV_PK_cv",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_RUV_PK_cv, fill_label = fig9_labels$fill
 )
 p_fig9_r4_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r4 |> filter(available_conc == 0), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 p_fig9_r4_c2 <- make_diagonal_heatmap_panel(
     data = fig9_r4_data |> filter(available_conc == 1), x_var = "COV2_missing_val", y_var = "RUV_PK_cv",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_RUV_PK_cv, fill_label = fig9_labels$fill
 )
 p_fig9_r4_c2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r4 |> filter(available_conc == 1), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
 p_fig9_r4_c3 <- make_diagonal_heatmap_panel(
     data = fig9_r4_data |> filter(available_conc == 2), x_var = "COV2_missing_val", y_var = "RUV_PK_cv",
-    val_FREM_col = "COV2_true", val_FEM_col = "COV2_est_median",
+    val_FREM_col = "COV2_est_median", val_FEM_col = "COV2_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint,
     x_label = fig9_labels$x, y_label = label_RUV_PK_cv, fill_label = fig9_labels$fill
 )
 p_fig9_r4_c3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig9_r4 |> filter(available_conc == 2), y_var = "param_val",
-    val_true_col = "exp_val_true", val_frem_col = "exp_val_frem",
-    label_true_col = "label_true", label_frem_col = "label_frem",
+    val_true_col = "exp_val_frem", val_frem_col = "exp_val_true",
+    label_true_col = "label_frem", label_frem_col = "label_true",
     limits = limits_fig9, fill_low = fig9_fill_low, fill_mid = fig9_fill_mid, fill_high = fig9_fill_high, midpoint = fig9_midpoint, fill_label = fig9_labels$fill
 )
 
