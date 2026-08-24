@@ -500,7 +500,7 @@ Impact of different model variables (rows) and their values (y-axis) on the diff
 # Columns represent available_conc (0, 1, 2)
 fig3_r1_data <- combined_results |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
 fig3_r2_data <- combined_results |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
-fig3_r3_data <- combined_results |> filter(task_code %in% c("00000", "00010", "10000", "10010"))
+fig3_r3_data <- combined_results |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(10, 150, by = 20))
 fig3_r4_data <- combined_results |> filter(task_code %in% c("00000", "00001", "10000", "10001"))
 
 fig3_all_vals <- c(
@@ -662,7 +662,7 @@ Comparison between the FREM estimated median value (top-left triangle) and the t
 # Columns represent available_conc (0, 1, 2)
 fig4_r1_data <- combined_results |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
 fig4_r2_data <- combined_results |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
-fig4_r3_data <- combined_results |> filter(task_code %in% c("00000", "00010", "10000", "10010"))
+fig4_r3_data <- combined_results |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(10, 150, by = 20))
 fig4_r4_data <- combined_results |> filter(task_code %in% c("00000", "00001", "10000", "10001"))
 
 # Determine common scale limits across true and FREM estimated values
@@ -878,7 +878,7 @@ Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in
 # A Priori data (available_conc == 0)
 fig5_r1_data <- combined_results |> filter(available_conc == 0, task_code %in% c("00000", "01000", "10000", "11000"))
 fig5_r2_data <- combined_results |> filter(available_conc == 0, task_code %in% c("00000", "00100", "10000", "10100"))
-fig5_r3_data <- combined_results |> filter(available_conc == 0, task_code %in% c("00000", "00010", "10000", "10010"))
+fig5_r3_data <- combined_results |> filter(available_conc == 0, task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(10, 150, by = 20))
 fig5_r4_data <- combined_results |> filter(available_conc == 0, task_code %in% c("00000", "00001", "10000", "10001"))
 
 # Calculate population expected values for FREM vs FEM in Figure 5
@@ -1113,7 +1113,7 @@ Impact of different model variables (rows) and their values (y-axis) on the % of
 # Columns represent available_conc (0, 1, 2)
 old_fig5_r1_data <- combined_results |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
 old_fig5_r2_data <- combined_results |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
-old_fig5_r3_data <- combined_results |> filter(task_code %in% c("00000", "00010", "10000", "10010"))
+old_fig5_r3_data <- combined_results |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(10, 150, by = 20))
 old_fig5_r4_data <- combined_results |> filter(task_code %in% c("00000", "00001", "10000", "10001"))
 
 old_fig5_all_vals <- c(
