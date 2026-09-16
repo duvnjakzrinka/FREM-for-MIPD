@@ -984,21 +984,29 @@ fig5
 
 ---
 
-# Figure S1: FFEM regression coefficients
+# Figure S1: Regression coefficients and covariate effects
 
-Heatmaps of FFEM regression coefficients (`$FFEM$coefficients` matrix) across different levels of COV1-COV2 correlation (top panel) and COV2-CL correlation (bottom panel).
+Heatmaps comparing FREM unconditional slopes and FFEM conditional regression coefficients across different levels of COV1-COV2 correlation (top panel), COV2-CL correlation (middle panel), and CL spread / IIV (bottom panel).
 
 ```{r figS1-data, include=FALSE}
 # Load varcov bundle files
-bundle_files <- list.files(here("artifacts", "varcov_short"), pattern = "_varcov_bundle\\.rds$", full.names = TRUE)
+bundle_files <- list.files(
+    here("artifacts", "varcov_short"),
+    pattern = "_varcov_bundle\\.rds$",
+    full.names = TRUE
+)
 if (length(bundle_files) == 0) {
-    bundle_files <- list.files(here("artifacts", "varcov"), pattern = "_varcov_bundle\\.rds$", full.names = TRUE)
+    bundle_files <- list.files(
+        here("artifacts", "varcov"),
+        pattern = "_varcov_bundle\\.rds$",
+        full.names = TRUE
+    )
 }
 
 coef_list <- list()
 for (f in bundle_files) {
     b <- readRDS(f)
-    scen_no <- b$scenario_no
+    scen_no <- b$scenario_no[[1]]
     task_code <- substr(scen_no, 1, 5)
 
     corr_val <- NA_real_
@@ -1013,17 +1021,41 @@ for (f in bundle_files) {
         eff_val <- as.numeric(gsub("p", ".", raw_eff))
     }
 
-    coef_mat <- b$FFEM$coefficients
+    iiv_val <- NA_real_
+    if (grepl("__iiv_", scen_no)) {
+        raw_iiv <- sub(".*__iiv_([^_]+).*", "\\1", scen_no)
+        iiv_val <- as.numeric(gsub("p", ".", raw_iiv))
+    }
+
+    cov1_var <- b$frem_matrix["COV1", "COV1"]
+    cov2_var <- b$frem_matrix["COV2", "COV2"]
+
+    # FREM unconditional (marginal) slopes: Cov(P, Cov) / Var(Cov)
+    frem_CL_COV1 <- b$frem_matrix["CL", "COV1"] / cov1_var
+    frem_CL_COV2 <- b$frem_matrix["CL", "COV2"] / cov2_var
+    frem_VC_COV1 <- b$frem_matrix["VC", "COV1"] / cov1_var
+    frem_VC_COV2 <- b$frem_matrix["VC", "COV2"] / cov2_var
+
+    # FFEM conditional regression coefficients
+    ffem_CL_COV1 <- b$FFEM$coefficients["CL", "COV1"]
+    ffem_CL_COV2 <- b$FFEM$coefficients["CL", "COV2"]
+    ffem_VC_COV1 <- b$FFEM$coefficients["VC", "COV1"]
+    ffem_VC_COV2 <- b$FFEM$coefficients["VC", "COV2"]
 
     coef_list[[length(coef_list) + 1]] <- data.frame(
         scenario_no = scen_no,
         task_code = task_code,
         COV1_COV2_corr = corr_val,
         COV2_CL_corr = eff_val,
-        `CL ~ COV1` = coef_mat["CL", "COV1"],
-        `CL ~ COV2` = coef_mat["CL", "COV2"],
-        `VC ~ COV1` = coef_mat["VC", "COV1"],
-        `VC ~ COV2` = coef_mat["VC", "COV2"],
+        CL_spread = iiv_val,
+        `CL ~ COV1\n(FREM)` = frem_CL_COV1,
+        `CL ~ COV1\n(FFEM)` = ffem_CL_COV1,
+        `CL ~ COV2\n(FREM)` = frem_CL_COV2,
+        `CL ~ COV2\n(FFEM)` = ffem_CL_COV2,
+        `VC ~ COV1\n(FREM)` = frem_VC_COV1,
+        `VC ~ COV1\n(FFEM)` = ffem_VC_COV1,
+        `VC ~ COV2\n(FREM)` = frem_VC_COV2,
+        `VC ~ COV2\n(FFEM)` = ffem_VC_COV2,
         check.names = FALSE,
         stringsAsFactors = FALSE
     )
@@ -1031,12 +1063,23 @@ for (f in bundle_files) {
 
 df_all_coefs <- do.call(rbind, coef_list)
 
+coef_levels <- c(
+    "CL ~ COV1\n(FREM)",
+    "CL ~ COV1\n(FFEM)",
+    "CL ~ COV2\n(FREM)",
+    "CL ~ COV2\n(FFEM)",
+    "VC ~ COV1\n(FREM)",
+    "VC ~ COV1\n(FFEM)",
+    "VC ~ COV2\n(FREM)",
+    "VC ~ COV2\n(FFEM)"
+)
+
 # Panel 1: COV1_COV2_corr variation (tasks: 00000, 01000, 10000, 11000)
 figS1_p1_data <- df_all_coefs |>
     filter(task_code %in% c("00000", "01000", "10000", "11000")) |>
-    distinct(COV1_COV2_corr, `CL ~ COV1`, `CL ~ COV2`, `VC ~ COV1`, `VC ~ COV2`) |>
+    distinct(COV1_COV2_corr, across(all_of(coef_levels))) |>
     pivot_longer(
-        cols = c("CL ~ COV1", "CL ~ COV2", "VC ~ COV1", "VC ~ COV2"),
+        cols = all_of(coef_levels),
         names_to = "coef_type",
         values_to = "value"
     )
@@ -1044,63 +1087,241 @@ figS1_p1_data <- df_all_coefs |>
 # Panel 2: COV2_CL_corr variation (tasks: 00000, 00100, 10000, 10100)
 figS1_p2_data <- df_all_coefs |>
     filter(task_code %in% c("00000", "00100", "10000", "10100")) |>
-    distinct(COV2_CL_corr, `CL ~ COV1`, `CL ~ COV2`, `VC ~ COV1`, `VC ~ COV2`) |>
+    distinct(COV2_CL_corr, across(all_of(coef_levels))) |>
     pivot_longer(
-        cols = c("CL ~ COV1", "CL ~ COV2", "VC ~ COV1", "VC ~ COV2"),
+        cols = all_of(coef_levels),
         names_to = "coef_type",
         values_to = "value"
     )
 
-coef_levels <- c("CL ~ COV1", "CL ~ COV2", "VC ~ COV1", "VC ~ COV2")
+# Panel 3: CL_spread variation (tasks: 00000, 00010, 10000, 10010)
+figS1_p3_data <- df_all_coefs |>
+    filter(
+        task_code %in% c("00000", "00010", "10000", "10010"),
+        CL_spread %in% seq(10, 150, by = 20)
+    ) |>
+    distinct(CL_spread, across(all_of(coef_levels))) |>
+    pivot_longer(
+        cols = all_of(coef_levels),
+        names_to = "coef_type",
+        values_to = "value"
+    )
+
 figS1_p1_data$coef_type <- factor(figS1_p1_data$coef_type, levels = coef_levels)
 figS1_p2_data$coef_type <- factor(figS1_p2_data$coef_type, levels = coef_levels)
+figS1_p3_data$coef_type <- factor(figS1_p3_data$coef_type, levels = coef_levels)
 
-figS1_p1_data$COV1_COV2_corr <- factor(figS1_p1_data$COV1_COV2_corr, levels = sort(unique(figS1_p1_data$COV1_COV2_corr)))
-figS1_p2_data$COV2_CL_corr <- factor(figS1_p2_data$COV2_CL_corr, levels = sort(unique(figS1_p2_data$COV2_CL_corr)))
+figS1_p1_data$COV1_COV2_corr <- factor(
+    figS1_p1_data$COV1_COV2_corr,
+    levels = sort(unique(figS1_p1_data$COV1_COV2_corr))
+)
+figS1_p2_data$COV2_CL_corr <- factor(
+    figS1_p2_data$COV2_CL_corr,
+    levels = sort(unique(figS1_p2_data$COV2_CL_corr))
+)
+figS1_p3_data$CL_spread <- factor(
+    figS1_p3_data$CL_spread,
+    levels = sort(unique(figS1_p3_data$CL_spread))
+)
 
-limits_figS1 <- range(c(figS1_p1_data$value, figS1_p2_data$value), na.rm = TRUE)
+# Calculate symmetric limits for each model family across all panels
+all_s1_data <- bind_rows(figS1_p1_data, figS1_p2_data, figS1_p3_data)
+ffem_vals <- all_s1_data$value[grepl("FFEM", all_s1_data$coef_type)]
+frem_vals <- all_s1_data$value[grepl("FREM", all_s1_data$coef_type)]
+
+max_ffem <- max(abs(ffem_vals), na.rm = TRUE)
+limits_ffem <- c(-max_ffem, max_ffem)
+
+max_frem <- max(abs(frem_vals), na.rm = TRUE)
+limits_frem <- c(-max_frem, max_frem)
+
+# Color ramps:
+# FFEM: Blue (negative) <-> Neutral White <-> Red (positive)
+ramp_ffem <- scales::colour_ramp(c("#2166AC", "#F7F7F7", "#B2182B"))
+# FREM: Dark Green (negative) <-> Neutral White <-> Yellow (positive)
+ramp_frem <- scales::colour_ramp(c("#005A32", "#F7F7F7", "#E6AB02"))
+
+assign_cell_color <- function(val, is_frem) {
+    if (is.na(val)) {
+        return("grey90")
+    }
+    if (is_frem) {
+        norm <- (val - limits_frem[1]) / (limits_frem[2] - limits_frem[1])
+        norm <- pmax(0, pmin(1, norm))
+        ramp_frem(norm)
+    } else {
+        norm <- (val - limits_ffem[1]) / (limits_ffem[2] - limits_ffem[1])
+        norm <- pmax(0, pmin(1, norm))
+        ramp_ffem(norm)
+    }
+}
+
+assign_text_color <- function(val, is_frem) {
+    if (is.na(val)) {
+        return("black")
+    }
+    if (is_frem) {
+        norm <- (val - limits_frem[1]) / (limits_frem[2] - limits_frem[1])
+        if (!is.na(norm) && norm < 0.22) {
+            return("white")
+        }
+    } else {
+        norm <- (val - limits_ffem[1]) / (limits_ffem[2] - limits_ffem[1])
+        if (!is.na(norm) && (norm < 0.18 || norm > 0.88)) {
+            return("white")
+        }
+    }
+    return("black")
+}
+
+figS1_p1_data <- figS1_p1_data |>
+    mutate(
+        is_frem = grepl("FREM", coef_type),
+        fill_color = mapply(assign_cell_color, value, is_frem),
+        text_color = mapply(assign_text_color, value, is_frem)
+    )
+
+figS1_p2_data <- figS1_p2_data |>
+    mutate(
+        is_frem = grepl("FREM", coef_type),
+        fill_color = mapply(assign_cell_color, value, is_frem),
+        text_color = mapply(assign_text_color, value, is_frem)
+    )
+
+figS1_p3_data <- figS1_p3_data |>
+    mutate(
+        is_frem = grepl("FREM", coef_type),
+        fill_color = mapply(assign_cell_color, value, is_frem),
+        text_color = mapply(assign_text_color, value, is_frem)
+    )
 ```
 
 ```{r figS1-panels, include=FALSE}
-make_figS1_panel <- function(data, y_var, y_label, title) {
-    ggplot(data, aes(x = coef_type, y = .data[[y_var]], fill = value)) +
-        geom_tile(color = "white", linewidth = 0.3) +
-        geom_text(aes(label = sprintf("%.4f", value)), color = "black", size = 3, fontface = "bold") +
-        scale_fill_gradient2(
-            low = "#2166AC",
-            mid = "#F7F7F7",
-            high = "#B2182B",
-            midpoint = 0,
-            limits = limits_figS1,
-            na.value = "grey80",
-            guide = guide_colorbar(raster = FALSE)
+make_figS1_panel <- function(data, y_var, y_label) {
+    ggplot(data, aes(x = coef_type, y = .data[[y_var]])) +
+        geom_tile(aes(fill = fill_color), color = "white", linewidth = 0.35) +
+        geom_text(
+            aes(label = sprintf("%.4f", value), color = text_color),
+            size = 2.8,
+            fontface = "bold"
         ) +
+        scale_fill_identity() +
+        scale_color_identity() +
         theme_FU() +
         labs(
-            x = "Coefficient Type",
-            y = y_label,
-            fill = "Coefficient Value",
-            title = title
+            x = NULL,
+            y = y_label
         ) +
         theme(
-            axis.text = element_text(size = 9),
-            axis.title = element_text(size = 10),
-            plot.title = element_text(size = 11, face = "bold", hjust = 0.5)
+            axis.text.x = element_text(
+                size = 8.5,
+                face = "bold",
+                lineheight = 0.9
+            ),
+            axis.text.y = element_text(size = 9),
+            axis.title.y = element_text(size = 10, face = "bold"),
+            plot.title = element_blank()
         )
 }
 
-p_figS1_p1 <- make_figS1_panel(figS1_p1_data, "COV1_COV2_corr", label_COV1_COV2_corr, "FFEM Regression Coefficients across COV1-COV2 Correlation")
-p_figS1_p2 <- make_figS1_panel(figS1_p2_data, "COV2_CL_corr", label_COV2_CL_corr, "FFEM Regression Coefficients across COV2-CL Correlation")
+p_figS1_p1 <- make_figS1_panel(
+    figS1_p1_data,
+    "COV1_COV2_corr",
+    label_COV1_COV2_corr
+)
+p_figS1_p2 <- make_figS1_panel(
+    figS1_p2_data,
+    "COV2_CL_corr",
+    label_COV2_CL_corr
+)
+p_figS1_p3 <- make_figS1_panel(
+    figS1_p3_data,
+    "CL_spread",
+    label_CL_spread
+)
 
-figS1 <- (p_figS1_p1 / p_figS1_p2) +
-    plot_layout(guides = "collect") &
-    theme(legend.position = "right")
+# Build standalone guide grobs for dual color legends
+dummy_frem <- ggplot(
+    data.frame(x = 1, y = 1, val = limits_frem),
+    aes(x = x, y = y, fill = val)
+) +
+    geom_tile() +
+    scale_fill_gradient2(
+        low = "#005A32",
+        mid = "#F7F7F7",
+        high = "#E6AB02",
+        midpoint = 0,
+        limits = limits_frem,
+        name = "FREM: Unconditional slope",
+        guide = guide_colorbar(
+            title.position = "top",
+            title.hjust = 0.5,
+            barwidth = 11,
+            barheight = 0.65
+        )
+    ) +
+    theme_void() +
+    theme(
+        legend.position = "bottom",
+        legend.title = element_text(size = 8.5, face = "bold"),
+        legend.text = element_text(size = 8)
+    )
 
-ggsave(here("output/figures/publication/figure_S1.svg"), figS1, device = grDevices::svg, width = 10, height = 8)
-ggsave(here("output/figures/publication/figure_S1.png"), figS1, width = 10, height = 8)
+dummy_ffem <- ggplot(
+    data.frame(x = 1, y = 1, val = limits_ffem),
+    aes(x = x, y = y, fill = val)
+) +
+    geom_tile() +
+    scale_fill_gradient2(
+        low = "#2166AC",
+        mid = "#F7F7F7",
+        high = "#B2182B",
+        midpoint = 0,
+        limits = limits_ffem,
+        name = "FFEM: Conditional slope",
+        guide = guide_colorbar(
+            title.position = "top",
+            title.hjust = 0.5,
+            barwidth = 11,
+            barheight = 0.65
+        )
+    ) +
+    theme_void() +
+    theme(
+        legend.position = "bottom",
+        legend.title = element_text(size = 8.5, face = "bold"),
+        legend.text = element_text(size = 8)
+    )
+
+get_legend_grob <- function(p) {
+    gtable::gtable_filter(ggplotGrob(p), "guide-box")
+}
+
+leg_frem_grob <- get_legend_grob(dummy_frem)
+leg_ffem_grob <- get_legend_grob(dummy_ffem)
+
+p_legends <- (wrap_elements(leg_frem_grob) + wrap_elements(leg_ffem_grob)) +
+    plot_layout(widths = c(1, 1))
+
+figS1 <- (p_figS1_p1 / p_figS1_p2 / p_figS1_p3 / p_legends) +
+    plot_layout(heights = c(1, 1, 1, 0.20))
+
+ggsave(
+    here("output/figures/publication/figure_S1.svg"),
+    figS1,
+    device = grDevices::svg,
+    width = 11,
+    height = 12
+)
+ggsave(
+    here("output/figures/publication/figure_S1.png"),
+    figS1,
+    width = 11,
+    height = 12
+)
 ```
 
-```{r display-figS1, echo=FALSE, fig.width=10, fig.height=8}
+```{r display-figS1, echo=FALSE, fig.width=11, fig.height=12}
 figS1
 ```
 
