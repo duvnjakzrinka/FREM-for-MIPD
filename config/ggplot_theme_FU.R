@@ -44,6 +44,10 @@ label_CL_individual        <- "Individual clearance [L/h]"
 label_V_individual         <- "Individual volume of distribution [L]"
 label_median_improvement_abs_bias <- "Median difference in absolute prediction error \n(FFEM - FREM) [mg/L]"
 label_DV_TRUEIPRED         <- "True residual [mg/L]"
+label_median_abs_pred_error <- "Median absolute prediction error [mg/L]"
+
+col_FREM <- "#E97132"
+col_FFEM <- "#029FCE"
 
 # 05_results_all_plots labels (cross-scenario comparison)
 label_median_improvement_rel_bias <- "Median difference in relative prediction error\n(FFEM - FREM) [% points]"

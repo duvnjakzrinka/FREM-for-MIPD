@@ -81,6 +81,20 @@ fig5_labels <- list(
 ```{r helper-function, include=FALSE}
 # Helper function to generate standardized tile plot panels
 make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL, show_numbers = FALSE, digits = 2, text_size = 2.7) {
+    if (is.null(data) || nrow(data) == 0) {
+        return(
+            ggplot() +
+                theme_FU() +
+                labs(title = title, x = x_label, y = y_label) +
+                theme(
+                    axis.text = element_blank(),
+                    axis.ticks = element_blank(),
+                    panel.grid = element_blank(),
+                    plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+                )
+        )
+    }
+
     # Drop unused factor levels and sort the axes logically
     y_vals_sorted <- sort(unique(data[[y_var]]))
     data[[y_var]] <- factor(data[[y_var]], levels = y_vals_sorted)
@@ -128,6 +142,20 @@ make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, f
 # val_FREM_col: plotted in the top-left triangle
 # val_FEM_col: plotted in the bottom-right triangle
 make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FEM_col, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL, show_numbers = FALSE, digits = 1, text_size = 2.2) {
+    if (is.null(data) || nrow(data) == 0) {
+        return(
+            ggplot() +
+                theme_FU() +
+                labs(title = title, x = x_label, y = y_label) +
+                theme(
+                    axis.text = element_blank(),
+                    axis.ticks = element_blank(),
+                    panel.grid = element_blank(),
+                    plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+                )
+        )
+    }
+
     # Ensure numeric sorting of factors for continuous-like discrete variables
     x_levels <- sort(unique(as.numeric(data[[x_var]])))
     y_levels <- sort(unique(as.numeric(data[[y_var]])))
@@ -272,6 +300,17 @@ calc_row_expected_summary <- function(
     metric_col,
     digits = 1
 ) {
+    if (is.null(row_data) || nrow(row_data) == 0) {
+        return(data.frame(
+            param_var = character(0),
+            param_val = numeric(0),
+            available_conc = numeric(0),
+            expected_val = numeric(0),
+            label = character(0),
+            stringsAsFactors = FALSE
+        ))
+    }
+
     param_levels <- sort(unique(as.numeric(row_data[[param_var]])))
     conc_levels <- sort(unique(row_data$available_conc))
 
@@ -315,6 +354,20 @@ calc_row_expected_summary <- function(
 
 # Helper function to generate single-column Expected Value tile panels
 make_ev_column_panel <- function(data, y_var, fill_var, label_var, limits, fill_low, fill_mid, fill_high, midpoint, fill_label = NULL, title = NULL, text_size = 2.7) {
+    if (is.null(data) || nrow(data) == 0) {
+        return(
+            ggplot() +
+                theme_FU() +
+                labs(title = title, x = NULL, y = NULL) +
+                theme(
+                    axis.text = element_blank(),
+                    axis.ticks = element_blank(),
+                    panel.grid = element_blank(),
+                    plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+                )
+        )
+    }
+
     # Ensure factor order
     y_vals_sorted <- sort(unique(data[[y_var]]))
     data[[y_var]] <- factor(data[[y_var]], levels = y_vals_sorted)
@@ -470,6 +523,19 @@ make_cov2_diagonal_legend <- function() {
 
 # Helper function to generate integrated expected values table for Figure 5 (FREM vs FEM interval coverage)
 calc_fig5_row_expected_summary <- function(row_data, param_var, digits = 1) {
+    if (is.null(row_data) || nrow(row_data) == 0) {
+        return(data.frame(
+            param_var = character(0),
+            param_val = numeric(0),
+            available_conc = numeric(0),
+            exp_val_frem = numeric(0),
+            exp_val_fem = numeric(0),
+            label_frem = character(0),
+            label_fem = character(0),
+            stringsAsFactors = FALSE
+        ))
+    }
+
     param_levels <- sort(unique(as.numeric(row_data[[param_var]])))
     conc_levels <- sort(unique(row_data$available_conc))
 
@@ -505,6 +571,19 @@ calc_fig5_row_expected_summary <- function(row_data, param_var, digits = 1) {
 
 # Helper function to generate integrated expected values table for Figure 4
 calc_cov2_row_expected_summary <- function(row_data, param_var, digits = 1) {
+    if (is.null(row_data) || nrow(row_data) == 0) {
+        return(data.frame(
+            param_var = character(0),
+            param_val = numeric(0),
+            available_conc = numeric(0),
+            exp_val_true = numeric(0),
+            exp_val_frem = numeric(0),
+            label_true = character(0),
+            label_frem = character(0),
+            stringsAsFactors = FALSE
+        ))
+    }
+
     param_levels <- sort(unique(as.numeric(row_data[[param_var]])))
     conc_levels <- c(0, 1, 2)
 
@@ -540,6 +619,20 @@ calc_cov2_row_expected_summary <- function(row_data, param_var, digits = 1) {
 
 # Helper function to generate diagonally split single-column Expected Value tile panels for Figure 4 & Figure 5
 make_diagonal_ev_column_panel <- function(data, y_var, val_true_col, val_frem_col, label_true_col, label_frem_col, limits, fill_low, fill_mid, fill_high, midpoint, fill_label = NULL, title = NULL, text_size = 2.2) {
+    if (is.null(data) || nrow(data) == 0) {
+        return(
+            ggplot() +
+                theme_FU() +
+                labs(title = title, x = NULL, y = NULL) +
+                theme(
+                    axis.text = element_blank(),
+                    axis.ticks = element_blank(),
+                    panel.grid = element_blank(),
+                    plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+                )
+        )
+    }
+
     # Ensure numeric sorting for y-axis categories
     y_levels <- sort(unique(as.numeric(data[[y_var]])))
 
@@ -670,7 +763,9 @@ fig3_all_vals <- c(
     fig3_r3_data$median_improvement_abs_bias,
     fig3_r4_data$median_improvement_abs_bias
 )
-limits_fig3 <- range(fig3_all_vals, na.rm = TRUE)
+fig3_finite_vals <- fig3_all_vals[!is.na(fig3_all_vals) & is.finite(fig3_all_vals)]
+limits_fig3 <- if (length(fig3_finite_vals) > 0) range(fig3_finite_vals) else c(-1, 1)
+if (limits_fig3[1] == limits_fig3[2]) limits_fig3 <- c(limits_fig3[1] - 0.1, limits_fig3[2] + 0.1)
 
 # Calculate population expected values for Figure 3
 exp_fig3_r1 <- calc_row_expected_summary(
@@ -714,7 +809,10 @@ p_fig3_r1_c1 <- make_heatmap_panel(
     x_label = fig3_labels$x,
     y_label = label_COV1_COV2_corr,
     fill_label = fig3_labels$fill,
-    title = fig3_labels$title_col1
+    title = fig3_labels$title_col1,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r1_c1_ev <- make_ev_column_panel(
     data = exp_fig3_r1 |> filter(available_conc == 0),
@@ -741,7 +839,10 @@ p_fig3_r1_c2 <- make_heatmap_panel(
     x_label = fig3_labels$x,
     y_label = label_COV1_COV2_corr,
     fill_label = fig3_labels$fill,
-    title = fig3_labels$title_col2
+    title = fig3_labels$title_col2,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r1_c2_ev <- make_ev_column_panel(
     data = exp_fig3_r1 |> filter(available_conc == 1),
@@ -768,7 +869,10 @@ p_fig3_r1_c3 <- make_heatmap_panel(
     x_label = fig3_labels$x,
     y_label = label_COV1_COV2_corr,
     fill_label = fig3_labels$fill,
-    title = fig3_labels$title_col3
+    title = fig3_labels$title_col3,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r1_c3_ev <- make_ev_column_panel(
     data = exp_fig3_r1 |> filter(available_conc == 2),
@@ -796,7 +900,10 @@ p_fig3_r2_c1 <- make_heatmap_panel(
     midpoint = fig3_midpoint,
     x_label = fig3_labels$x,
     y_label = label_COV2_CL_corr,
-    fill_label = fig3_labels$fill
+    fill_label = fig3_labels$fill,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r2_c1_ev <- make_ev_column_panel(
     data = exp_fig3_r2 |> filter(available_conc == 0),
@@ -822,7 +929,10 @@ p_fig3_r2_c2 <- make_heatmap_panel(
     midpoint = fig3_midpoint,
     x_label = fig3_labels$x,
     y_label = label_COV2_CL_corr,
-    fill_label = fig3_labels$fill
+    fill_label = fig3_labels$fill,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r2_c2_ev <- make_ev_column_panel(
     data = exp_fig3_r2 |> filter(available_conc == 1),
@@ -848,7 +958,10 @@ p_fig3_r2_c3 <- make_heatmap_panel(
     midpoint = fig3_midpoint,
     x_label = fig3_labels$x,
     y_label = label_COV2_CL_corr,
-    fill_label = fig3_labels$fill
+    fill_label = fig3_labels$fill,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r2_c3_ev <- make_ev_column_panel(
     data = exp_fig3_r2 |> filter(available_conc == 2),
@@ -876,7 +989,10 @@ p_fig3_r3_c1 <- make_heatmap_panel(
     midpoint = fig3_midpoint,
     x_label = fig3_labels$x,
     y_label = label_CL_spread,
-    fill_label = fig3_labels$fill
+    fill_label = fig3_labels$fill,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r3_c1_ev <- make_ev_column_panel(
     data = exp_fig3_r3 |> filter(available_conc == 0),
@@ -902,7 +1018,10 @@ p_fig3_r3_c2 <- make_heatmap_panel(
     midpoint = fig3_midpoint,
     x_label = fig3_labels$x,
     y_label = label_CL_spread,
-    fill_label = fig3_labels$fill
+    fill_label = fig3_labels$fill,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r3_c2_ev <- make_ev_column_panel(
     data = exp_fig3_r3 |> filter(available_conc == 1),
@@ -928,7 +1047,10 @@ p_fig3_r3_c3 <- make_heatmap_panel(
     midpoint = fig3_midpoint,
     x_label = fig3_labels$x,
     y_label = label_CL_spread,
-    fill_label = fig3_labels$fill
+    fill_label = fig3_labels$fill,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r3_c3_ev <- make_ev_column_panel(
     data = exp_fig3_r3 |> filter(available_conc == 2),
@@ -956,7 +1078,10 @@ p_fig3_r4_c1 <- make_heatmap_panel(
     midpoint = fig3_midpoint,
     x_label = fig3_labels$x,
     y_label = label_RUV_PK_cv,
-    fill_label = fig3_labels$fill
+    fill_label = fig3_labels$fill,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r4_c1_ev <- make_ev_column_panel(
     data = exp_fig3_r4 |> filter(available_conc == 0),
@@ -982,7 +1107,10 @@ p_fig3_r4_c2 <- make_heatmap_panel(
     midpoint = fig3_midpoint,
     x_label = fig3_labels$x,
     y_label = label_RUV_PK_cv,
-    fill_label = fig3_labels$fill
+    fill_label = fig3_labels$fill,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r4_c2_ev <- make_ev_column_panel(
     data = exp_fig3_r4 |> filter(available_conc == 1),
@@ -1008,7 +1136,10 @@ p_fig3_r4_c3 <- make_heatmap_panel(
     midpoint = fig3_midpoint,
     x_label = fig3_labels$x,
     y_label = label_RUV_PK_cv,
-    fill_label = fig3_labels$fill
+    fill_label = fig3_labels$fill,
+    show_numbers = TRUE,
+    digits = 2,
+    text_size = 2.7
 )
 p_fig3_r4_c3_ev <- make_ev_column_panel(
     data = exp_fig3_r4 |> filter(available_conc == 2),
@@ -1023,65 +1154,13 @@ p_fig3_r4_c3_ev <- make_ev_column_panel(
     fill_label = fig3_labels$fill
 )
 
-row1_fig3 <- (p_fig3_r1_c1 +
-    p_fig3_r1_c1_ev +
-    p_fig3_r1_c2 +
-    p_fig3_r1_c2_ev +
-    p_fig3_r1_c3 +
-    p_fig3_r1_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row2_fig3 <- (p_fig3_r2_c1 +
-    p_fig3_r2_c1_ev +
-    p_fig3_r2_c2 +
-    p_fig3_r2_c2_ev +
-    p_fig3_r2_c3 +
-    p_fig3_r2_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row3_fig3 <- (p_fig3_r3_c1 +
-    p_fig3_r3_c1_ev +
-    p_fig3_r3_c2 +
-    p_fig3_r3_c2_ev +
-    p_fig3_r3_c3 +
-    p_fig3_r3_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row4_fig3 <- (p_fig3_r4_c1 +
-    p_fig3_r4_c1_ev +
-    p_fig3_r4_c2 +
-    p_fig3_r4_c2_ev +
-    p_fig3_r4_c3 +
-    p_fig3_r4_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+# Assemble each row with main panels + expected value columns
+row1_fig3 <- (p_fig3_r1_c1 + p_fig3_r1_c1_ev + p_fig3_r1_c2 + p_fig3_r1_c2_ev + p_fig3_r1_c3 + p_fig3_r1_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row2_fig3 <- (p_fig3_r2_c1 + p_fig3_r2_c1_ev + p_fig3_r2_c2 + p_fig3_r2_c2_ev + p_fig3_r2_c3 + p_fig3_r2_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row3_fig3 <- (p_fig3_r3_c1 + p_fig3_r3_c1_ev + p_fig3_r3_c2 + p_fig3_r3_c2_ev + p_fig3_r3_c3 + p_fig3_r3_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row4_fig3 <- (p_fig3_r4_c1 + p_fig3_r4_c1_ev + p_fig3_r4_c2 + p_fig3_r4_c2_ev + p_fig3_r4_c3 + p_fig3_r4_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
 
-fig3 <- (row1_fig3 / row2_fig3 / row3_fig3 / row4_fig3) +
-    plot_layout(guides = "collect") &
-    theme(legend.position = "bottom")
-
-ggsave(here("output/figures/publication/figure_3.svg"), fig3, device = grDevices::svg, width = 15, height = 12)
-ggsave(here("output/figures/publication/figure_3.png"), fig3, width = 15, height = 12)
-
-# Labeled version: cell values displayed on each tile
-p_fig3_r1_c1_lbl <- make_heatmap_panel(fig3_r1_data |> filter(available_conc == 0), "COV2_missing_val", "COV1_COV2_corr", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_COV1_COV2_corr, fig3_labels$fill, fig3_labels$title_col1, show_numbers = TRUE, digits = 2, text_size = 2.7)
-p_fig3_r1_c2_lbl <- make_heatmap_panel(fig3_r1_data |> filter(available_conc == 1), "COV2_missing_val", "COV1_COV2_corr", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_COV1_COV2_corr, fig3_labels$fill, fig3_labels$title_col2, show_numbers = TRUE, digits = 2, text_size = 2.7)
-p_fig3_r1_c3_lbl <- make_heatmap_panel(fig3_r1_data |> filter(available_conc == 2), "COV2_missing_val", "COV1_COV2_corr", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_COV1_COV2_corr, fig3_labels$fill, fig3_labels$title_col3, show_numbers = TRUE, digits = 2, text_size = 2.7)
-
-p_fig3_r2_c1_lbl <- make_heatmap_panel(fig3_r2_data |> filter(available_conc == 0), "COV2_missing_val", "COV2_CL_corr", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_COV2_CL_corr, fig3_labels$fill, show_numbers = TRUE, digits = 2, text_size = 2.7)
-p_fig3_r2_c2_lbl <- make_heatmap_panel(fig3_r2_data |> filter(available_conc == 1), "COV2_missing_val", "COV2_CL_corr", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_COV2_CL_corr, fig3_labels$fill, show_numbers = TRUE, digits = 2, text_size = 2.7)
-p_fig3_r2_c3_lbl <- make_heatmap_panel(fig3_r2_data |> filter(available_conc == 2), "COV2_missing_val", "COV2_CL_corr", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_COV2_CL_corr, fig3_labels$fill, show_numbers = TRUE, digits = 2, text_size = 2.7)
-
-p_fig3_r3_c1_lbl <- make_heatmap_panel(fig3_r3_data |> filter(available_conc == 0), "COV2_missing_val", "CL_spread", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_CL_spread, fig3_labels$fill, show_numbers = TRUE, digits = 2, text_size = 2.7)
-p_fig3_r3_c2_lbl <- make_heatmap_panel(fig3_r3_data |> filter(available_conc == 1), "COV2_missing_val", "CL_spread", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_CL_spread, fig3_labels$fill, show_numbers = TRUE, digits = 2, text_size = 2.7)
-p_fig3_r3_c3_lbl <- make_heatmap_panel(fig3_r3_data |> filter(available_conc == 2), "COV2_missing_val", "CL_spread", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_CL_spread, fig3_labels$fill, show_numbers = TRUE, digits = 2, text_size = 2.7)
-
-p_fig3_r4_c1_lbl <- make_heatmap_panel(fig3_r4_data |> filter(available_conc == 0), "COV2_missing_val", "RUV_PK_cv", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_RUV_PK_cv, fig3_labels$fill, show_numbers = TRUE, digits = 2, text_size = 2.7)
-p_fig3_r4_c2_lbl <- make_heatmap_panel(fig3_r4_data |> filter(available_conc == 1), "COV2_missing_val", "RUV_PK_cv", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_RUV_PK_cv, fig3_labels$fill, show_numbers = TRUE, digits = 2, text_size = 2.7)
-p_fig3_r4_c3_lbl <- make_heatmap_panel(fig3_r4_data |> filter(available_conc == 2), "COV2_missing_val", "RUV_PK_cv", "median_improvement_abs_bias", limits_fig3, fig3_fill_low, fig3_fill_mid, fig3_fill_high, fig3_midpoint, fig3_labels$x, label_RUV_PK_cv, fig3_labels$fill, show_numbers = TRUE, digits = 2, text_size = 2.7)
-
-row1_fig3_lbl <- (p_fig3_r1_c1_lbl + p_fig3_r1_c1_ev + p_fig3_r1_c2_lbl + p_fig3_r1_c2_ev + p_fig3_r1_c3_lbl + p_fig3_r1_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row2_fig3_lbl <- (p_fig3_r2_c1_lbl + p_fig3_r2_c1_ev + p_fig3_r2_c2_lbl + p_fig3_r2_c2_ev + p_fig3_r2_c3_lbl + p_fig3_r2_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row3_fig3_lbl <- (p_fig3_r3_c1_lbl + p_fig3_r3_c1_ev + p_fig3_r3_c2_lbl + p_fig3_r3_c2_ev + p_fig3_r3_c3_lbl + p_fig3_r3_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row4_fig3_lbl <- (p_fig3_r4_c1_lbl + p_fig3_r4_c1_ev + p_fig3_r4_c2_lbl + p_fig3_r4_c2_ev + p_fig3_r4_c3_lbl + p_fig3_r4_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-
-fig3_labeled <- (row1_fig3_lbl / row2_fig3_lbl / row3_fig3_lbl / row4_fig3_lbl) +
+fig3_labeled <- (row1_fig3 / row2_fig3 / row3_fig3 / row4_fig3) +
     plot_layout(guides = "collect") &
     theme(legend.position = "bottom")
 
@@ -1089,14 +1168,103 @@ ggsave(here("output/figures/publication/figure_3_labeled.svg"), fig3_labeled, de
 ggsave(here("output/figures/publication/figure_3_labeled.png"), fig3_labeled, width = 15, height = 12)
 ```
 
-```{r display-fig3, echo=FALSE, fig.width=15, fig.height=12}
-fig3
-```
-
-### Figure 3 (with numbers on tiles)
-
 ```{r display-fig3-labeled, echo=FALSE, fig.width=15, fig.height=12}
 fig3_labeled
+```
+
+---
+
+# Figure 3.1: Absolute bias comparison between FREM and FFEM
+
+Absolute bias for FREM and FFEM when COV2 missing value is -2 for 0, 1, and 2 TDM observations.
+
+```{r fig3-1-panels, include=FALSE}
+# Helper function to create line plots
+make_bias_line_plot <- function(data, x_var, x_label) {
+    # Guard against empty dataset
+    if (nrow(data) == 0) {
+        return(ggplot() + theme_FU() + labs(x = x_label, y = label_median_abs_pred_error))
+    }
+
+    # Pivot data to long format for easier plotting with ggplot
+    plot_data <- data |>
+        select(all_of(x_var), median_FREM_abs_bias, median_FEM_abs_bias) |>
+        pivot_longer(
+            cols = c(median_FREM_abs_bias, median_FEM_abs_bias),
+            names_to = "model",
+            values_to = "median_abs_bias"
+        ) |>
+        mutate(
+            model = ifelse(model == "median_FREM_abs_bias", "FREM", "FFEM")
+        )
+
+    # Ensure x is numeric if it isn't already
+    plot_data[[x_var]] <- as.numeric(as.character(plot_data[[x_var]]))
+
+    breaks_val <- unique(plot_data[[x_var]])
+    breaks_val <- breaks_val[!is.na(breaks_val)]
+
+    ggplot(
+        plot_data,
+        aes(
+            x = .data[[x_var]],
+            y = median_abs_bias,
+            color = model,
+            group = model
+        )
+    ) +
+        geom_point() +
+        geom_line() +
+        scale_color_manual(values = c("FREM" = col_FREM, "FFEM" = col_FFEM)) +
+        scale_x_continuous(breaks = breaks_val) +
+        theme_FU() +
+        labs(
+            x = x_label,
+            y = label_median_abs_pred_error,
+            color = "Model"
+        )
+}
+
+make_new_bias_plots <- function(conc) {
+    base_data <- combined_results |>
+        filter(COV2_missing_val == -2, available_conc == conc)
+
+    r1_data <- base_data |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_data <- base_data |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_data <- base_data |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(10, 150, by = 20))
+    r4_data <- base_data |> filter(task_code %in% c("00000", "00001", "10000", "10001"))
+
+    p_r1 <- make_bias_line_plot(r1_data, "COV1_COV2_corr", label_COV1_COV2_corr)
+    p_r2 <- make_bias_line_plot(r2_data, "COV2_CL_corr", label_COV2_CL_corr)
+    p_r3 <- make_bias_line_plot(r3_data, "CL_spread", label_CL_spread)
+    p_r4 <- make_bias_line_plot(r4_data, "RUV_PK_cv", label_RUV_PK_cv)
+
+    (p_r1 | p_r2) / (p_r3 | p_r4) +
+        plot_layout(guides = "collect") &
+        theme(legend.position = "bottom")
+}
+
+new_bias_plots_0 <- make_new_bias_plots(0)
+new_bias_plots_1 <- make_new_bias_plots(1)
+new_bias_plots_2 <- make_new_bias_plots(2)
+```
+
+### 0 TDM Samples
+
+```{r display-new-bias-plots-0, echo=FALSE, fig.width=10, fig.height=8}
+new_bias_plots_0
+```
+
+### 1 TDM Sample
+
+```{r display-new-bias-plots-1, echo=FALSE, fig.width=10, fig.height=8}
+new_bias_plots_1
+```
+
+### 2 TDM Samples
+
+```{r display-new-bias-plots-2, echo=FALSE, fig.width=10, fig.height=8}
+new_bias_plots_2
 ```
 
 ---
@@ -1130,7 +1298,9 @@ fig4_all_vals <- c(
     fig4_r4_data$COV2_true,
     fig4_r4_data$COV2_est_median
 )
-limits_fig4 <- range(fig4_all_vals, na.rm = TRUE)
+fig4_finite_vals <- fig4_all_vals[!is.na(fig4_all_vals) & is.finite(fig4_all_vals)]
+limits_fig4 <- if (length(fig4_finite_vals) > 0) range(fig4_finite_vals) else c(0, 100)
+if (limits_fig4[1] == limits_fig4[2]) limits_fig4 <- c(limits_fig4[1] - 1, limits_fig4[2] + 1)
 
 # Calculate population expected values for True vs FREM in Figure 4
 exp_fig4_r1 <- calc_cov2_row_expected_summary(
@@ -1171,7 +1341,10 @@ p_fig4_r1_c1 <- make_diagonal_heatmap_panel(
     x_label = fig4_labels$x,
     y_label = label_COV1_COV2_corr,
     fill_label = fig4_labels$fill,
-    title = fig4_labels$title_col1
+    title = fig4_labels$title_col1,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r1_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r1 |> filter(available_conc == 0),
@@ -1202,7 +1375,10 @@ p_fig4_r1_c2 <- make_diagonal_heatmap_panel(
     x_label = fig4_labels$x,
     y_label = label_COV1_COV2_corr,
     fill_label = fig4_labels$fill,
-    title = fig4_labels$title_col2
+    title = fig4_labels$title_col2,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r1_c2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r1 |> filter(available_conc == 1),
@@ -1233,7 +1409,10 @@ p_fig4_r1_c3 <- make_diagonal_heatmap_panel(
     x_label = fig4_labels$x,
     y_label = label_COV1_COV2_corr,
     fill_label = fig4_labels$fill,
-    title = fig4_labels$title_col3
+    title = fig4_labels$title_col3,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r1_c3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r1 |> filter(available_conc == 2),
@@ -1264,7 +1443,10 @@ p_fig4_r2_c1 <- make_diagonal_heatmap_panel(
     midpoint = fig4_midpoint,
     x_label = fig4_labels$x,
     y_label = label_COV2_CL_corr,
-    fill_label = fig4_labels$fill
+    fill_label = fig4_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r2_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r2 |> filter(available_conc == 0),
@@ -1294,7 +1476,10 @@ p_fig4_r2_c2 <- make_diagonal_heatmap_panel(
     midpoint = fig4_midpoint,
     x_label = fig4_labels$x,
     y_label = label_COV2_CL_corr,
-    fill_label = fig4_labels$fill
+    fill_label = fig4_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r2_c2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r2 |> filter(available_conc == 1),
@@ -1324,7 +1509,10 @@ p_fig4_r2_c3 <- make_diagonal_heatmap_panel(
     midpoint = fig4_midpoint,
     x_label = fig4_labels$x,
     y_label = label_COV2_CL_corr,
-    fill_label = fig4_labels$fill
+    fill_label = fig4_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r2_c3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r2 |> filter(available_conc == 2),
@@ -1355,7 +1543,10 @@ p_fig4_r3_c1 <- make_diagonal_heatmap_panel(
     midpoint = fig4_midpoint,
     x_label = fig4_labels$x,
     y_label = label_CL_spread,
-    fill_label = fig4_labels$fill
+    fill_label = fig4_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r3_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r3 |> filter(available_conc == 0),
@@ -1385,7 +1576,10 @@ p_fig4_r3_c2 <- make_diagonal_heatmap_panel(
     midpoint = fig4_midpoint,
     x_label = fig4_labels$x,
     y_label = label_CL_spread,
-    fill_label = fig4_labels$fill
+    fill_label = fig4_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r3_c2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r3 |> filter(available_conc == 1),
@@ -1415,7 +1609,10 @@ p_fig4_r3_c3 <- make_diagonal_heatmap_panel(
     midpoint = fig4_midpoint,
     x_label = fig4_labels$x,
     y_label = label_CL_spread,
-    fill_label = fig4_labels$fill
+    fill_label = fig4_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r3_c3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r3 |> filter(available_conc == 2),
@@ -1446,7 +1643,10 @@ p_fig4_r4_c1 <- make_diagonal_heatmap_panel(
     midpoint = fig4_midpoint,
     x_label = fig4_labels$x,
     y_label = label_RUV_PK_cv,
-    fill_label = fig4_labels$fill
+    fill_label = fig4_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r4_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r4 |> filter(available_conc == 0),
@@ -1476,7 +1676,10 @@ p_fig4_r4_c2 <- make_diagonal_heatmap_panel(
     midpoint = fig4_midpoint,
     x_label = fig4_labels$x,
     y_label = label_RUV_PK_cv,
-    fill_label = fig4_labels$fill
+    fill_label = fig4_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r4_c2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r4 |> filter(available_conc == 1),
@@ -1506,7 +1709,10 @@ p_fig4_r4_c3 <- make_diagonal_heatmap_panel(
     midpoint = fig4_midpoint,
     x_label = fig4_labels$x,
     y_label = label_RUV_PK_cv,
-    fill_label = fig4_labels$fill
+    fill_label = fig4_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig4_r4_c3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r4 |> filter(available_conc == 2),
@@ -1557,7 +1763,7 @@ row4_fig4 <- (p_fig4_r4_c1 +
 p_cov2_diag_legend <- make_cov2_diagonal_legend()
 
 # Combine all 4 rows plus bottom colorbar and split key positioned directly below it
-fig4 <- (row1_fig4 /
+fig4_labeled <- (row1_fig4 /
     row2_fig4 /
     row3_fig4 /
     row4_fig4 /
@@ -1570,48 +1776,9 @@ fig4 <- (row1_fig4 /
         legend.text = element_text(size = 10)
     )
 
-ggsave(here("output/figures/publication/figure_4.svg"), fig4, device = grDevices::svg, width = 16, height = 15.5)
-ggsave(here("output/figures/publication/figure_4.png"), fig4, width = 16, height = 15.5)
-
-# Labeled version: values displayed on each triangle
-p_fig4_r1_c1_lbl <- make_diagonal_heatmap_panel(fig4_r1_data |> filter(available_conc == 0), "COV2_missing_val", "COV1_COV2_corr", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_COV1_COV2_corr, fig4_labels$fill, fig4_labels$title_col1, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig4_r1_c2_lbl <- make_diagonal_heatmap_panel(fig4_r1_data |> filter(available_conc == 1), "COV2_missing_val", "COV1_COV2_corr", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_COV1_COV2_corr, fig4_labels$fill, fig4_labels$title_col2, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig4_r1_c3_lbl <- make_diagonal_heatmap_panel(fig4_r1_data |> filter(available_conc == 2), "COV2_missing_val", "COV1_COV2_corr", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_COV1_COV2_corr, fig4_labels$fill, fig4_labels$title_col3, show_numbers = TRUE, digits = 1, text_size = 2.2)
-
-p_fig4_r2_c1_lbl <- make_diagonal_heatmap_panel(fig4_r2_data |> filter(available_conc == 0), "COV2_missing_val", "COV2_CL_corr", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_COV2_CL_corr, fig4_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig4_r2_c2_lbl <- make_diagonal_heatmap_panel(fig4_r2_data |> filter(available_conc == 1), "COV2_missing_val", "COV2_CL_corr", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_COV2_CL_corr, fig4_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig4_r2_c3_lbl <- make_diagonal_heatmap_panel(fig4_r2_data |> filter(available_conc == 2), "COV2_missing_val", "COV2_CL_corr", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_COV2_CL_corr, fig4_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-
-p_fig4_r3_c1_lbl <- make_diagonal_heatmap_panel(fig4_r3_data |> filter(available_conc == 0), "COV2_missing_val", "CL_spread", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_CL_spread, fig4_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig4_r3_c2_lbl <- make_diagonal_heatmap_panel(fig4_r3_data |> filter(available_conc == 1), "COV2_missing_val", "CL_spread", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_CL_spread, fig4_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig4_r3_c3_lbl <- make_diagonal_heatmap_panel(fig4_r3_data |> filter(available_conc == 2), "COV2_missing_val", "CL_spread", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_CL_spread, fig4_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-
-p_fig4_r4_c1_lbl <- make_diagonal_heatmap_panel(fig4_r4_data |> filter(available_conc == 0), "COV2_missing_val", "RUV_PK_cv", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_RUV_PK_cv, fig4_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig4_r4_c2_lbl <- make_diagonal_heatmap_panel(fig4_r4_data |> filter(available_conc == 1), "COV2_missing_val", "RUV_PK_cv", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_RUV_PK_cv, fig4_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig4_r4_c3_lbl <- make_diagonal_heatmap_panel(fig4_r4_data |> filter(available_conc == 2), "COV2_missing_val", "RUV_PK_cv", "COV2_est_median", "COV2_true", limits_fig4, fig4_fill_low, fig4_fill_mid, fig4_fill_high, fig4_midpoint, fig4_labels$x, label_RUV_PK_cv, fig4_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-
-row1_fig4_lbl <- (p_fig4_r1_c1_lbl + p_fig4_r1_c1_ev + p_fig4_r1_c2_lbl + p_fig4_r1_c2_ev + p_fig4_r1_c3_lbl + p_fig4_r1_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row2_fig4_lbl <- (p_fig4_r2_c1_lbl + p_fig4_r2_c1_ev + p_fig4_r2_c2_lbl + p_fig4_r2_c2_ev + p_fig4_r2_c3_lbl + p_fig4_r2_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row3_fig4_lbl <- (p_fig4_r3_c1_lbl + p_fig4_r3_c1_ev + p_fig4_r3_c2_lbl + p_fig4_r3_c2_ev + p_fig4_r3_c3_lbl + p_fig4_r3_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row4_fig4_lbl <- (p_fig4_r4_c1_lbl + p_fig4_r4_c1_ev + p_fig4_r4_c2_lbl + p_fig4_r4_c2_ev + p_fig4_r4_c3_lbl + p_fig4_r4_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-
-fig4_labeled <- (row1_fig4_lbl / row2_fig4_lbl / row3_fig4_lbl / row4_fig4_lbl / guide_area() / p_cov2_diag_legend) +
-    plot_layout(heights = c(1, 1, 1, 1, 0.25, 0.7), guides = "collect") &
-    theme(
-        legend.position = "bottom",
-        legend.title = element_text(size = 11, face = "bold"),
-        legend.text = element_text(size = 10)
-    )
-
 ggsave(here("output/figures/publication/figure_4_labeled.svg"), fig4_labeled, device = grDevices::svg, width = 16, height = 15.5)
 ggsave(here("output/figures/publication/figure_4_labeled.png"), fig4_labeled, width = 16, height = 15.5)
 ```
-
-```{r display-fig4, echo=FALSE, fig.width=16, fig.height=15.5}
-fig4
-```
-
-### Figure 4 (with numbers on triangles)
 
 ```{r display-fig4-labeled, echo=FALSE, fig.width=16, fig.height=15.5}
 fig4_labeled
@@ -1687,7 +1854,9 @@ fig5_all_vals <- c(
     exp_fig5_r4$exp_val_frem,
     exp_fig5_r4$exp_val_fem
 )
-limits_fig5 <- range(fig5_all_vals, na.rm = TRUE)
+fig5_finite_vals <- fig5_all_vals[!is.na(fig5_all_vals) & is.finite(fig5_all_vals)]
+limits_fig5 <- if (length(fig5_finite_vals) > 0) range(fig5_finite_vals) else c(0, 100)
+if (limits_fig5[1] == limits_fig5[2]) limits_fig5 <- c(limits_fig5[1] - 1, limits_fig5[2] + 1)
 ```
 
 ```{r fig5-panels, include=FALSE}
@@ -1709,7 +1878,10 @@ p_fig5_r1 <- make_diagonal_heatmap_panel(
     x_label = fig5_labels$x,
     y_label = label_COV1_COV2_corr,
     fill_label = fig5_labels$fill,
-    title = fig5_labels$title_col1
+    title = fig5_labels$title_col1,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig5_r1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig5_r1,
@@ -1740,7 +1912,10 @@ p_fig5_r2 <- make_diagonal_heatmap_panel(
     midpoint = fig5_midpoint,
     x_label = fig5_labels$x,
     y_label = label_COV2_CL_corr,
-    fill_label = fig5_labels$fill
+    fill_label = fig5_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig5_r2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig5_r2,
@@ -1771,7 +1946,10 @@ p_fig5_r3 <- make_diagonal_heatmap_panel(
     midpoint = fig5_midpoint,
     x_label = fig5_labels$x,
     y_label = label_CL_spread,
-    fill_label = fig5_labels$fill
+    fill_label = fig5_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig5_r3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig5_r3,
@@ -1802,7 +1980,10 @@ p_fig5_r4 <- make_diagonal_heatmap_panel(
     midpoint = fig5_midpoint,
     x_label = fig5_labels$x,
     y_label = label_RUV_PK_cv,
-    fill_label = fig5_labels$fill
+    fill_label = fig5_labels$fill,
+    show_numbers = TRUE,
+    digits = 1,
+    text_size = 2.2
 )
 p_fig5_r4_ev <- make_diagonal_ev_column_panel(
     data = exp_fig5_r4,
@@ -1825,7 +2006,7 @@ row2_fig5 <- (p_fig5_r2 + p_fig5_r2_ev) + plot_layout(widths = c(1, 0.14))
 row3_fig5 <- (p_fig5_r3 + p_fig5_r3_ev) + plot_layout(widths = c(1, 0.14))
 row4_fig5 <- (p_fig5_r4 + p_fig5_r4_ev) + plot_layout(widths = c(1, 0.14))
 
-fig5 <- (row1_fig5 /
+fig5_labeled <- (row1_fig5 /
     row2_fig5 /
     row3_fig5 /
     row4_fig5 /
@@ -1834,33 +2015,9 @@ fig5 <- (row1_fig5 /
     plot_layout(heights = c(1, 1, 1, 1, 0.4, 0.6), guides = "collect") &
     theme(legend.position = "bottom")
 
-ggsave(here("output/figures/publication/figure_5.svg"), fig5, device = grDevices::svg, width = 6.8, height = 14)
-ggsave(here("output/figures/publication/figure_5.png"), fig5, width = 6.8, height = 14)
-
-# Labeled version: values displayed on each triangle
-p_fig5_r1_lbl <- make_diagonal_heatmap_panel(fig5_r1_data, "COV2_missing_val", "COV1_COV2_corr", "FREM_pct_inside_5_95", "FEM_pct_inside_5_95", limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, x_label = fig5_labels$x, y_label = label_COV1_COV2_corr, fill_label = fig5_labels$fill, title = fig5_labels$title_col1, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig5_r2_lbl <- make_diagonal_heatmap_panel(fig5_r2_data, "COV2_missing_val", "COV2_CL_corr", "FREM_pct_inside_5_95", "FEM_pct_inside_5_95", limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, x_label = fig5_labels$x, y_label = label_COV2_CL_corr, fill_label = fig5_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig5_r3_lbl <- make_diagonal_heatmap_panel(fig5_r3_data, "COV2_missing_val", "CL_spread", "FREM_pct_inside_5_95", "FEM_pct_inside_5_95", limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, x_label = fig5_labels$x, y_label = label_CL_spread, fill_label = fig5_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-p_fig5_r4_lbl <- make_diagonal_heatmap_panel(fig5_r4_data, "COV2_missing_val", "RUV_PK_cv", "FREM_pct_inside_5_95", "FEM_pct_inside_5_95", limits = limits_fig5, fill_low = fig5_fill_low, fill_mid = fig5_fill_mid, fill_high = fig5_fill_high, midpoint = fig5_midpoint, x_label = fig5_labels$x, y_label = label_RUV_PK_cv, fill_label = fig5_labels$fill, show_numbers = TRUE, digits = 1, text_size = 2.2)
-
-row1_fig5_lbl <- (p_fig5_r1_lbl + p_fig5_r1_ev) + plot_layout(widths = c(1, 0.14))
-row2_fig5_lbl <- (p_fig5_r2_lbl + p_fig5_r2_ev) + plot_layout(widths = c(1, 0.14))
-row3_fig5_lbl <- (p_fig5_r3_lbl + p_fig5_r3_ev) + plot_layout(widths = c(1, 0.14))
-row4_fig5_lbl <- (p_fig5_r4_lbl + p_fig5_r4_ev) + plot_layout(widths = c(1, 0.14))
-
-fig5_labeled <- (row1_fig5_lbl / row2_fig5_lbl / row3_fig5_lbl / row4_fig5_lbl / guide_area() / p_diag_legend) +
-    plot_layout(heights = c(1, 1, 1, 1, 0.4, 0.6), guides = "collect") &
-    theme(legend.position = "bottom")
-
 ggsave(here("output/figures/publication/figure_5_labeled.svg"), fig5_labeled, device = grDevices::svg, width = 6.8, height = 14)
 ggsave(here("output/figures/publication/figure_5_labeled.png"), fig5_labeled, width = 6.8, height = 14)
 ```
-
-```{r display-fig5, echo=FALSE, fig.width=6.8, fig.height=14, out.width="50%", fig.align="center"}
-fig5
-```
-
-### Figure 5 (with numbers on triangles)
 
 ```{r display-fig5-labeled, echo=FALSE, fig.width=6.8, fig.height=14, out.width="50%", fig.align="center"}
 fig5_labeled
