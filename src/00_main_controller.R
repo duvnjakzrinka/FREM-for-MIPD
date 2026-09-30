@@ -1,8 +1,6 @@
 library(yaml)
 library(quarto)
 library(here)
-library(doParallel)
-library(foreach)
 library(stringr) # tidyverse package for string manipulation
 
 source("src/utils_execute_NONMEM.R")
@@ -128,24 +126,6 @@ if (is.null(parts_to_run)) parts_to_run <- "all"
 log_msg(paste("Run started. Logs (if errors occur) will be saved to:", log_file_path))
 log_msg(paste("Scenarios to run:", paste(scenario_list, collapse = ", ")))
 log_msg(paste("Parts to run:", paste(parts_to_run, collapse = ", ")))
-
-# -------------------------------------------------------------------------
-# PARALLEL CONFIGURATION
-# -------------------------------------------------------------------------
-if (!is.null(config$execution) && config$execution$parallel == TRUE) {
-  threads <- config$execution$threads
-  if (threads == "auto") {
-    num_workers <- parallel::detectCores() - 1
-    if(num_workers < 1) num_workers <- 1
-  } else {
-    num_workers <- as.numeric(threads)
-  }
-  cl <- makeCluster(num_workers)
-  registerDoParallel(cl)
-  log_msg(paste("Parallel execution enabled with", num_workers, "workers using doParallel."))
-} else {
-  log_msg("Sequential execution enabled.")
-}
 
 # -------------------------------------------------------------------------
 # SCENARIO EXECUTION (Steps 1-6)
@@ -364,25 +344,21 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
 }
 
 
-# Execute scenarios sequentially or in parallel
+# Execute scenarios sequentially one after another
+# Running sequentially here prevents CPU over-subscription and allows
+# 03_scenario_results_fast.R to dedicate all CPU cores to prediction intervals.
 total_scenarios <- length(scenario_list)
 
-if (!is.null(config$execution) && config$execution$parallel == TRUE) {
-  foreach(i = seq_along(scenario_list), .packages = c("quarto", "here", "yaml")) %dopar% {
-    scenario_id <- scenario_list[i]
-    # Re-source necessary files inside the worker environment
-    source("src/utils_execute_NONMEM.R")
-    source("src/utils_logging.R")
-    run_single_scenario(scenario_id, i, total_scenarios)
-    log_msg(paste0("Finished Scenario ID: ", scenario_id, " (", i, "/", total_scenarios, ")"))
-  }
-  stopCluster(cl)
-} else {
-  for (i in seq_along(scenario_list)) {
-    scenario_id <- scenario_list[i]
-    run_single_scenario(scenario_id, i, total_scenarios)
-    log_msg(paste0("Finished Scenario ID: ", scenario_id, " (", i, "/", total_scenarios, ")"))
-  }
+# Loop through each scenario index in the scenario list
+for (i in seq_along(scenario_list)) {
+  # Get the current scenario ID string
+  scenario_id <- scenario_list[i]
+  
+  # Run the full pipeline for this single scenario (Steps 1 through 6)
+  run_single_scenario(scenario_id, i, total_scenarios)
+  
+  # Log progress message upon scenario completion
+  log_msg(paste0("Finished Scenario ID: ", scenario_id, " (", i, "/", total_scenarios, ")"))
 }
 
 ######################################

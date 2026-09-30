@@ -19,10 +19,6 @@ parts_to_run:
 
 results_type: "numerical"
 
-execution:
-  parallel: FALSE # TRUE or FALSE
-  threads: "auto" # "auto" or integer
-
 conc_av:
   - 0
 
@@ -30,12 +26,12 @@ design_to_run_no:
   - "01"
  
 scenario_to_run_no: 
-  - "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
+  - "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20"
 
 # ==========================================
 # Scenario Generator Grid Configuration
 # ==========================================
-generate_scenarios: TRUE
+generate_scenarios: FALSE
 scenario_grid:
   base_file: "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
   variables:

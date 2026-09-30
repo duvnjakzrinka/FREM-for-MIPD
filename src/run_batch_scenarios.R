@@ -11,7 +11,7 @@ library(yaml)
 config_file_path <- "config/run_control.yml"
 
 # Read the existing configuration to preserve all other settings
-# (such as parts_to_run, execution options, conc_av, design_to_run_no, etc.)
+# (such as parts_to_run, conc_av, design_to_run_no, etc.)
 config_data <- read_yaml(config_file_path)
 
 # Ensure 'generate_scenarios' option is set to TRUE in configuration
