@@ -17,6 +17,11 @@ setup_project_folders()
 # Initialize logging (sets filename, clears buffer)
 init_logging()
 
+# Detach MASS if it is attached in the current R session to avoid masking dplyr::select
+if ("package:MASS" %in% search()) {
+  try(detach("package:MASS", unload = TRUE, force = TRUE), silent = TRUE)
+}
+
 # -------------------------------------------------------------------------
 # RUN SETUP
 # -------------------------------------------------------------------------
@@ -118,9 +123,12 @@ scenario_list <- scenarios_to_keep
 parts_to_run <- config$parts_to_run
 if (is.null(parts_to_run)) parts_to_run <- "all"
 
+prediction_interval <- if (!is.null(config$prediction_interval)) config$prediction_interval else FALSE
+
 log_msg(paste("Run started. Logs (if errors occur) will be saved to:", log_file_path))
 log_msg(paste("Scenarios to run:", paste(scenario_list, collapse = ", ")))
 log_msg(paste("Parts to run:", paste(parts_to_run, collapse = ", ")))
+log_msg(paste("Prediction intervals enabled:", prediction_interval))
 
 # -------------------------------------------------------------------------
 # SCENARIO EXECUTION (Steps 1-6)
@@ -267,6 +275,11 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
           conc_av = conc_av
         )
         source("src/03_scenario_results_fast.R", local = environment())
+
+        if (isTRUE(prediction_interval)) {
+          log_msg(paste("  - Deriving prediction intervals for conc_av:", conc_av))
+          source("src/03_scenario_results_prediction_interval.R", local = environment())
+        }
       }, error = function(e) {
         log_msg(paste("Error in Step 6 (Results) for Scenario", scenario_id, "conc_av", conc_av, ":", e$message), type = "ERROR")
       })
