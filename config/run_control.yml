@@ -6,14 +6,18 @@
 #   - "02"
 # If "all" is specified, the controller will automatically fetch all scenario IDs from the config/true_mod_params directory and run them in order.
 # parts_to_run:
-#   - "results_production"  # runs up to 03_scenario_results_fast.R
-#   - "results_analysis"    # runs 03_scenario_results_fast.R, 04_results_all.qmd and 05_results_all_plots.qmd
-#   - "results_summary"     # runs 04_results_all.qmd and 05_results_all_plots.qmd
+#   - "results_production"  # runs scripts up to 03 (Steps 1 to 6)
+#   - "results_analysis"    # runs 03_scenario_results_fast.R and 03_scenario_results_prediction_interval.R
+#   - "across_scenarios"    # runs 04_merge_results_across_scenarios.R and 05_results_global.R
+#   - "all"                 # runs everything
 parts_to_run:
- - "results_production"
+ - "across_scenarios"
+
+prediction_interval: TRUE # TRUE or FALSE
 
 conc_av:
-  - 0
+  - 2
+  - 1
 
 design_to_run_no:
   - "01"

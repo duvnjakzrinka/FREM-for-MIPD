@@ -162,7 +162,7 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   ######################################
   ### SCRIPT 1 ###
   ### creates the model code and scaffold dataset
-  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run) {
     tryCatch({
       log_msg(paste("Step 1: Running 01_scenario_fast.R for Scenario", scenario_id))
       params <- list(
@@ -181,7 +181,7 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   ######################################
   ### DATA SIMULATION ###
 
-  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run) {
     tryCatch({
       log_msg(paste("Step 2: Running Data Simulation (NONMEM) for Scenario", scenario_id))
       
@@ -202,7 +202,7 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   ######################################
   ### SCRIPT 2 ###
   # true dataset postprocessing
-  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run) {
     tryCatch({
       log_msg(paste("Step 3: Running 02_scenario_data_fast.R for Scenario", scenario_id))
       params <- list(
@@ -222,7 +222,7 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   ######################################
   ### FREM PREDICTION ###
 
-  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run) {
     log_msg(paste("Step 4: Starting FREM Predictions for Scenario", scenario_id))
     for (conc_av in conc_av_list) {
       tryCatch({
@@ -244,7 +244,7 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   ######################################
   ### FEM PREDICTION ###
 
-  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run || "results_analysis" %in% parts_to_run) {
+  if ("all" %in% parts_to_run || "results_production" %in% parts_to_run) {
     log_msg(paste("Step 5: Starting FEM Predictions for Scenario", scenario_id))
     for (conc_av in conc_av_list) {
       tryCatch({
@@ -292,36 +292,48 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
 }
 
 
-# Execute scenarios sequentially one after another
-# Running sequentially here prevents CPU over-subscription and allows
-# 03_scenario_results_fast.R to dedicate all CPU cores to prediction intervals.
-total_scenarios <- length(scenario_list)
+# Execute scenario-level workflows (Steps 1 through 6) if requested
+if (any(c("all", "results_production", "results_analysis") %in% parts_to_run)) {
+  total_scenarios <- length(scenario_list)
 
-# Loop through each scenario index in the scenario list
-for (i in seq_along(scenario_list)) {
-  # Get the current scenario ID string
-  scenario_id <- scenario_list[i]
-  
-  # Run the full pipeline for this single scenario (Steps 1 through 6)
-  run_single_scenario(scenario_id, i, total_scenarios)
-  
-  # Log progress message upon scenario completion
-  log_msg(paste0("Finished Scenario ID: ", scenario_id, " (", i, "/", total_scenarios, ")"))
+  for (i in seq_along(scenario_list)) {
+    scenario_id <- scenario_list[i]
+    run_single_scenario(scenario_id, i, total_scenarios)
+    log_msg(paste0("Finished Scenario ID: ", scenario_id, " (", i, "/", total_scenarios, ")"))
+  }
 }
 
 ######################################
 ### SCRIPT 4 ###
 # synthesis of results across scenarios
-if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run || "results_summary" %in% parts_to_run) {
-  log_msg(paste("Step 7: Running final synthesis (04_results_all.qmd)"))
+if ("all" %in% parts_to_run || "across_scenarios" %in% parts_to_run) {
+  log_msg(paste("Step 7: Running final synthesis (04_merge_results_across_scenarios.R)"))
   tryCatch({
-    quarto_render(
-      input = "src/04_results_all.qmd",
-      output_file = "04_results_all.html"
-    )
-    log_msg("Final synthesis completed - csv. file generated.")
+    source("src/04_merge_results_across_scenarios.R", local = environment())
+    log_msg("Final synthesis completed - summary_scenario_results.csv generated.")
   }, error = function(e) {
     log_msg(paste("Error in Step 7 (Final Synthesis - CSV):", e$message), type = "ERROR")
+  })
+}
+
+######################################
+### SCRIPT 5 ###
+# global results reporting across scenarios
+if ("all" %in% parts_to_run || "across_scenarios" %in% parts_to_run) {
+  log_msg(paste("Step 8: Running global reporting (05_results_global)"))
+  tryCatch({
+    if (file.exists("src/05_results_global.R")) {
+      source("src/05_results_global.R", local = environment())
+      log_msg("Global results script completed successfully.")
+    } else if (file.exists("src/05_results_global.qmd")) {
+      quarto_render(
+        input = "src/05_results_global.qmd",
+        output_file = "05_results_global.html"
+      )
+      log_msg("Global results report completed successfully.")
+    }
+  }, error = function(e) {
+    log_msg(paste("Error in Step 8 (Global Results):", e$message), type = "ERROR")
   })
 }
 

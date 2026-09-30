@@ -80,17 +80,12 @@ bias_comparison <- concentration_data %>%
         improvement_abs_bias = FEM_abs_bias - FREM_abs_bias
     )
 
-# 2) Extract the FREM estimate of COV2.
-#    This is kept as a scenario-level value. For conc_av != 0 the field stays empty.
-COV2_est_median <- NA_real_
-if (params$conc_av == 0) {
-    COV2_est_median <- all_data_raw %>%
-        filter(model_type == "FREM", MDV == 1, EVID == 0, FREMTYPE == 2) %>%
-        summarise(value = median(IPRED, na.rm = TRUE)) %>%
-        pull(value)
-}
-
-
+# 2) Extract the FREM estimate of COV2 (missing covariate median estimate).
+#    Calculated across all conc_av scenarios from the FREM predictions.
+COV2_est_median <- all_data_raw |>
+    filter(model_type == "FREM", MDV == 1, EVID == 0, FREMTYPE == 2) |>
+    summarise(value = median(IPRED, na.rm = TRUE)) |>
+    pull(value)
 
 
 # -----------------------------------------------------------------------------
@@ -107,6 +102,9 @@ scenario_summary <- bias_comparison %>%
         task_code = substr(scenario_no, 1, 5),
         scenario_no = scenario_no,
         design_no = design_no,
+
+        median_FREM_abs_bias = median(FREM_abs_bias, na.rm = TRUE),
+        median_FEM_abs_bias = median(FEM_abs_bias, na.rm = TRUE),
 
         median_improvement_abs_bias = median(improvement_abs_bias, na.rm = TRUE),
         prop_pos_abs_bias = mean(improvement_abs_bias > 0, na.rm = TRUE) * 100,
