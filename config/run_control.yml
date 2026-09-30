@@ -6,18 +6,11 @@
 #   - "02"
 # If "all" is specified, the controller will automatically fetch all scenario IDs from the config/true_mod_params directory and run them in order.
 # parts_to_run:
-#   - "results_production"  # runs up to 03_scenario_results.qmd
-#   - "results_analysis"    # runs 03_scenario_results.qmd, 04_results_all.qmd and 05_results_all_plots.qmd
+#   - "results_production"  # runs up to 03_scenario_results_fast.R
+#   - "results_analysis"    # runs 03_scenario_results_fast.R, 04_results_all.qmd and 05_results_all_plots.qmd
 #   - "results_summary"     # runs 04_results_all.qmd and 05_results_all_plots.qmd
-#   - "all"                 # runs everything
-# results_type:
-#   - "numerical"           # runs src/03_scenario_results_fast.R
-#   - "plots"               # runs src/03_scenario_results.qmd
-
 parts_to_run:
  - "results_production"
-
-results_type: "numerical"
 
 conc_av:
   - 0
