@@ -29,8 +29,8 @@ theme_FU <- function() {
 # --- Labels for axis titles (change here to update all plots) ---
 
 # 03_scenario_results labels (per-scenario analysis)
-label_improvement_abs_bias <- "Difference in absolute bias \n(FFEM - FREM) [mg/L]"
-label_improvement_rel_bias <- "Difference in relative bias \n(FFEM - FREM) [% points]"
+label_improvement_abs_bias <- "Difference in absolute prediction error \n(FFEM - FREM) [mg/L]"
+label_improvement_rel_bias <- "Difference in relative prediction error \n(FFEM - FREM) [% points]"
 label_true_value           <- "True minimum concentration [mg/L]"
 label_TRUECL               <- "True clearance [L/h]"
 label_CONDETA1             <- "True random deviation in CL [mg/L]"
@@ -38,15 +38,15 @@ label_TRUECOV1             <- "Observed covariate 1 value"
 label_COV2_est             <- "FREM estimated missing covariate"
 label_FEM_rel_bias         <- "FEM relative bias [%]"
 label_FREM_rel_bias        <- "FREM relative bias [%]"
-label_FEM_abs_rel_bias     <- "FEM absolute relative bias [%]"
-label_FREM_abs_rel_bias    <- "FREM absolute relative bias [%]"
+label_FEM_abs_rel_bias     <- "FEM absolute relative prediction error [%]"
+label_FREM_abs_rel_bias    <- "FREM absolute relative prediction error [%]"
 label_CL_individual        <- "Individual clearance [L/h]"
 label_V_individual         <- "Individual volume of distribution [L]"
-label_median_improvement_abs_bias <- "Median difference in absolute bias \n(FFEM - FREM) [mg/L]"
+label_median_improvement_abs_bias <- "Median difference in absolute prediction error \n(FFEM - FREM) [mg/L]"
 label_DV_TRUEIPRED         <- "True residual [mg/L]"
 
 # 05_results_all_plots labels (cross-scenario comparison)
-label_median_improvement_rel_bias <- "Median difference in relative bias\n(FFEM - FREM) [% points]"
+label_median_improvement_rel_bias <- "Median difference in relative prediction error\n(FFEM - FREM) [% points]"
 label_prop_pos_rel_bias           <- "Proportion with positive difference, %"
 label_prop_pos_abs_bias           <- "Proportion with positive difference, %"
 label_CL_spread                   <- "Total IIV in CL [%CV]"

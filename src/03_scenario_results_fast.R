@@ -4,7 +4,7 @@
 # It does not create plots and it does not export the per-individual table.
 
 # params <- list(
-#   scenario_source_file = "config/true_mod_params/10000___cov2_-2p5__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+#   scenario_source_file = "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
 #   design_source_file = "config/study_design/01_q1d.R",
 #   conc_av = 0
 # )
@@ -14,14 +14,16 @@ if (!exists("params")) {
     stop("This script expects a params list with scenario_source_file, design_source_file, and conc_av.")
 }
 
-#library(MASS)
 library(here)
 library(dplyr)
 library(tidyr)
 library(future.apply)
+library(ggplot2)
+library(patchwork)
 
-# Load the model solver and the scenario/design definitions.
+# Load the model solver, plotting theme, and the scenario/design definitions.
 source(here("config/nlmixr/1-cmt.R"))
+source(here("config/ggplot_theme_FU.R"))
 source(here(params$design_source_file))
 source(here(params$scenario_source_file))
 
@@ -333,5 +335,279 @@ write.csv(
     row.names = FALSE,
     quote = FALSE
 )
+
+# -----------------------------------------------------------------------------
+# C) Composite Multi-Panel Figure Export (Panels A to F)
+# -----------------------------------------------------------------------------
+# Generates a standalone 6-panel composite figure combining population metrics
+# and covariate estimations, and exports it directly as a high-resolution PNG.
+
+# Plot styling colors from theme and custom palettes
+col_frem          <- fu_col$orange
+col_fem           <- fu_col$blue
+col_true          <- "gray50"
+col_density_fill  <- "#CCDADE"
+col_density_alpha <- 0.8
+bg_pos_fill       <- "#E7EFEC"  # soft green shade for positive bias improvement
+bg_pos_alpha      <- 0.6
+bg_neg_fill       <- "#ECD0DB"  # soft red shade for negative bias improvement
+bg_neg_alpha      <- 0.6
+point_alpha       <- 0.8
+point_size        <- 2.0
+point_stroke      <- 0.9
+grad_colors       <- c(fu_col$blue, fu_col$light_green, fu_col$orange)
+col_grid_major    <- "gray60"
+
+# 1. Extract and format per-parameter data
+# Concentration predictions (trough)
+IPRED_df <- all_data_raw |> 
+    filter(MDV == 1, EVID == 0, FREMTYPE == 0) |> 
+    group_by(ID, model_type) |> 
+    slice(1) |> 
+    ungroup() |> 
+    select(model_type, ID, IPRED, TRUEIPRED, TRUECOV1, TRUECL, TRUEV, CONDETA1, ETA1, ETA4) |> 
+    mutate(
+        parameter = "Drug concentration",
+        bias = IPRED - TRUEIPRED,
+        abs_bias = abs(bias),
+        rel_bias = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
+        abs_rel_bias = abs(rel_bias)
+    ) |> 
+    select(model_type, ID, parameter, bias, abs_bias, rel_bias, abs_rel_bias, value = IPRED, true_value = TRUEIPRED, TRUECOV1, TRUECL, TRUEV, CONDETA1, ETA1, ETA4)
+
+# Individual clearance estimates
+CL_df <- all_data_raw |> 
+    select(model_type, ID, CL, TRUECL, TRUECOV1, TRUEV) |> 
+    group_by(ID, model_type) |> 
+    distinct() |> 
+    ungroup() |> 
+    mutate(
+        parameter = "CL",
+        bias = CL - TRUECL,
+        abs_bias = abs(bias),
+        rel_bias = 100 * (CL - TRUECL) / TRUECL,
+        abs_rel_bias = abs(rel_bias)
+    ) |> 
+    select(model_type, ID, parameter, bias, abs_bias, rel_bias, abs_rel_bias, value = CL, true_value = TRUECL, TRUECOV1, TRUEV)
+
+# Missing covariate estimates (FREMTYPE == 2)
+COV2_df <- all_data_raw |> 
+    filter(MDV == 1, EVID == 0, FREMTYPE == 2) |> 
+    select(model_type, ID, IPRED, TRUEIPRED, TRUECOV2, TRUECOV1, TRUECL, TRUEV) |> 
+    mutate(
+        parameter = "Missing covariate",
+        bias = IPRED - TRUEIPRED,
+        abs_bias = abs(bias),
+        rel_bias = 100 * (IPRED - TRUEIPRED) / TRUEIPRED,
+        abs_rel_bias = abs(rel_bias)
+    ) |> 
+    select(model_type, ID, parameter, bias, abs_bias, rel_bias, abs_rel_bias, value = IPRED, true_value = TRUEIPRED, TRUECOV2, TRUECOV1, TRUECL, TRUEV)
+
+# Reshape concentration predictions to wide format for model-to-model comparison
+IPRED_wide_plot <- IPRED_df |> 
+    pivot_wider(
+        id_cols = c(ID, parameter, true_value, TRUECOV1, TRUECL, TRUEV),
+        names_from = model_type,
+        values_from = c(bias, abs_bias, rel_bias, abs_rel_bias, value, CONDETA1, ETA1, ETA4),
+        names_glue = "{model_type}_{.value}"
+    ) |> 
+    mutate(
+        improvement_rel_bias = FEM_abs_rel_bias - FREM_abs_rel_bias,
+        improvement_abs_bias = FEM_abs_bias - FREM_abs_bias,
+        impr_rel_pos = improvement_rel_bias > 0,
+        impr_abs_pos = improvement_abs_bias > 0,
+        CONDETA1 = coalesce(FREM_CONDETA1, FEM_CONDETA1),
+        ETA1 = coalesce(FREM_ETA1, FEM_ETA1),
+        ETA4 = coalesce(FREM_ETA4, FEM_ETA4),
+        COV2_est = COV2_df$value,
+        # Group ordering according to relative model accuracy
+        group = factor(
+            case_when(
+                true_value >= FREM_value & FREM_value >= FEM_value ~ "True >= FREM >= FFEM",
+                true_value >= FEM_value  & FEM_value >= FREM_value  ~ "True >= FFEM >= FREM",
+                FREM_value >= true_value & true_value >= FEM_value ~ "FREM >= True >= FFEM",
+                FEM_value  >= true_value & true_value >= FREM_value ~ "FFEM >= True >= FREM",
+                FREM_value >= FEM_value  & FEM_value >= true_value  ~ "FREM >= FFEM >= True",
+                FEM_value  >= FREM_value & FREM_value >= true_value ~ "FFEM >= FREM >= True",
+                TRUE                                               ~ NA_character_
+            ),
+            levels = c(
+                "True >= FREM >= FFEM",
+                "True >= FFEM >= FREM",
+                "FREM >= True >= FFEM",
+                "FFEM >= True >= FREM",
+                "FREM >= FFEM >= True",
+                "FFEM >= FREM >= True"
+            )
+        )
+    )
+
+IPRED_summary_plot <- IPRED_wide_plot |> 
+    summarise(
+        prop_pos_abs_bias = mean(improvement_abs_bias > 0, na.rm = TRUE) * 100,
+        median_improvement_abs_bias = median(improvement_abs_bias, na.rm = TRUE),
+        true_value_median = median(true_value, na.rm = TRUE)
+    )
+
+# Compute true missing covariate value based on scenario parameters
+COV2_true <- if (COV2_dist == "lognorm") {
+    COV2_sd_log <- sqrt(log((COV2_spread / 100)^2 + 1))
+    COV2_center * exp(COV2_missing_val * COV2_sd_log)
+} else {
+    COV2_center + COV2_missing_val * COV2_spread
+}
+
+# --- Panel A: COV2 Density Distribution (Figure 0) ---
+x_grid_cov2 <- pretty(IPRED_wide_plot$COV2_est)
+p_cov2_density <- ggplot(IPRED_wide_plot, aes(x = COV2_est)) +
+    geom_vline(xintercept = x_grid_cov2, color = col_grid_major, linewidth = 0.3) +
+    geom_density(fill = col_density_fill, alpha = col_density_alpha) +
+    geom_vline(xintercept = COV2_true, linetype = "dashed", color = "black", linewidth = 0.8) +
+    annotate("text", x = COV2_true, y = Inf, label = "true", color = "black", angle = 90, vjust = 1.5, hjust = 1.1) +
+    geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) +
+    annotate("text", x = COV2_center, y = Inf, label = "in FFEM", color = "black", angle = 90, vjust = 1.5, hjust = 1.1) +
+    annotate("text", x = COV2_center, y = Inf, label = "assumed", color = "black", angle = 90, vjust = -0.5, hjust = 1.1) +
+    labs(x = label_COV2_est, y = "Density") +
+    theme_FU() +
+    theme(panel.grid = element_blank())
+
+# --- Panel B: Estimated CL Distribution Overlay (Figure 4) ---
+cl_frem <- CL_df |> filter(model_type == "FREM") |> select(ID, value) |> mutate(type = "FREM")
+cl_ffem <- CL_df |> filter(model_type == "FEM")  |> select(ID, value) |> mutate(type = "FFEM")
+cl_true <- CL_df |> filter(model_type == "FREM") |> select(ID, value = true_value) |> mutate(type = "True")
+cl_combined <- bind_rows(cl_true, cl_frem, cl_ffem) |> 
+    mutate(type = factor(type, levels = c("True", "FREM", "FFEM")))
+tvcl_val <- median(cl_true$value, na.rm = TRUE)
+
+p_cl_overlay <- ggplot(cl_combined, aes(x = value, fill = type, color = type)) +
+    geom_density(alpha = 0.3, linewidth = 0.8) +
+    geom_vline(xintercept = CL_median, linetype = "dashed", color = "black", linewidth = 0.8) +
+    annotate("text", x = CL_median, y = Inf, label = "TVCL of\ntypical population", color = "black", angle = 90, vjust = -0.3, hjust = 1.1, lineheight = 0.9) +
+    geom_vline(xintercept = tvcl_val, linetype = "dashed", color = "black", linewidth = 0.8) +
+    annotate("text", x = tvcl_val, y = Inf, label = "True TVCL", color = "black", angle = 90, vjust = -0.5, hjust = 1.1) +
+    scale_fill_manual(values = c("True" = col_true, "FREM" = col_frem, "FFEM" = col_fem)) +
+    scale_color_manual(values = c("True" = col_true, "FREM" = col_frem, "FFEM" = col_fem)) +
+    labs(x = "Estimated individual CL", y = "Density", fill = "", color = "") +
+    theme_FU() +
+    theme(legend.position = "bottom")
+
+# --- Panel C: Absolute Bias Improvement Distribution (Figure 1) ---
+x_grid_fig1 <- pretty(IPRED_wide_plot$improvement_abs_bias)
+p_improv_abs <- ggplot(IPRED_wide_plot, aes(x = improvement_abs_bias)) +
+    annotate("rect", xmin = 0, xmax = Inf, ymin = -Inf, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
+    annotate("rect", xmin = -Inf, xmax = 0, ymin = -Inf, ymax = Inf, fill = bg_neg_fill, alpha = bg_neg_alpha) +
+    geom_vline(xintercept = x_grid_fig1, color = col_grid_major, linewidth = 0.3) +
+    geom_density(fill = col_density_fill, alpha = col_density_alpha) +
+    geom_vline(xintercept = 0, linetype = "dashed", color = "black", linewidth = 0.8) +
+    annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary_plot$prop_pos_abs_bias, 1), "%"), hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
+    annotate("text", x = -Inf, y = Inf, label = paste0(round(100 - IPRED_summary_plot$prop_pos_abs_bias, 1), "%"), hjust = -0.1, vjust = 1.5, color = "black", fontface = "bold") +
+    labs(x = label_improvement_abs_bias, y = "Density") +
+    theme_FU() +
+    theme(panel.grid = element_blank())
+
+# --- Panels D, E, F: Scatter Plots of Estimated COV2 vs Bias Improvement (Figures 2, 2b, 2c) ---
+y_grid_fig2 <- pretty(IPRED_wide_plot$improvement_abs_bias)
+x_grid_fig2 <- pretty(IPRED_wide_plot$COV2_est)
+
+# Panel D: Colored by TRUECOV1 (Figure 2b)
+p_abs_COV2_est_COV1 <- ggplot(IPRED_wide_plot, aes(y = improvement_abs_bias, x = COV2_est, color = TRUECOV1)) +
+    annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
+    annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
+    geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
+    geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
+    geom_hline(yintercept = IPRED_summary_plot$median_improvement_abs_bias, color = "black", linewidth = 1) + 
+    geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) + 
+    annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true", color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+    geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) + 
+    annotate("text", x = COV2_center, y = -Inf, label = "in FFEM", color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+    annotate("text", x = COV2_center, y = -Inf, label = "assumed", color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+    geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
+    scale_color_gradientn(colors = grad_colors) +
+    annotate("text", x = -Inf, y = IPRED_summary_plot$median_improvement_abs_bias, label = "median", color = "black", vjust = -0.5, hjust = -0.1) +
+    annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary_plot$prop_pos_abs_bias, 1), "%"), hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
+    annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary_plot$prop_pos_abs_bias, 1), "%"), hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
+    labs(x = label_COV2_est, y = label_improvement_abs_bias, color = label_TRUECOV1) +
+    theme_FU() + 
+    theme(legend.position = "bottom", legend.direction = "horizontal", panel.grid = element_blank())
+
+# Panel E: Colored by CONDETA1 (Figure 2)
+p_abs_COV2_est_ETA <- ggplot(IPRED_wide_plot, aes(y = improvement_abs_bias, x = COV2_est, color = CONDETA1)) +
+    annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
+    annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
+    geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
+    geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
+    geom_hline(yintercept = IPRED_summary_plot$median_improvement_abs_bias, color = "black", linewidth = 1) + 
+    geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) + 
+    annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true", color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+    geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) + 
+    annotate("text", x = COV2_center, y = -Inf, label = "in FFEM", color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+    annotate("text", x = COV2_center, y = -Inf, label = "assumed", color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+    geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
+    scale_color_gradientn(colors = grad_colors) +
+    annotate("text", x = -Inf, y = IPRED_summary_plot$median_improvement_abs_bias, label = "median", color = "black", vjust = -0.5, hjust = -0.1) +
+    annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary_plot$prop_pos_abs_bias, 1), "%"), hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
+    annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary_plot$prop_pos_abs_bias, 1), "%"), hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
+    labs(x = label_COV2_est, y = label_improvement_abs_bias, color = label_CONDETA1) +
+    theme_FU() + 
+    theme(legend.position = "bottom", legend.direction = "horizontal", panel.grid = element_blank())
+
+# Panel F: Colored by Prediction Group (Figure 2c)
+p_abs_COV2_est_group <- ggplot(IPRED_wide_plot, aes(y = improvement_abs_bias, x = COV2_est, color = group)) +
+    annotate("rect", xmin = -Inf, xmax = Inf, ymin = 0, ymax = Inf, fill = bg_pos_fill, alpha = bg_pos_alpha) +
+    annotate("rect", xmin = -Inf, xmax = Inf, ymin = -Inf, ymax = 0, fill = bg_neg_fill, alpha = bg_neg_alpha) +
+    geom_hline(yintercept = y_grid_fig2, color = col_grid_major, linewidth = 0.3) +
+    geom_vline(xintercept = x_grid_fig2, color = col_grid_major, linewidth = 0.3) +
+    geom_hline(yintercept = IPRED_summary_plot$median_improvement_abs_bias, color = "black", linewidth = 1) + 
+    geom_vline(xintercept = unique(FREM$TRUECOV2), linetype = "dashed", color = "black", linewidth = 0.8) + 
+    annotate("text", x = unique(FREM$TRUECOV2), y = -Inf, label = "true", color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+    geom_vline(xintercept = COV2_center, linetype = "dashed", color = "black", linewidth = 0.8) + 
+    annotate("text", x = COV2_center, y = -Inf, label = "in FFEM", color = "black", angle = 90, vjust = 1.5, hjust = -0.1) +
+    annotate("text", x = COV2_center, y = -Inf, label = "assumed", color = "black", angle = 90, vjust = -0.5, hjust = -0.1) +
+    geom_point(shape = 1, size = point_size, stroke = point_stroke, alpha = point_alpha) +
+    scale_color_manual(
+        values = c(
+            "True >= FREM >= FFEM" = fu_col$dark_blue,
+            "True >= FFEM >= FREM" = fu_col$blue,
+            "FREM >= True >= FFEM" = fu_col$orange,
+            "FFEM >= True >= FREM" = fu_col$light_green,
+            "FREM >= FFEM >= True" = fu_col$red,
+            "FFEM >= FREM >= True" = fu_col$dark_green
+        ),
+        drop = FALSE,
+        na.value = "gray60"
+    ) +
+    guides(color = guide_legend(ncol = 2, byrow = FALSE, override.aes = list(shape = 16, size = 3))) +
+    annotate("text", x = -Inf, y = IPRED_summary_plot$median_improvement_abs_bias, label = "median", color = "black", vjust = -0.5, hjust = -0.1) +
+    annotate("text", x = Inf, y = Inf, label = paste0(round(IPRED_summary_plot$prop_pos_abs_bias, 1), "%"), hjust = 1.1, vjust = 1.5, color = "black", fontface = "bold") +
+    annotate("text", x = Inf, y = -Inf, label = paste0(round(100 - IPRED_summary_plot$prop_pos_abs_bias, 1), "%"), hjust = 1.1, vjust = -0.5, color = "black", fontface = "bold") +
+    labs(x = label_COV2_est, y = label_improvement_abs_bias, color = "IPRED") +
+    theme_FU() + 
+    theme(
+        legend.position = "bottom",
+        legend.direction = "horizontal",
+        legend.title = element_text(size = 9, face = "plain"),
+        legend.text = element_text(size = 8),
+        panel.grid = element_blank()
+    )
+
+# --- Assemble Composite 6-Panel Figure with Patchwork ---
+p_composite <- (p_cov2_density | p_cl_overlay | p_improv_abs) /
+               (p_abs_COV2_est_COV1 | p_abs_COV2_est_ETA | p_abs_COV2_est_group) +
+    plot_annotation(tag_levels = 'A')
+
+# --- Export Figure as Standalone PNG ---
+fig_dir <- here("output", "figures", "scenarios")
+dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
+
+fig_path <- file.path(fig_dir, paste0(scenario_no, "_", design_no, "_", params$conc_av, ".png"))
+ggsave(
+    filename = fig_path,
+    plot = p_composite,
+    width = 13.0,
+    height = 8.0,
+    dpi = 300
+)
+
+message("Saved scenario composite figure to: ", fig_path)
 
 

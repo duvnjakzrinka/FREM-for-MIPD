@@ -267,23 +267,6 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
           conc_av = conc_av
         )
         source("src/03_scenario_results_fast.R", local = environment())
-
-        # Render 03_scenario_key_plots.qmd to output/src/ with file and scenario name
-        log_msg(paste("  - Rendering 03_scenario_key_plots.qmd for conc_av:", conc_av))
-        quarto_render(
-          input = "src/03_scenario_key_plots.qmd",
-          output_file = paste0("03_scenario_key_plots_", scenario_id, "_", design, "_", conc_av, ".html"),
-          execute_params = list(
-            "scenario_source_file" = scenario_config_path,
-            "design_source_file" = design_config_path,
-            "conc_av" = conc_av,
-            "subtitle" = paste0(
-              "Scenario ID: ", scenario_id, 
-              "<br>Study design: ", design,
-              "<br>Number of concentrations available: ", conc_av
-            )
-          )
-        )
       }, error = function(e) {
         log_msg(paste("Error in Step 6 (Results) for Scenario", scenario_id, "conc_av", conc_av, ":", e$message), type = "ERROR")
       })
@@ -326,23 +309,6 @@ if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run || "results_
     log_msg("Final synthesis completed - csv. file generated.")
   }, error = function(e) {
     log_msg(paste("Error in Step 7 (Final Synthesis - CSV):", e$message), type = "ERROR")
-  })
-}
-
-######################################
-### SCRIPT 5 ###
-# synthesis of results across scenarios - plots
-if ("all" %in% parts_to_run || "results_analysis" %in% parts_to_run || "results_summary" %in% parts_to_run) {
-  log_msg(paste("Step 8: Running final synthesis (05_results_all_plots.qmd)"))
-
-  tryCatch({
-    quarto_render(
-      input = "src/05_results_all_plots.qmd",
-      output_file = "05_results_all_plots.html"
-    )
-    log_msg("Final synthesis completed - plots generated.")
-  }, error = function(e) {
-    log_msg(paste("Error in Step 7 (Final Synthesis - Plots):", e$message), type = "ERROR")
   })
 }
 

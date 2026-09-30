@@ -8,6 +8,7 @@ setup_project_folders <- function() {
     "artifacts/varcov",
     "artifacts/NONMEM",
     "output/figures",
+    "output/figures/scenarios",
     "output/figures/presentation",
     "output/results",
     "output/tables",
