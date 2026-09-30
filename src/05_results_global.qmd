@@ -1163,9 +1163,6 @@ row4_fig3 <- (p_fig3_r4_c1 + p_fig3_r4_c1_ev + p_fig3_r4_c2 + p_fig3_r4_c2_ev + 
 fig3_labeled <- (row1_fig3 / row2_fig3 / row3_fig3 / row4_fig3) +
     plot_layout(guides = "collect") &
     theme(legend.position = "bottom")
-
-ggsave(here("output/figures/publication/figure_3_labeled.svg"), fig3_labeled, device = grDevices::svg, width = 15, height = 12)
-ggsave(here("output/figures/publication/figure_3_labeled.png"), fig3_labeled, width = 15, height = 12)
 ```
 
 ```{r display-fig3-labeled, echo=FALSE, fig.width=15, fig.height=12}
@@ -1775,9 +1772,6 @@ fig4_labeled <- (row1_fig4 /
         legend.title = element_text(size = 11, face = "bold"),
         legend.text = element_text(size = 10)
     )
-
-ggsave(here("output/figures/publication/figure_4_labeled.svg"), fig4_labeled, device = grDevices::svg, width = 16, height = 15.5)
-ggsave(here("output/figures/publication/figure_4_labeled.png"), fig4_labeled, width = 16, height = 15.5)
 ```
 
 ```{r display-fig4-labeled, echo=FALSE, fig.width=16, fig.height=15.5}
@@ -2014,9 +2008,6 @@ fig5_labeled <- (row1_fig5 /
     p_diag_legend) +
     plot_layout(heights = c(1, 1, 1, 1, 0.4, 0.6), guides = "collect") &
     theme(legend.position = "bottom")
-
-ggsave(here("output/figures/publication/figure_5_labeled.svg"), fig5_labeled, device = grDevices::svg, width = 6.8, height = 14)
-ggsave(here("output/figures/publication/figure_5_labeled.png"), fig5_labeled, width = 6.8, height = 14)
 ```
 
 ```{r display-fig5-labeled, echo=FALSE, fig.width=6.8, fig.height=14, out.width="50%", fig.align="center"}
@@ -2346,24 +2337,32 @@ p_legends <- (wrap_elements(leg_frem_grob) + wrap_elements(leg_ffem_grob)) +
 
 figS1 <- (p_figS1_p1 / p_figS1_p2 / p_figS1_p3 / p_legends) +
     plot_layout(heights = c(1, 1, 1, 0.20))
-
-ggsave(
-    here("output/figures/publication/figure_S1.svg"),
-    figS1,
-    device = grDevices::svg,
-    width = 11,
-    height = 12
-)
-ggsave(
-    here("output/figures/publication/figure_S1.png"),
-    figS1,
-    width = 11,
-    height = 12
-)
 ```
 
 ```{r display-figS1, echo=FALSE, fig.width=11, fig.height=12}
 figS1
+```
+
+```{r export-figures, eval=FALSE, include=FALSE}
+# ==============================================================================
+# Export figures to publication folder (commented out for now)
+# ==============================================================================
+
+# --- Figure 3 ---
+# ggsave(here("output/figures/publication/figure_3_labeled.svg"), fig3_labeled, device = grDevices::svg, width = 15, height = 12)
+# ggsave(here("output/figures/publication/figure_3_labeled.png"), fig3_labeled, width = 15, height = 12)
+
+# --- Figure 4 ---
+# ggsave(here("output/figures/publication/figure_4_labeled.svg"), fig4_labeled, device = grDevices::svg, width = 16, height = 15.5)
+# ggsave(here("output/figures/publication/figure_4_labeled.png"), fig4_labeled, width = 16, height = 15.5)
+
+# --- Figure 5 ---
+# ggsave(here("output/figures/publication/figure_5_labeled.svg"), fig5_labeled, device = grDevices::svg, width = 6.8, height = 14)
+# ggsave(here("output/figures/publication/figure_5_labeled.png"), fig5_labeled, width = 6.8, height = 14)
+
+# --- Figure S1 ---
+# ggsave(here("output/figures/publication/figure_S1.svg"), figS1, device = grDevices::svg, width = 11, height = 12)
+# ggsave(here("output/figures/publication/figure_S1.png"), figS1, width = 11, height = 12)
 ```
 
 <!--

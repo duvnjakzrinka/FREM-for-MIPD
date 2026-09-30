@@ -125,7 +125,6 @@ varcov_bundle <- list(
   red_FREM = red_FREM
 )
 
-saveRDS(FFEM, here("artifacts", "varcov", paste0(scenario_no, "_", design_no, "_FFEM.rds")))
 saveRDS(varcov_bundle, here("artifacts", "varcov", paste0(scenario_no, "_", design_no, "_varcov_bundle.rds")))
 
 # Scaffold data generation for the NONMEM simulation model.
