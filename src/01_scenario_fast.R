@@ -122,7 +122,8 @@ varcov_bundle <- list(
   frem_means = frem_means,
   frem_matrix = frem_matrix,
   FFEM = FFEM,
-  red_FREM = red_FREM
+  red_FREM = red_FREM,
+  cond = cond
 )
 
 saveRDS(varcov_bundle, here("artifacts", "varcov", paste0(scenario_no, "_", design_no, "_varcov_bundle.rds")))
