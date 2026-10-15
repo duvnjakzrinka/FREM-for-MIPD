@@ -74,6 +74,8 @@ FFEM <- compute_conditional_mvnorm(
 # These FFEM-derived quantities are required by template token replacement.
 COV1_CL_effect <- as.numeric(FFEM$coefficients["CL", "COV1"])
 COV1_VC_effect <- as.numeric(FFEM$coefficients["VC", "COV1"])
+COV2_CL_effect <- as.numeric(FFEM$coefficients["CL", "COV2"])
+COV2_VC_effect <- as.numeric(FFEM$coefficients["VC", "COV2"])
 omega_block_fem <- paste(as.numeric(FFEM$conditional_cov[upper.tri(FFEM$conditional_cov, diag = TRUE)]), collapse = " ")
 
 # Conditional distribution used by simulation template token replacement.
@@ -114,6 +116,10 @@ varcov_bundle <- list(
   design_no = design_no,
   scenario_description = scenario_description,
   design_description = design_description,
+  base_model_no = if (exists("base_model_no")) base_model_no else NA,
+  base_model_description = if (exists("base_model_description")) base_model_description else NA,
+  base_model = if (exists("base_model")) base_model else NA,
+  base_model_file = if (exists("base_model_file")) base_model_file else NA,
   dose_amt = dose_amt,
   dosing_times = dosing_times,
   obs_times = obs_times,

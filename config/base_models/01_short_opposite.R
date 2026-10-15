@@ -1,6 +1,10 @@
-scenario_no <- '00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20'
-scenario_description <- 'cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20'
-base_model_file <- '00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R'
+base_model_no <- "01"
+base_model_description <- "short_opposite"
+base_model <- "01_short_opposite"
+base_model_file <- "01_short_opposite.R"
+
+scenario_no <- "01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20"
+scenario_description <- "cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20"
 
 # Definition of true PK parameters
 CL_median <- 4 # L/h

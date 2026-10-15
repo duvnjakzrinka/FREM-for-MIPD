@@ -24,7 +24,7 @@ config_data$generate_scenarios <- TRUE
 # Configuration Grid 1:
 # Varies COV2_missing_val (11 values) and COV2_CL_corr (9 values)
 grid_1 <- list(
-  base_file = "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+  base_file = "01_short_opposite.R",
   variables = list(
     COV2_missing_val = list(min = -2.5, max = 2.5, length_out = 11),
     COV1_COV2_corr   = list(min = -0.5, max = 0.9, length_out = 1),
@@ -37,7 +37,7 @@ grid_1 <- list(
 # Configuration Grid 2:
 # Varies COV2_missing_val (11 values) and CL_spread (16 values)
 grid_2 <- list(
-  base_file = "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+  base_file = "01_short_opposite.R",
   variables = list(
     COV2_missing_val = list(min = -2.5, max = 2.5, length_out = 11),
     COV1_COV2_corr   = list(min = -0.5, max = 0.9, length_out = 1),
@@ -50,7 +50,7 @@ grid_2 <- list(
 # Configuration Grid 3:
 # Varies COV2_missing_val (11 values) and RUV_PK_cv (8 values)
 grid_3 <- list(
-  base_file = "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+  base_file = "01_short_opposite.R",
   variables = list(
     COV2_missing_val = list(min = -2.5, max = 2.5, length_out = 11),
     COV1_COV2_corr   = list(min = -0.5, max = 0.9, length_out = 1),
@@ -61,7 +61,7 @@ grid_3 <- list(
 )
 
 # grid_4 <- list(
-#   base_file = "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+#   base_file = "01_short_opposite.R",
 #   variables = list(
 #     COV2_missing_val = list(min = -2.5, max = 2.5, length_out = 11),
 #     COV1_COV2_corr   = list(min = -0.9, max = 0.9, length_out = 10),

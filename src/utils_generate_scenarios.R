@@ -24,7 +24,16 @@ generate_scenarios_from_grid <- function(config_path = here("config/run_control.
   b_eff  <- base_env$COV2_CL_corr
   b_iiv  <- base_env$CL_spread
   b_ruv  <- base_env$RUV_PK_cv
-  
+
+  # Support base model parsing: filename pattern and in-file variables
+  fn_match <- str_match(base_file_name, "^([0-9]+)_(.*)\\.R$")
+  fn_base_no <- if (!is.na(fn_match[1, 2])) fn_match[1, 2] else "01"
+  fn_base_desc <- if (!is.na(fn_match[1, 3])) fn_match[1, 3] else "base"
+
+  base_model_no <- if (exists("base_model_no", envir = base_env)) as.character(base_env$base_model_no) else fn_base_no
+  base_model_description <- if (exists("base_model_description", envir = base_env)) as.character(base_env$base_model_description) else fn_base_desc
+  base_model <- paste0(base_model_no, "_", base_model_description)
+
   # === Create Grid ===
   vars_list <- lapply(grid_cfg$variables, function(v) round(seq(from = v$min, to = v$max, length.out = v$length_out), 2))
   df_grid <- expand.grid(vars_list)
@@ -39,16 +48,17 @@ generate_scenarios_from_grid <- function(config_path = here("config/run_control.
       bit3 = ifelse(abs(COV2_CL_corr - b_eff) > 1e-9, "1", "0"),
       bit4 = ifelse(abs(CL_spread - b_iiv) > 1e-9, "1", "0"),
       bit5 = ifelse(abs(RUV_PK_cv - b_ruv) > 1e-9, "1", "0"),
-      binary_prefix = paste0(bit1, bit2, bit3, bit4, bit5),
+      task_code = paste0(bit1, bit2, bit3, bit4, bit5),
+      prefix = paste0(base_model_no, "_", task_code),
       desc_str = sprintf("cov2_%s__corr_%s__eff_%s__iiv_%s__ruv_%s",
                          fmt_val(COV2_missing_val), fmt_val(COV1_COV2_corr),
                          fmt_val(COV2_CL_corr), fmt_val(CL_spread), fmt_val(RUV_PK_cv)),
-      file_name = paste0(binary_prefix, "___", desc_str, ".R")
+      file_name = paste0(prefix, "___", desc_str, ".R")
     )
   
   # === Read Template, Clear Old Lines, and Write Outputs ===
   base_lines <- readLines(base_file_path)
-  drop_patterns <- c("^scenario_description", "^scenario_no", "^variable_[1-4]", "^base_model_file")
+  drop_patterns <- c("^scenario_description", "^scenario_no", "^variable_[1-4]", "^base_model_file", "^base_model_no", "^base_model_description", "^base_model")
   base_lines <- base_lines[!str_detect(base_lines, paste(drop_patterns, collapse="|"))]
   
   output_dir <- here("config/true_mod_params")
@@ -59,9 +69,12 @@ generate_scenarios_from_grid <- function(config_path = here("config/run_control.
     new_script <- base_lines
     
     metadata_lines <- c(
+      paste0("base_model_no <- '", base_model_no, "'"),
+      paste0("base_model_description <- '", base_model_description, "'"),
+      paste0("base_model <- '", base_model, "'"),
+      paste0("base_model_file <- '", base_file_name, "'"),
       paste0("scenario_no <- '", sub("\\.R$", "", row$file_name), "'"),
-      paste0("scenario_description <- '", row$desc_str, "'"),
-      paste0("base_model_file <- '", base_file_name, "'"), ""
+      paste0("scenario_description <- '", row$desc_str, "'"), ""
     )
     
     # Inject new assigned numbers securely via regex

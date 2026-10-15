@@ -1,5 +1,8 @@
 ---
 title: "Global Results Summary"
+subtitle: "`r if (!is.null(params$base_model) && nzchar(params$base_model)) paste('Base Model:', params$base_model) else 'All Models'`"
+params:
+  base_model: null
 format:
   html:
     toc: true
@@ -31,16 +34,51 @@ combined_results <- read.csv(here(
 )) |>
     mutate(
         task_code = stringr::str_pad(task_code, width = 5, pad = "0"),
+        base_model_no = stringr::str_pad(as.character(base_model_no), width = 2, pad = "0"),
         # Calculate true simulated missing covariate value based on assumed distribution parameters
         COV2_true = COV2_center + COV2_missing_val * COV2_spread
     )
 
+# Determine target base model (to prevent mix-and-match between base scenarios)
+target_base_model <- params$base_model
+
+# Fallback 1: if not supplied via params, inspect run_control.yml
+if (is.null(target_base_model) || is.na(target_base_model) || !nzchar(target_base_model)) {
+    config_file <- here("config/run_control.yml")
+    if (file.exists(config_file)) {
+        rc_cfg <- yaml::read_yaml(config_file)
+        if (!is.null(rc_cfg$scenario_grid$base_file)) {
+            target_base_model <- sub("\\.R$", "", rc_cfg$scenario_grid$base_file)
+        }
+    }
+}
+
+# Fallback 2: first available base model in summary table
+if (is.null(target_base_model) || is.na(target_base_model) || !nzchar(target_base_model)) {
+    if ("base_model" %in% names(combined_results)) {
+        available_bms <- unique(na.omit(combined_results$base_model))
+        if (length(available_bms) > 0) {
+            target_base_model <- available_bms[1]
+        }
+    }
+}
+
+# Filter combined_results strictly to the target base model to prevent mix-and-match
+if (!is.null(target_base_model) && !is.na(target_base_model) && nzchar(target_base_model) && !target_base_model %in% c("all", "global")) {
+    combined_results <- combined_results |>
+        filter(
+            base_model == target_base_model |
+            base_model_description == target_base_model |
+            base_model_no == target_base_model
+        )
+}
+
 # Mapping of variables
-params <- c("COV1_COV2_corr", "COV2_CL_corr", "CL_spread", "RUV_PK_cv")
+param_names <- c("COV1_COV2_corr", "COV2_CL_corr", "CL_spread", "RUV_PK_cv")
 var_codes <- c("01000", "00100", "00010", "00001")
 biv_codes <- c("11000", "10100", "10010", "10001")
-names(var_codes) <- params
-names(biv_codes) <- params
+names(var_codes) <- param_names
+names(biv_codes) <- param_names
 
 plot_labels <- c(
     "COV2_missing_val" = label_COV2_missing_val,
@@ -2039,7 +2077,28 @@ coef_list <- list()
 for (f in bundle_files) {
     b <- readRDS(f)
     scen_no <- b$scenario_no[[1]]
-    task_code <- substr(scen_no, 1, 5)
+
+    # Prevent mix-and-match: filter bundles to target base model
+    if (!is.null(target_base_model) && !is.na(target_base_model) && nzchar(target_base_model) && !target_base_model %in% c("all", "global")) {
+        b_bm <- if (!is.null(b$base_model)) as.character(b$base_model) else ""
+        b_no <- if (!is.null(b$base_model_no)) as.character(b$base_model_no) else ""
+        b_desc <- if (!is.null(b$base_model_description)) as.character(b$base_model_description) else ""
+        bundle_basename <- basename(f)
+
+        is_match <- (b_bm == target_base_model) ||
+                    (b_no == target_base_model) ||
+                    (b_desc == target_base_model) ||
+                    grepl(paste0("^", target_base_model, "(_|___)"), bundle_basename)
+
+        if (!is_match) next
+    }
+    task_code <- if (grepl("^[0-9]+_([01]{5})___", scen_no)) {
+        sub("^[0-9]+_([01]{5})___.*", "\\1", scen_no)
+    } else if (grepl("^([01]{5})___", scen_no)) {
+        sub("^([01]{5})___.*", "\\1", scen_no)
+    } else {
+        substr(scen_no, 1, 5)
+    }
 
     corr_val <- NA_real_
     if (grepl("__corr_", scen_no)) {
@@ -2093,7 +2152,26 @@ for (f in bundle_files) {
     )
 }
 
-df_all_coefs <- do.call(rbind, coef_list)
+if (length(coef_list) > 0) {
+    df_all_coefs <- do.call(rbind, coef_list)
+} else {
+    df_all_coefs <- data.frame(
+        task_code = character(0),
+        COV1_COV2_corr = numeric(0),
+        COV2_CL_corr = numeric(0),
+        CL_spread = numeric(0),
+        `CL ~ COV1\n(FREM)` = numeric(0),
+        `CL ~ COV1\n(FFEM)` = numeric(0),
+        `CL ~ COV2\n(FREM)` = numeric(0),
+        `CL ~ COV2\n(FFEM)` = numeric(0),
+        `VC ~ COV1\n(FREM)` = numeric(0),
+        `VC ~ COV1\n(FFEM)` = numeric(0),
+        `VC ~ COV2\n(FREM)` = numeric(0),
+        `VC ~ COV2\n(FFEM)` = numeric(0),
+        check.names = FALSE,
+        stringsAsFactors = FALSE
+    )
+}
 
 coef_levels <- c(
     "CL ~ COV1\n(FREM)",
@@ -2161,10 +2239,10 @@ all_s1_data <- bind_rows(figS1_p1_data, figS1_p2_data, figS1_p3_data)
 ffem_vals <- all_s1_data$value[grepl("FFEM", all_s1_data$coef_type)]
 frem_vals <- all_s1_data$value[grepl("FREM", all_s1_data$coef_type)]
 
-max_ffem <- max(abs(ffem_vals), na.rm = TRUE)
+max_ffem <- if (length(ffem_vals) > 0 && any(!is.na(ffem_vals))) max(abs(ffem_vals), na.rm = TRUE) else 1
 limits_ffem <- c(-max_ffem, max_ffem)
 
-max_frem <- max(abs(frem_vals), na.rm = TRUE)
+max_frem <- if (length(frem_vals) > 0 && any(!is.na(frem_vals))) max(abs(frem_vals), na.rm = TRUE) else 1
 limits_frem <- c(-max_frem, max_frem)
 
 # Color ramps:

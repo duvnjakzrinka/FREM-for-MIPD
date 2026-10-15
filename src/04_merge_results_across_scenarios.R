@@ -55,11 +55,27 @@ if (length(files_to_merge) == 0) {
             df <- df |> mutate(task_code = NA_character_)
         }
 
-        # Populate 'task_code' with the first 5 characters of scenario_code if missing
+        # Populate 'task_code' with the 5-digit binary code if missing
         df <- df |>
             mutate(
-                task_code = coalesce(as.character(task_code), substr(as.character(scenario_code), 1, 5))
+                task_code = coalesce(
+                    as.character(task_code),
+                    stringr::str_match(as.character(scenario_code), "(?:^[0-9]+_|^)([01]{5})___")[, 2],
+                    substr(as.character(scenario_code), 1, 5)
+                ),
+                task_code = stringr::str_pad(as.character(task_code), width = 5, pad = "0")
             )
+
+        if ("base_model_no" %in% colnames(df)) {
+            df <- df |>
+                mutate(
+                    base_model_no = if_else(
+                        !is.na(base_model_no),
+                        stringr::str_pad(as.character(base_model_no), width = 2, pad = "0"),
+                        NA_character_
+                    )
+                )
+        }
 
         return(df)
     }

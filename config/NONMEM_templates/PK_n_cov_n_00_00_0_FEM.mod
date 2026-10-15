@@ -13,11 +13,11 @@ $SUBROUTINES
 
 $PK
   POPCL = THETA(1)
-  TVCL = POPCL + ({{COV1_CL_effect}}) * (COV1 - {{COV1_center}})
+  TVCL = POPCL + ({{COV1_CL_effect}}) * (COV1 - {{COV1_center}}) ; + ({{COV2_CL_effect}}) * (COV2 - {{COV2_center}}) ; COV2 effect is cancelled out when median is assumed
   CL = TVCL + ETA(1) 
 
   POPV = THETA(2)
-  TVV = POPV + ({{COV1_VC_effect}}) * (COV1 - {{COV1_center}})
+  TVV = POPV + ({{COV1_VC_effect}}) * (COV1 - {{COV1_center}}) ; + ({{COV2_VC_effect}}) * (COV2 - {{COV2_center}}) ; COV2 effect is cancelled out when median is assumed
   V = TVV + ETA(2) 
 
   S1 = V

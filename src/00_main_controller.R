@@ -51,7 +51,7 @@ if (!is.null(config$generate_scenarios) && config$generate_scenarios) {
   # If "all" is specified, fetch all scenario IDs from config/true_mod_params
   if (any(scenario_list == "all")) {
     # Find all scenario parameter files in config directory matching pattern
-    scenario_files <- list.files("config/true_mod_params", pattern = "^[01]{5}___.*\\.R$")
+    scenario_files <- list.files("config/true_mod_params", pattern = "^([0-9]+_)?[01]{5}___.*\\.R$")
     
     # Strip extension, remove duplicates, and sort using tidyverse pipeline
     scenario_list <- scenario_files |>
@@ -326,11 +326,75 @@ if ("all" %in% parts_to_run || "across_scenarios" %in% parts_to_run) {
       source("src/05_results_global.R", local = environment())
       log_msg("Global results script completed successfully.")
     } else if (file.exists("src/05_results_global.qmd")) {
-      quarto_render(
-        input = "src/05_results_global.qmd",
-        output_file = "05_results_global.html"
-      )
-      log_msg("Global results report completed successfully.")
+      # Identify all distinct base models to generate separate reports for
+      base_models_to_report <- character(0)
+
+      # 1. Check summary_scenario_results.csv for all distinct base models
+      sum_table_path <- here("output/tables/summary_scenario_results.csv")
+      if (file.exists(sum_table_path)) {
+        sum_df <- tryCatch(read.csv(sum_table_path), error = function(e) NULL)
+        if (!is.null(sum_df) && nrow(sum_df) > 0) {
+          if ("base_model" %in% names(sum_df)) {
+            bm_vals <- unique(na.omit(as.character(sum_df$base_model)))
+            bm_vals <- bm_vals[nzchar(bm_vals)]
+            if (length(bm_vals) > 0) {
+              base_models_to_report <- bm_vals
+            }
+          }
+          if (length(base_models_to_report) == 0 && all(c("base_model_no", "base_model_description") %in% names(sum_df))) {
+            bm_vals <- unique(na.omit(paste0(sum_df$base_model_no, "_", sum_df$base_model_description)))
+            bm_vals <- bm_vals[bm_vals != "NA_NA" & nzchar(bm_vals)]
+            if (length(bm_vals) > 0) {
+              base_models_to_report <- bm_vals
+            }
+          }
+        }
+      }
+
+      # 2. If no base models found in summary table, infer from scenario_grid config
+      if (length(base_models_to_report) == 0 && !is.null(config$scenario_grid$base_file)) {
+        base_models_to_report <- sub("\\.R$", "", config$scenario_grid$base_file)
+      }
+
+      # 3. If still empty, infer from scenario_list or base_models directory
+      if (length(base_models_to_report) == 0 && length(scenario_list) > 0) {
+        scen_prefixes <- unique(na.omit(stringr::str_extract(scenario_list, "^[0-9]+")))
+        matched_bms <- character(0)
+        for (pfx in scen_prefixes) {
+          bm_files <- list.files("config/base_models", pattern = paste0("^", pfx, "_.*\\.R$"), full.names = FALSE)
+          if (length(bm_files) > 0) {
+            matched_bms <- c(matched_bms, sub("\\.R$", "", bm_files[1]))
+          }
+        }
+        if (length(matched_bms) > 0) {
+          base_models_to_report <- unique(matched_bms)
+        }
+      }
+
+      # 4. Fallback if no specific base model could be determined
+      if (length(base_models_to_report) == 0) {
+        base_models_to_report <- "global"
+      }
+
+      log_msg(paste0("Generating separate global results report(s) for base model(s): ", paste(base_models_to_report, collapse = ", ")))
+
+      for (bm_tag in base_models_to_report) {
+        output_html_name <- if (bm_tag == "global") {
+          "05_results_global.html"
+        } else {
+          paste0("05_results_global_", bm_tag, ".html")
+        }
+
+        log_msg(paste0("Rendering global results for base scenario '", bm_tag, "' -> ", output_html_name))
+        quarto_render(
+          input = "src/05_results_global.qmd",
+          output_file = output_html_name,
+          execute_params = list(
+            base_model = if (bm_tag == "global") NULL else bm_tag
+          )
+        )
+        log_msg(paste0("Global results report completed successfully: ", output_html_name))
+      }
     }
   }, error = function(e) {
     log_msg(paste("Error in Step 8 (Global Results):", e$message), type = "ERROR")

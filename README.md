@@ -56,7 +56,7 @@ The easiest way is to copy an existing scenario file or base template (e.g., fro
 
 ```bash
 # Example: copy a base model to create a new custom scenario
-cp config/base_models/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R config/true_mod_params/my_custom_scenario.R
+cp config/base_models/01_short_opposite.R config/true_mod_params/my_custom_scenario.R
 ```
 
 #### Step 2: Edit parameters inside your scenario file
@@ -159,7 +159,7 @@ When evaluating trends across a grid of parameter values, scenarios can be autom
    - `variables`: Define the parameter range using `min`, `max`, and `length_out` for each variable:
    ```yaml
    scenario_grid:
-     base_file: "00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
+     base_file: "01_short_opposite.R"
      variables:
        COV2_missing_val: { min: -2.5, max: 2.5, length_out: 11 } # Varies from -2.5 to +2.5 SD
        COV1_COV2_corr:   { min: -0.5, max: -0.5, length_out: 1 }  # Kept constant
@@ -173,7 +173,7 @@ When evaluating trends across a grid of parameter values, scenarios can be autom
    ```
    **What happens automatically**:
    - `src/utils_generate_scenarios.R` interpolates the grid and creates corresponding `.R` files in `config/true_mod_params/`.
-   - Files are named using a 5-digit binary code prefix (e.g. `10100___...`) indicating which of the 5 parameters deviate from the base template.
+   - Files are named using the base model ID and a 5-digit binary code prefix (e.g. `01_10100___...`) indicating which of the 5 parameters deviate from the base template.
    - The controller executes all generated scenarios sequentially, creates summary files in `output/results/`, merges them into `output/tables/summary_scenario_results.csv`, and renders the global report `05_results_global.html`.
    - **Smart Caching**: Scenarios that already have completed output tables are automatically skipped.
 

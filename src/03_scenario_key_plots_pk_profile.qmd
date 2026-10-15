@@ -3,15 +3,15 @@ title: "Scenario Key Plots - Pharmacokinetic Profiles"
 subtitle: "`r params$subtitle`"
 params:
   subtitle: "Scenario number:"
-  scenario_source_file: "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
+  scenario_source_file: "config/true_mod_params/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
   design_source_file: "config/study_design/01_q1d.R"
 ---
 
 ```{r}
 ### Only during script development for dynamic execution:
 # params <- list(
-#   subtitle = "Scenario number: 00000",
-#   scenario_source_file = "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+#   subtitle = "Scenario number: 01_00000",
+#   scenario_source_file = "config/true_mod_params/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
 #   design_source_file = "config/study_design/01_q1d.R"
 # )
 ```

@@ -93,13 +93,52 @@ COV2_est_median <- all_data_raw |>
 # -----------------------------------------------------------------------------
 # Summarise the individual-level bias comparison into a single row for the scenario.
 
+# Extract 5-digit binary task_code (supporting new "<base_no>_<task_code>___" or legacy "<task_code>___")
+task_code_extracted <- if (grepl("^[0-9]+_([01]{5})___", scenario_no)) {
+    sub("^[0-9]+_([01]{5})___.*", "\\1", scenario_no)
+} else if (grepl("^([01]{5})___", scenario_no)) {
+    sub("^([01]{5})___.*", "\\1", scenario_no)
+} else {
+    substr(scenario_no, 1, 5)
+}
+
+# Resolve base model metadata (support in-file variables and filename inference)
+bm_no <- if (exists("base_model_no") && !is.null(base_model_no) && !is.na(base_model_no)) {
+    as.character(base_model_no)
+} else if (grepl("^([0-9]+)_[01]{5}___", scenario_no)) {
+    sub("^([0-9]+)_[01]{5}___.*", "\\1", scenario_no)
+} else if (exists("base_model_file") && grepl("^([0-9]+)_(.*)\\.R$", base_model_file)) {
+    sub("^([0-9]+)_(.*)\\.R$", "\\1", base_model_file)
+} else {
+    NA_character_
+}
+
+bm_desc <- if (exists("base_model_description") && !is.null(base_model_description) && !is.na(base_model_description)) {
+    as.character(base_model_description)
+} else if (exists("base_model_file") && grepl("^[0-9]+_(.*)\\.R$", base_model_file)) {
+    sub("^[0-9]+_(.*)\\.R$", "\\1", base_model_file)
+} else {
+    NA_character_
+}
+
+bm_composite <- if (exists("base_model") && !is.null(base_model) && !is.na(base_model)) {
+    as.character(base_model)
+} else if (!is.na(bm_no) && !is.na(bm_desc)) {
+    paste0(bm_no, "_", bm_desc)
+} else {
+    NA_character_
+}
+
 scenario_summary <- bias_comparison %>%
     summarise(
         scenario_code = paste(scenario_no, design_no, params$conc_av, sep = "_"),
+        base_model_no = bm_no,
+        base_model_description = bm_desc,
+        base_model = bm_composite,
         scenario = scenario_description,
         design = design_description,
         available_conc = params$conc_av,
-        task_code = substr(scenario_no, 1, 5),
+        task_code = task_code_extracted,
         scenario_no = scenario_no,
         design_no = design_no,
 
