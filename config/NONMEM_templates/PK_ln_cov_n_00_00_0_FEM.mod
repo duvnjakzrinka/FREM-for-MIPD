@@ -18,7 +18,7 @@ $PK
 
   POPV = THETA(2)
   TVV = POPV * EXP({{COV1_VC_effect}} * (COV1 - {{COV1_center}}))
-  V = THETA(2) * EXP(ETA(2))
+  V = TVV * EXP(ETA(2))
 
   S1 = V
 
