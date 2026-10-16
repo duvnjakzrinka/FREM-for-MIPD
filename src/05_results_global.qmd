@@ -790,10 +790,13 @@ fig3_r2_data <- combined_results |>
 fig3_r3_data <- combined_results |>
     filter(
         task_code %in% c("00000", "00010", "10000", "10010"),
-        CL_spread %in% seq(10, 150, by = 20)
+        CL_spread %in% seq(20, 100, by = 10)
     )
 fig3_r4_data <- combined_results |>
-    filter(task_code %in% c("00000", "00001", "10000", "10001"))
+    filter(
+        task_code %in% c("00000", "00001", "10000", "10001"),
+        RUV_PK_cv %in% seq(5, 50, by = 5)
+    )
 
 fig3_all_vals <- c(
     fig3_r1_data$median_improvement_abs_bias,
@@ -1266,8 +1269,8 @@ make_new_bias_plots <- function(conc) {
 
     r1_data <- base_data |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
     r2_data <- base_data |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
-    r3_data <- base_data |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(10, 150, by = 20))
-    r4_data <- base_data |> filter(task_code %in% c("00000", "00001", "10000", "10001"))
+    r3_data <- base_data |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(20, 100, by = 10))
+    r4_data <- base_data |> filter(task_code %in% c("00000", "00001", "10000", "10001"), RUV_PK_cv %in% seq(5, 50, by = 5))
 
     p_r1 <- make_bias_line_plot(r1_data, "COV1_COV2_corr", label_COV1_COV2_corr)
     p_r2 <- make_bias_line_plot(r2_data, "COV2_CL_corr", label_COV2_CL_corr)
@@ -1317,10 +1320,13 @@ fig4_r2_data <- combined_results |>
 fig4_r3_data <- combined_results |>
     filter(
         task_code %in% c("00000", "00010", "10000", "10010"),
-        CL_spread %in% seq(10, 150, by = 20)
+        CL_spread %in% seq(20, 100, by = 10)
     )
 fig4_r4_data <- combined_results |>
-    filter(task_code %in% c("00000", "00001", "10000", "10001"))
+    filter(
+        task_code %in% c("00000", "00001", "10000", "10001"),
+        RUV_PK_cv %in% seq(5, 50, by = 5)
+    )
 
 # Determine common scale limits across true and FREM estimated values
 fig4_all_vals <- c(
@@ -1838,12 +1844,13 @@ fig5_r3_data <- combined_results |>
     filter(
         available_conc == 0,
         task_code %in% c("00000", "00010", "10000", "10010"),
-        CL_spread %in% seq(10, 150, by = 20)
+        CL_spread %in% seq(20, 100, by = 10)
     )
 fig5_r4_data <- combined_results |>
     filter(
         available_conc == 0,
-        task_code %in% c("00000", "00001", "10000", "10001")
+        task_code %in% c("00000", "00001", "10000", "10001"),
+        RUV_PK_cv %in% seq(5, 50, by = 5)
     )
 
 # Calculate population expected values for FREM vs FEM in Figure 5
@@ -2111,7 +2118,7 @@ figS1_p2_data <- df_all_coefs |>
 figS1_p3_data <- df_all_coefs |>
     filter(
         task_code %in% c("00000", "00010", "10000", "10010"),
-        CL_spread %in% seq(10, 150, by = 20)
+        CL_spread %in% seq(20, 100, by = 10)
     ) |>
     distinct(CL_spread, across(all_of(coef_levels))) |>
     pivot_longer(
@@ -2360,10 +2367,13 @@ old_fig5_r2_data <- combined_results |>
 old_fig5_r3_data <- combined_results |>
     filter(
         task_code %in% c("00000", "00010", "10000", "10010"),
-        CL_spread %in% seq(10, 150, by = 20)
+        CL_spread %in% seq(20, 100, by = 10)
     )
 old_fig5_r4_data <- combined_results |>
-    filter(task_code %in% c("00000", "00001", "10000", "10001"))
+    filter(
+        task_code %in% c("00000", "00001", "10000", "10001"),
+        RUV_PK_cv %in% seq(5, 50, by = 5)
+    )
 
 old_fig5_all_vals <- c(
     old_fig5_r1_data$prop_pos_abs_bias,
