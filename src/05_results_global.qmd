@@ -2059,86 +2059,13 @@ fig5_labeled
 Heatmaps comparing FREM unconditional slopes and FFEM conditional regression coefficients across different levels of COV1-COV2 correlation (top panel), COV2-CL correlation (middle panel), and CL spread / IIV (bottom panel).
 
 ```{r figS1-data, include=FALSE}
-# Load varcov bundle files
-bundle_files <- list.files(
-    here("artifacts", "varcov_short"),
-    pattern = "_varcov_bundle\\.rds$",
-    full.names = TRUE
-)
-if (length(bundle_files) == 0) {
-    bundle_files <- list.files(
-        here("artifacts", "varcov"),
-        pattern = "_varcov_bundle\\.rds$",
-        full.names = TRUE
-    )
-}
-
-coef_list <- list()
-for (f in bundle_files) {
-    b <- readRDS(f)
-    scen_no <- b$scenario_no[[1]]
-
-    # Prevent mix-and-match: filter bundles to target base model
-    if (!is.null(target_base_model) && !is.na(target_base_model) && nzchar(target_base_model) && !target_base_model %in% c("all", "global")) {
-        b_bm <- if (!is.null(b$base_model)) as.character(b$base_model) else ""
-        b_no <- if (!is.null(b$base_model_no)) as.character(b$base_model_no) else ""
-        b_desc <- if (!is.null(b$base_model_description)) as.character(b$base_model_description) else ""
-        bundle_basename <- basename(f)
-
-        is_match <- (b_bm == target_base_model) ||
-                    (b_no == target_base_model) ||
-                    (b_desc == target_base_model) ||
-                    grepl(paste0("^", target_base_model, "(_|___)"), bundle_basename)
-
-        if (!is_match) next
-    }
-    task_code <- if (grepl("^[0-9]+_([01]{5})___", scen_no)) {
-        sub("^[0-9]+_([01]{5})___.*", "\\1", scen_no)
-    } else if (grepl("^([01]{5})___", scen_no)) {
-        sub("^([01]{5})___.*", "\\1", scen_no)
-    } else {
-        substr(scen_no, 1, 5)
-    }
-
-    corr_val <- NA_real_
-    if (grepl("__corr_", scen_no)) {
-        raw_corr <- sub(".*__corr_([^_]+).*", "\\1", scen_no)
-        corr_val <- as.numeric(gsub("p", ".", raw_corr))
-    }
-
-    eff_val <- NA_real_
-    if (grepl("__eff_", scen_no)) {
-        raw_eff <- sub(".*__eff_([^_]+).*", "\\1", scen_no)
-        eff_val <- as.numeric(gsub("p", ".", raw_eff))
-    }
-
-    iiv_val <- NA_real_
-    if (grepl("__iiv_", scen_no)) {
-        raw_iiv <- sub(".*__iiv_([^_]+).*", "\\1", scen_no)
-        iiv_val <- as.numeric(gsub("p", ".", raw_iiv))
-    }
-
-    cov1_var <- b$frem_matrix["COV1", "COV1"]
-    cov2_var <- b$frem_matrix["COV2", "COV2"]
-
-    # FREM unconditional (marginal) slopes: Cov(P, Cov) / Var(Cov)
-    frem_CL_COV1 <- b$frem_matrix["CL", "COV1"] / cov1_var
-    frem_CL_COV2 <- b$frem_matrix["CL", "COV2"] / cov2_var
-    frem_VC_COV1 <- b$frem_matrix["VC", "COV1"] / cov1_var
-    frem_VC_COV2 <- b$frem_matrix["VC", "COV2"] / cov2_var
-
-    # FFEM conditional regression coefficients
-    ffem_CL_COV1 <- b$FFEM$coefficients["CL", "COV1"]
-    ffem_CL_COV2 <- b$FFEM$coefficients["CL", "COV2"]
-    ffem_VC_COV1 <- b$FFEM$coefficients["VC", "COV1"]
-    ffem_VC_COV2 <- b$FFEM$coefficients["VC", "COV2"]
-
-    coef_list[[length(coef_list) + 1]] <- data.frame(
-        scenario_no = scen_no,
-        task_code = task_code,
-        COV1_COV2_corr = corr_val,
-        COV2_CL_corr = eff_val,
-        CL_spread = iiv_val,
+df_all_coefs <- combined_results |>
+    distinct(
+        scenario_no, task_code, COV1_COV2_corr, COV2_CL_corr, CL_spread,
+        frem_CL_COV1, ffem_CL_COV1, frem_CL_COV2, ffem_CL_COV2,
+        frem_VC_COV1, ffem_VC_COV1, frem_VC_COV2, ffem_VC_COV2
+    ) |>
+    rename(
         `CL ~ COV1\n(FREM)` = frem_CL_COV1,
         `CL ~ COV1\n(FFEM)` = ffem_CL_COV1,
         `CL ~ COV2\n(FREM)` = frem_CL_COV2,
@@ -2146,32 +2073,8 @@ for (f in bundle_files) {
         `VC ~ COV1\n(FREM)` = frem_VC_COV1,
         `VC ~ COV1\n(FFEM)` = ffem_VC_COV1,
         `VC ~ COV2\n(FREM)` = frem_VC_COV2,
-        `VC ~ COV2\n(FFEM)` = ffem_VC_COV2,
-        check.names = FALSE,
-        stringsAsFactors = FALSE
+        `VC ~ COV2\n(FFEM)` = ffem_VC_COV2
     )
-}
-
-if (length(coef_list) > 0) {
-    df_all_coefs <- do.call(rbind, coef_list)
-} else {
-    df_all_coefs <- data.frame(
-        task_code = character(0),
-        COV1_COV2_corr = numeric(0),
-        COV2_CL_corr = numeric(0),
-        CL_spread = numeric(0),
-        `CL ~ COV1\n(FREM)` = numeric(0),
-        `CL ~ COV1\n(FFEM)` = numeric(0),
-        `CL ~ COV2\n(FREM)` = numeric(0),
-        `CL ~ COV2\n(FFEM)` = numeric(0),
-        `VC ~ COV1\n(FREM)` = numeric(0),
-        `VC ~ COV1\n(FFEM)` = numeric(0),
-        `VC ~ COV2\n(FREM)` = numeric(0),
-        `VC ~ COV2\n(FFEM)` = numeric(0),
-        check.names = FALSE,
-        stringsAsFactors = FALSE
-    )
-}
 
 coef_levels <- c(
     "CL ~ COV1\n(FREM)",

@@ -129,6 +129,53 @@ bm_composite <- if (exists("base_model") && !is.null(base_model) && !is.na(base_
     NA_character_
 }
 
+# Extract regression slopes and coefficients from varcov bundle or matrices
+bundle_file <- here("artifacts", "varcov", paste0(scenario_no, "_", design_no, "_varcov_bundle.rds"))
+bundle_data <- if (exists("varcov_bundle") && !is.null(varcov_bundle)) {
+    varcov_bundle
+} else if (file.exists(bundle_file)) {
+    tryCatch(readRDS(bundle_file), error = function(e) NULL)
+} else {
+    NULL
+}
+
+if (!is.null(bundle_data) && !is.null(bundle_data$frem_matrix) && !is.null(bundle_data$FFEM)) {
+    cov1_v <- bundle_data$frem_matrix["COV1", "COV1"]
+    cov2_v <- bundle_data$frem_matrix["COV2", "COV2"]
+
+    frem_CL_COV1 <- as.numeric(bundle_data$frem_matrix["CL", "COV1"] / cov1_v)
+    frem_CL_COV2 <- as.numeric(bundle_data$frem_matrix["CL", "COV2"] / cov2_v)
+    frem_VC_COV1 <- as.numeric(bundle_data$frem_matrix["VC", "COV1"] / cov1_v)
+    frem_VC_COV2 <- as.numeric(bundle_data$frem_matrix["VC", "COV2"] / cov2_v)
+
+    ffem_CL_COV1 <- as.numeric(bundle_data$FFEM$coefficients["CL", "COV1"])
+    ffem_CL_COV2 <- as.numeric(bundle_data$FFEM$coefficients["CL", "COV2"])
+    ffem_VC_COV1 <- as.numeric(bundle_data$FFEM$coefficients["VC", "COV1"])
+    ffem_VC_COV2 <- as.numeric(bundle_data$FFEM$coefficients["VC", "COV2"])
+} else if (exists("frem_matrix") && exists("FFEM")) {
+    cov1_v <- frem_matrix["COV1", "COV1"]
+    cov2_v <- frem_matrix["COV2", "COV2"]
+
+    frem_CL_COV1 <- as.numeric(frem_matrix["CL", "COV1"] / cov1_v)
+    frem_CL_COV2 <- as.numeric(frem_matrix["CL", "COV2"] / cov2_v)
+    frem_VC_COV1 <- as.numeric(frem_matrix["VC", "COV1"] / cov1_v)
+    frem_VC_COV2 <- as.numeric(frem_matrix["VC", "COV2"] / cov2_v)
+
+    ffem_CL_COV1 <- as.numeric(FFEM$coefficients["CL", "COV1"])
+    ffem_CL_COV2 <- as.numeric(FFEM$coefficients["CL", "COV2"])
+    ffem_VC_COV1 <- as.numeric(FFEM$coefficients["VC", "COV1"])
+    ffem_VC_COV2 <- as.numeric(FFEM$coefficients["VC", "COV2"])
+} else {
+    frem_CL_COV1 <- NA_real_
+    frem_CL_COV2 <- NA_real_
+    frem_VC_COV1 <- NA_real_
+    frem_VC_COV2 <- NA_real_
+    ffem_CL_COV1 <- NA_real_
+    ffem_CL_COV2 <- NA_real_
+    ffem_VC_COV1 <- NA_real_
+    ffem_VC_COV2 <- NA_real_
+}
+
 scenario_summary <- bias_comparison %>%
     summarise(
         scenario_code = paste(scenario_no, design_no, params$conc_av, sep = "_"),
@@ -155,6 +202,18 @@ scenario_summary <- bias_comparison %>%
         COV2_est_median = COV2_est_median,
         FREM_pct_inside_5_95 = NA_real_,
         FEM_pct_inside_5_95 = NA_real_,
+
+        # FREM unconditional slopes
+        frem_CL_COV1 = frem_CL_COV1,
+        frem_CL_COV2 = frem_CL_COV2,
+        frem_VC_COV1 = frem_VC_COV1,
+        frem_VC_COV2 = frem_VC_COV2,
+
+        # FFEM conditional regression coefficients
+        ffem_CL_COV1 = ffem_CL_COV1,
+        ffem_CL_COV2 = ffem_CL_COV2,
+        ffem_VC_COV1 = ffem_VC_COV1,
+        ffem_VC_COV2 = ffem_VC_COV2,
 
         # Scenario parameters are carried through so the CSV remains self-contained.
         CL_median = CL_median,

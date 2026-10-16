@@ -76,6 +76,15 @@ if (length(files_to_merge) == 0) {
                     )
                 )
         }
+        expected_coef_cols <- c(
+            "frem_CL_COV1", "frem_CL_COV2", "frem_VC_COV1", "frem_VC_COV2",
+            "ffem_CL_COV1", "ffem_CL_COV2", "ffem_VC_COV1", "ffem_VC_COV2"
+        )
+        for (col in expected_coef_cols) {
+            if (!col %in% colnames(df)) {
+                df[[col]] <- NA_real_
+            }
+        }
 
         return(df)
     }
