@@ -55,7 +55,3 @@ diagnose_matrix <- function(A, tol = 1e-8) {
   }
   cat("===================================================\n")
 }
-
-
-matrix <- readRDS(here("artifacts", "varcov", "01000___cov2_-2__corr_0p5__eff_0p7__iiv_80__ruv_20_01_varcov_bundle.rds"))$cond$conditional_cov
-diagnose_matrix(matrix)

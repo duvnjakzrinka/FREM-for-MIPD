@@ -39,7 +39,7 @@ $ERROR
   IF (FREMTYPE.EQ.0) THEN
   IPRED = F
   Y = IPRED * (1 + EPS(1))
-  PKRES = DV - IPRED
+  PKRES = Y - IPRED
   END IF
 
 

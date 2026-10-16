@@ -70,6 +70,7 @@ trans_cv_to_var <- function(cv) {
 
 # coefficient of variation (estimated in the log-domain) to variance - simplified version
 # (approximation valid for small var. i.e. <30%)
+# CORRECT EQUATION FOR PROPORTIONAL RUV
 trans_cv_to_var_simplified <- function(cv) { 
   var <- (cv/100)^2
   return(var)
@@ -77,6 +78,7 @@ trans_cv_to_var_simplified <- function(cv) {
 
 # variance (estimated in the log-domain) to coefficient of variation - simplified version
 # (approximation valid for small var. i.e. <30%)
+# CORRECT EQUATION FOR PROPORTIONAL RUV
 trans_var_to_cv_simplified <- function(var) { 
   cv <- sqrt(var)*100
   return(cv)

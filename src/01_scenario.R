@@ -17,7 +17,7 @@ source(here(params$design_source_file))
 source(here(params$scenario_source_file))
 
 # Sigma conversion is used by NONMEM template token replacement.
-RUV_PK_var <- trans_cv_to_var(RUV_PK_cv)
+RUV_PK_var <- trans_cv_to_var_simplified(RUV_PK_cv)
 
 # Convert the scenario inputs into the variance-covariance objects used downstream.
 if (PK_dist == "lognorm") {
@@ -40,16 +40,20 @@ COV2_var <- ifelse(COV2_dist == "lognorm", trans_cv_to_var(COV2_spread), COV2_sp
 COV2_mean <- ifelse(COV2_dist == "lognorm", 0, COV2_center)
 
 COV1_COV2_cov <- trans_corr_to_cov(COV1_COV2_corr, COV1_var, COV2_var)
-COV2_cond <- COV2_center + COV2_missing_val * sqrt(COV2_var)
-COV2_missing_value <- ifelse(COV2_dist == "lognorm", COV2_center * exp(COV2_cond), COV2_cond)
+
+if (COV2_dist == "lognorm") {
+  COV2_log_shift <- COV2_missing_val * sqrt(COV2_var)
+  COV2_missing_value <- COV2_center * exp(COV2_log_shift)
+  COV2_known_val <- COV2_log_shift
+} else {
+  COV2_missing_value <- COV2_center + COV2_missing_val * sqrt(COV2_var)
+  COV2_known_val <- COV2_missing_value
+}
 
 CL_COV1_cov <- trans_corr_to_cov(COV1_CL_corr, CL_var, COV1_var)
 CL_COV2_cov <- trans_corr_to_cov(COV2_CL_corr, CL_var, COV2_var)
 VC_COV1_cov <- trans_corr_to_cov(COV1_VC_corr, VC_var, COV1_var)
 VC_COV2_cov <- trans_corr_to_cov(COV2_VC_corr, VC_var, COV2_var)
-
-frem_tvs <- c(CL_median, VC_median, COV1_center, COV2_center)
-names(frem_tvs) <- c("CL", "VC", "COV1", "COV2")
 
 frem_means <- c(CL_mean, VC_mean, COV1_mean, COV2_mean)
 names(frem_means) <- c("CL", "VC", "COV1", "COV2")
@@ -84,7 +88,7 @@ cond <- compute_conditional_mvnorm(
   joint_cov = frem_matrix,
   target_vars = c("CL", "VC", "COV1"),
   known_vars = c("COV2"),
-  known_values = c("COV2" = COV2_missing_value)
+  known_values = c("COV2" = COV2_known_val)
 )
 
 CL_ln_cond_shift <- cond$conditional_mean[["CL"]]
@@ -136,7 +140,7 @@ saveRDS(varcov_bundle, here("artifacts", "varcov", paste0(scenario_no, "_", desi
 
 # Scaffold data generation for the NONMEM simulation model.
 dose_data <- expand_grid(
-  ID = seq(1:no_id),
+  ID = seq_len(no_id),
   TIME = dosing_times
 ) %>%
   mutate(
@@ -147,7 +151,7 @@ dose_data <- expand_grid(
   )
 
 PK_data <- expand_grid(
-  ID = seq(1:no_id),
+  ID = seq_len(no_id),
   TIME = obs_times
 ) %>%
   mutate(
@@ -158,8 +162,8 @@ PK_data <- expand_grid(
   )
 
 COV_data <- expand_grid(
-  ID = seq(1:no_id),
-  FREMTYPE = (1:no_cov)
+  ID = seq_len(no_id),
+  FREMTYPE = seq_len(no_cov)
 ) %>%
   mutate(
     TIME = 0,
@@ -182,22 +186,20 @@ write.csv(
 )
 
 # Generate the NONMEM model code used in later production steps.
-temp_NM_sim <- if (PK_dist == "lognorm" & COV2_dist == "norm") {
-  readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_all_sim.mod"))
-} else if (PK_dist == "norm" & COV2_dist == "norm") {
-  readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_all_sim.mod"))
-}
-
-temp_NM_FREM <- if (PK_dist == "lognorm" & COV2_dist == "norm") {
-  readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FREM.mod"))
-} else if (PK_dist == "norm" & COV2_dist == "norm") {
-  readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FREM.mod"))
-}
-
-temp_NM_FEM <- if (PK_dist == "lognorm" & COV2_dist == "norm") {
-  readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FEM.mod"))
-} else if (PK_dist == "norm" & COV2_dist == "norm") {
-  readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FEM.mod"))
+if (PK_dist == "lognorm" && COV2_dist == "norm") {
+  temp_NM_sim  <- readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_all_sim.mod"))
+  temp_NM_FREM <- readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FREM.mod"))
+  temp_NM_FEM  <- readLines(here("config/NONMEM_templates/PK_ln_cov_n_00_00_0_FEM.mod"))
+} else if (PK_dist == "norm" && COV2_dist == "norm") {
+  temp_NM_sim  <- readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_all_sim.mod"))
+  temp_NM_FREM <- readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FREM.mod"))
+  temp_NM_FEM  <- readLines(here("config/NONMEM_templates/PK_n_cov_n_00_00_0_FEM.mod"))
+} else {
+  stop(paste0(
+    "Unsupported distribution combination: PK_dist = '", PK_dist,
+    "', COV2_dist = '", COV2_dist, "'. ",
+    "Currently only combinations with COV2_dist == 'norm' and PK_dist in c('lognorm', 'norm') are supported."
+  ))
 }
 
 NM_sim_code <- replace_tokens(temp_NM_sim)
