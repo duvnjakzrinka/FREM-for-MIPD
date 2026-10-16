@@ -1,6 +1,6 @@
-# Scenario data generation fast path.
-# This script keeps the data-export side effects from src/02_scenario_data.qmd,
-# but removes all plotting and notebook-only output.
+# Scenario data generation.
+# Post-processes simulated NONMEM tables into scenario datasets corresponding to
+# 0, 1, or 2 available concentration measurements.
 
 if (!exists("params")) {
   stop("This script expects a params list with scenario_source_file and design_source_file.")

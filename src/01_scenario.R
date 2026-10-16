@@ -1,6 +1,6 @@
-# Scenario definition fast path.
-# This script keeps the model/data-generation side effects from src/01_scenario.qmd,
-# but removes all Quarto-only presentation code.
+# Scenario definition.
+# Computes multivariate normal parameters, sets up conditional covariance matrices,
+# generates scaffold datasets, and produces NONMEM model files (.mod).
 
 if (!exists("params")) {
   stop("This script expects a params list with scenario_source_file and design_source_file.")

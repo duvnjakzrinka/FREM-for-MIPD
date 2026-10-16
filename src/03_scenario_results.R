@@ -1,7 +1,6 @@
-# Numerics-only scenario results.
-# This script mirrors the concentration-related parts of src/03_scenario_results.qmd,
-# but keeps only the values needed for the final scenario summary CSV.
-# It does not create plots and it does not export the per-individual table.
+# Scenario results evaluation.
+# Evaluates prediction bias (FEM vs FREM), exports single-scenario CSV summary to
+# output/tables/per_scenario/, and creates 6-panel diagnostic figures in output/figures/per_scenario/.
 
 # params <- list(
 #   scenario_source_file = "config/true_mod_params/00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
@@ -243,12 +242,12 @@ scenario_summary <- bias_comparison %>%
     )
 
 # Make sure the export folder exists when this script is run directly.
-dir.create(here("output", "results"), recursive = TRUE, showWarnings = FALSE)
+dir.create(here("output", "tables", "per_scenario"), recursive = TRUE, showWarnings = FALSE)
 
 # Write one scenario-level CSV only.
 write.csv(
     scenario_summary,
-    here("output", "results", paste0("short_summary_", scenario_no, "_", design_no, "_", params$conc_av, ".csv")),
+    here("output", "tables", "per_scenario", paste0("summary_", scenario_no, "_", design_no, "_", params$conc_av, ".csv")),
     row.names = FALSE,
     quote = FALSE
 )
@@ -513,7 +512,7 @@ p_composite <- (p_cov2_density | p_cl_overlay | p_improv_abs) /
     plot_annotation(tag_levels = 'A')
 
 # --- Export Figure as Standalone PNG ---
-fig_dir <- here("output", "figures", "scenarios")
+fig_dir <- here("output", "figures", "per_scenario")
 dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
 
 fig_path <- file.path(fig_dir, paste0(scenario_no, "_", design_no, "_", params$conc_av, ".png"))

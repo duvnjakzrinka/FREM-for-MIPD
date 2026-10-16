@@ -2,35 +2,40 @@
 # The controller script will loop through this list
 # to run multiple scenarios, add another number to the list, e.g.
 # scenario_to_run_no: 
-#   - "01"
-#   - "02"
+#   - "01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20""
+#   - "01_10000___cov2_-1.5__corr_-0p5__eff_0p7__iiv_80__ruv_20"
 # If "all" is specified, the controller will automatically fetch all scenario IDs from the config/true_mod_params directory and run them in order.
 # parts_to_run:
 #   - "results_production"  # runs scripts up to 03 (Steps 1 to 6)
 #   - "results_analysis"    # runs 03_scenario_results_fast.R and 03_scenario_results_prediction_interval.R
 #   - "across_scenarios"    # runs 04_merge_results_across_scenarios.R and 05_results_global.R
 #   - "all"                 # runs everything
+
 parts_to_run:
  - "all"
 
-prediction_interval: TRUE # TRUE or FALSE
-generate_pk_profile_plots: FALSE # TRUE or FALSE
+prediction_interval: TRUE # TRUE or FALSE          # needed for publication figure, but computationally intense
+generate_pk_profile_plots: FALSE # TRUE or FALSE   # in the publication results only for the reference scenario shown
 
 conc_av:
   - 0
   - 1
   - 2
  
-
 design_to_run_no:
   - "01"
  
-scenario_to_run_no: 
+
+# ==========================================================================================================
+# A) Run a specific premade scenario (name of the script within config/true_mod_params)
+# ==========================================================================================================
+
+scenario_to_run_no:
   - "01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20"
 
-# ==========================================
-# Scenario Generator Grid Configuration
-# ==========================================
+# ==============================  ============================================================================
+# B) Generate multiple scenarios at once and tun them (specify values for the variables)
+# ==========================================================================================================
 generate_scenarios: FALSE
 scenario_grid:
   base_file: "01_short_opposite.R" # sets the default values of variables
@@ -40,3 +45,4 @@ scenario_grid:
     COV2_CL_corr: { min: 0.1, max: 0.9, by: 0.1 } # default in 01: 0.7
     CL_spread: { min: 20, max: 100, by: 10 } # default in 01: 80
     RUV_PK_cv: { min: 5, max: 50, by: 5 } # default in 01: 20
+# 418 (drug properties+covariate missing) * 3 (clinical setting - TDM) = 1254 scenarios per base model

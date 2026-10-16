@@ -33,7 +33,7 @@ The project is organized into four main directories:
 - `config/`: Contains run control settings, study designs, model templates, and scenario parameter files.
 - `src/`: Contains all R scripts and Quarto documents orchestrating the simulation, NONMEM executions, analysis, and reporting.
 - `artifacts/`: Intermediate storage for generated NONMEM model files (`.mod`), simulation/prediction tables (`.tab`), dataset CSVs, and variance-covariance bundles (`.rds`).
-- `output/`: Final user-facing results, including per-scenario summary CSVs (`output/results/`), merged cross-scenario tables (`output/tables/`), figures (`output/figures/`), and execution logs (`output/logs/`).
+- `output/`: Final user-facing results, including per-scenario summary CSVs (`output/tables/per_scenario/`), merged cross-scenario tables (`output/tables/`), figures (`output/figures/per_scenario/`), reports (`output/src/`), and execution logs (`output/logs/`).
 
 ---
 
@@ -174,7 +174,7 @@ When evaluating trends across a grid of parameter values, scenarios can be autom
    **What happens automatically**:
    - `src/utils_generate_scenarios.R` interpolates the grid and creates corresponding `.R` files in `config/true_mod_params/`.
    - Files are named using the base model ID and a 5-digit binary code prefix (e.g. `01_10100___...`) indicating which of the 5 parameters deviate from the base template.
-   - The controller executes all generated scenarios sequentially, creates summary files in `output/results/`, merges them into `output/tables/summary_scenario_results.csv`, and renders the global report `05_results_global.html`.
+   - The controller executes all generated scenarios sequentially, creates summary files in `output/tables/per_scenario/`, merges them into `output/tables/summary_scenario_results.csv`, and renders the global report `05_results_global.html`.
    - **Smart Caching**: Scenarios that already have completed output tables are automatically skipped.
 
 ---
@@ -197,12 +197,12 @@ To evaluate parameter variations across multiple dimensions (e.g. correlation, I
 ## 📜 Description of Core Scripts in `src/`
 
 - **[00_main_controller.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/00_main_controller.R)**: Master pipeline orchestrator. Reads `config/run_control.yml`, manages logging, calls NONMEM, runs data processing, and compiles final outputs.
-- **[01_scenario_fast.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/01_scenario_fast.R)**: Computes multivariate normal parameters, sets up conditional covariance matrices, generates scaffold datasets, and produces NONMEM model files (`.mod`).
-- **[02_scenario_data_fast.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/02_scenario_data_fast.R)**: Post-processes simulated NONMEM tables into scenario datasets corresponding to 0, 1, or 2 available concentration measurements.
-- **[03_scenario_results_fast.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/03_scenario_results_fast.R)**: Evaluates prediction bias (FEM vs FREM), exports single-scenario CSV summaries to `output/results/`, and creates 6-panel diagnostic figures (`output/figures/scenarios/`).
+- **[01_scenario.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/01_scenario.R)**: Computes multivariate normal parameters, sets up conditional covariance matrices, generates scaffold datasets, and produces NONMEM model files (`.mod`).
+- **[02_scenario_data.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/02_scenario_data.R)**: Post-processes simulated NONMEM tables into scenario datasets corresponding to 0, 1, or 2 available concentration measurements.
+- **[03_scenario_results.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/03_scenario_results.R)**: Evaluates prediction bias (FEM vs FREM), exports single-scenario CSV summaries to `output/tables/per_scenario/`, and creates 6-panel diagnostic figures (`output/figures/per_scenario/`).
 - **[03_scenario_results_prediction_interval.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/03_scenario_results_prediction_interval.R)**: Calculates 5th–95th percentile prediction interval coverage for FREM and FEM via parallelized ODE simulations (`rxode2` / `nlmixr2`).
 - **[03_scenario_key_plots_pk_profile.qmd](file:///c:/Users/duvnj/repos/KP-FREM02/src/03_scenario_key_plots_pk_profile.qmd)**: Diagnostic report illustrating individual PK curves and prediction intervals for 5 representative patients.
-- **[04_merge_results_across_scenarios.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/04_merge_results_across_scenarios.R)**: Consolidates all individual `short_summary_*.csv` files from `output/results/` into a single master table: `output/tables/summary_scenario_results.csv`.
+- **[04_merge_results_across_scenarios.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/04_merge_results_across_scenarios.R)**: Consolidates all individual `summary_*.csv` files from `output/tables/per_scenario/` into a single master table: `output/tables/summary_scenario_results.csv`.
 - **[05_results_global.qmd](file:///c:/Users/duvnj/repos/KP-FREM02/src/05_results_global.qmd)**: Comprehensive synthesis report producing publication heatmaps (difference in absolute bias, FREM-estimated vs true missing covariate, interval coverages, and sensitivity slopes).
 - **[run_batch_scenarios.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/run_batch_scenarios.R)**: Convenience wrapper to trigger `src/00_main_controller.R`.
 - **Utility scripts (`utils_*.R`)**:

@@ -8,11 +8,11 @@ setup_project_folders <- function() {
     "artifacts/varcov",
     "artifacts/NONMEM",
     "output/figures",
-    "output/figures/scenarios",
-    "output/figures/presentation",
-    "output/results",
+    "output/figures/per_scenario",
     "output/tables",
-    "output/logs" 
+    "output/tables/per_scenario",
+    "output/logs",
+    "output/src"
   )
 
   for (dir in required_dirs) {

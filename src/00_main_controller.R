@@ -73,7 +73,7 @@ conc_av_list <- config$conc_av
 
 # Filter out scenarios that already have required outputs generated.
 # For generated scenarios, use NONMEM table presence as the source of truth.
-# For non-generated scenarios, keep the existing raw_results CSV check.
+# For non-generated scenarios, check summary CSV table presence in output/tables/per_scenario.
 scenarios_to_keep <- c()
 for (scen in scenario_list) {
   missing_any <- FALSE
@@ -100,7 +100,7 @@ for (scen in scenario_list) {
     }
   } else {
     for (cav in conc_av_list) {
-      res_path <- file.path("output", "results", paste0("raw_results_", scen, "_", design, "_", cav, ".csv"))
+      res_path <- file.path("output", "tables", "per_scenario", paste0("summary_", scen, "_", design, "_", cav, ".csv"))
       if (!file.exists(res_path)) {
         missing_any <- TRUE
         break
@@ -114,7 +114,7 @@ for (scen in scenario_list) {
 }
 
 if (length(scenarios_to_keep) < length(scenario_list)) {
-  log_msg(paste("Skipping", length(scenario_list) - length(scenarios_to_keep), "scenarios that already have all raw_results generated."))
+  log_msg(paste("Skipping", length(scenario_list) - length(scenarios_to_keep), "scenarios that already have all summary results generated."))
 }
 scenario_list <- scenarios_to_keep
 
@@ -166,17 +166,17 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   ### creates the model code and scaffold dataset
   if ("all" %in% parts_to_run || "results_production" %in% parts_to_run) {
     tryCatch({
-      log_msg(paste("Step 1: Running 01_scenario_fast.R for Scenario", scenario_id))
+      log_msg(paste("Step 1: Running 01_scenario.R for Scenario", scenario_id))
       params <- list(
         scenario_source_file = scenario_config_path,
         design_source_file = design_config_path,
         subtitle = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
       )
-      source("src/01_scenario_fast.R", local = environment())
+      source("src/01_scenario.R", local = environment())
       log_msg("Step 1 completed successfully.")
       
     }, error = function(e) {
-      log_msg(paste("Error in Step 1 (01_scenario_fast.R) for Scenario", scenario_id, ":", e$message), type = "ERROR")
+      log_msg(paste("Error in Step 1 (01_scenario.R) for Scenario", scenario_id, ":", e$message), type = "ERROR")
     })
   }
 
@@ -206,17 +206,17 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
   # true dataset postprocessing
   if ("all" %in% parts_to_run || "results_production" %in% parts_to_run) {
     tryCatch({
-      log_msg(paste("Step 3: Running 02_scenario_data_fast.R for Scenario", scenario_id))
+      log_msg(paste("Step 3: Running 02_scenario_data.R for Scenario", scenario_id))
       params <- list(
         scenario_source_file = scenario_config_path,
         design_source_file = design_config_path,
         subtitle = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
       )
-      source("src/02_scenario_data_fast.R", local = environment())
+      source("src/02_scenario_data.R", local = environment())
       log_msg("Step 3 completed successfully.")
       
     }, error = function(e) {
-      log_msg(paste("Error in Step 3 (02_scenario_data_fast.R) for Scenario", scenario_id, ":", e$message), type = "ERROR")
+      log_msg(paste("Error in Step 3 (02_scenario_data.R) for Scenario", scenario_id, ":", e$message), type = "ERROR")
     })
   }
 
@@ -276,7 +276,7 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
           design_source_file = design_config_path,
           conc_av = conc_av
         )
-        source("src/03_scenario_results_fast.R", local = environment())
+        source("src/03_scenario_results.R", local = environment())
 
         if (isTRUE(prediction_interval)) {
           log_msg(paste("  - Deriving prediction intervals for conc_av:", conc_av))
