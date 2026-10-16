@@ -15,7 +15,7 @@ parts_to_run:
  - "all"
 
 prediction_interval: TRUE # TRUE or FALSE          # needed for publication figure, but computationally intense
-generate_pk_profile_plots: FALSE # TRUE or FALSE   # in the publication results only for the reference scenario shown
+generate_pk_profile_plots: FALSE # FALSE or FALSE   # in the publication results only for the reference scenario shown
 
 conc_av:
   - 0

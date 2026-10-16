@@ -1,57 +1,21 @@
-# for now, ignore all the models created in artifacts, but once I know which scenarios to keep, I will also commit those
+# ignore folders that are notu source code
 /artifacts
-/output/*temp*
+/output
 
-# ignore scenarios
-/config/true_mod_params*
+# Ignore all files and subdirectories inside true_mod_params folders
+/config/true_mod_params*/**
 
-# logs
-/output/logs*
-/output/run_control*
-
-# data, tables, images and reports
-*.csv
-*.html
-*.png
-*.jpg
-*.jpeg
-*.svg
+# Do not ignore the specific reference file
+!/config/true_mod_params/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R
 
 # renv related
 /renv/library/
 
-# NONMEM files (except .mod)
-*ext
-*tab
-*lst
-*phi
-#*.coi
-#*.cor
-#*.cov
-#*.cnv
-#*.phi
-#*.shk
-#*.rmt
-#*.dta
-
-*pirana.dir
-
-# PsN folders
-modelfit_dir*/
-
-# folder appearance
-desktop.ini
-
 # Quarto temporary files
 /.quarto/
-
-# drawio diagrams
-*.drawio
-
 **/*.quarto_ipynb
 
 # Latex folder
 LaTeX_reports/build/
 LaTeX_reports/images/
-
 *.docx
