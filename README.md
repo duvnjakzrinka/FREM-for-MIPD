@@ -179,17 +179,18 @@ When evaluating trends across a grid of parameter values, scenarios can be autom
 
 ---
 
-#### Method B: Multi-Batch Execution via `src/run_batch_scenarios.R`
+#### Method B: Automated Scenario Sweep via `config/run_control.yml`
 
-To execute multiple multi-dimensional grids sequentially (for example, generating full publication surfaces covering correlation, IIV, and RUV variations):
+To evaluate parameter variations across multiple dimensions (e.g. correlation, IIV, and RUV vs. missing covariate value):
 
-1. Open `src/run_batch_scenarios.R` to view or adjust the defined grids (`grid_1`, `grid_2`, `grid_3`).
-2. Run the batch script in R:
+1. Configure `scenario_grid` in `config/run_control.yml` with `COV2_missing_val` as the primary sweep variable and each secondary variable under `variables:` with step size (`by:`).
+2. Run the pipeline directly:
    ```R
-   source("src/run_batch_scenarios.R")
+   source("src/00_main_controller.R")
    ```
    **What happens**:
-   - The script iterates through each defined grid, updates `config/run_control.yml`, and triggers `src/00_main_controller.R` for each batch sequentially.
+   - `src/utils_generate_scenarios.R` crosses each secondary variable with `COV2_missing_val` (while holding other variables at template defaults), avoiding a 5D Cartesian explosion.
+   - The controller executes any new or updated scenarios, merges results, and renders the synthesis reports.
 
 ---
 
@@ -203,7 +204,7 @@ To execute multiple multi-dimensional grids sequentially (for example, generatin
 - **[03_scenario_key_plots_pk_profile.qmd](file:///c:/Users/duvnj/repos/KP-FREM02/src/03_scenario_key_plots_pk_profile.qmd)**: Diagnostic report illustrating individual PK curves and prediction intervals for 5 representative patients.
 - **[04_merge_results_across_scenarios.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/04_merge_results_across_scenarios.R)**: Consolidates all individual `short_summary_*.csv` files from `output/results/` into a single master table: `output/tables/summary_scenario_results.csv`.
 - **[05_results_global.qmd](file:///c:/Users/duvnj/repos/KP-FREM02/src/05_results_global.qmd)**: Comprehensive synthesis report producing publication heatmaps (difference in absolute bias, FREM-estimated vs true missing covariate, interval coverages, and sensitivity slopes).
-- **[run_batch_scenarios.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/run_batch_scenarios.R)**: Helper script to chain multiple grid searches sequentially.
+- **[run_batch_scenarios.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/run_batch_scenarios.R)**: Convenience wrapper to trigger `src/00_main_controller.R`.
 - **Utility scripts (`utils_*.R`)**:
   - `utils_execute_NONMEM.R`: Executes NONMEM runs via PsN's `execute`.
   - `utils_generate_scenarios.R`: Grid expansion logic for automated batch generation.

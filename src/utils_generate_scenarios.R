@@ -34,20 +34,103 @@ generate_scenarios_from_grid <- function(config_path = here("config/run_control.
   base_model_description <- if (exists("base_model_description", envir = base_env)) as.character(base_env$base_model_description) else fn_base_desc
   base_model <- paste0(base_model_no, "_", base_model_description)
 
-  # === Create Grid ===
-  vars_list <- lapply(grid_cfg$variables, function(v) round(seq(from = v$min, to = v$max, length.out = v$length_out), 2))
-  df_grid <- expand.grid(vars_list)
-  
-  fmt_val <- function(x) str_replace_all(as.character(x), "\\.", "p")
-  
+  # Helper function to generate numeric sequence from variable specification
+  get_var_sequence <- function(v) {
+    if (is.null(v)) return(numeric(0))
+    if (is.numeric(v) && length(v) == 1) return(v)
+    
+    step_val <- if (!is.null(v$by)) {
+      v$by
+    } else if (!is.null(v$step)) {
+      v$step
+    } else if (!is.null(v$length_out) && v$length_out < 1) {
+      v$length_out
+    } else {
+      NULL
+    }
+    
+    if (!is.null(step_val)) {
+      round(seq(from = v$min, to = v$max, by = step_val), 4)
+    } else if (!is.null(v$length_out)) {
+      round(seq(from = v$min, to = v$max, length.out = as.integer(v$length_out)), 4)
+    } else {
+      round(v$min, 4)
+    }
+  }
+
+  # Extract primary sweep variable: COV2_missing_val
+  cov2_cfg <- if (!is.null(grid_cfg$COV2_missing_val)) {
+    grid_cfg$COV2_missing_val
+  } else if (!is.null(grid_cfg$primary_variable)) {
+    grid_cfg$primary_variable
+  } else if (!is.null(grid_cfg$variables$COV2_missing_val)) {
+    grid_cfg$variables$COV2_missing_val
+  } else {
+    list(min = b_cov2, max = b_cov2, by = 1)
+  }
+  cov2_vals <- get_var_sequence(cov2_cfg)
+
+  # Secondary variables (excluding COV2_missing_val if present)
+  sec_vars <- grid_cfg$variables
+  if (!is.null(sec_vars)) {
+    sec_vars <- sec_vars[names(sec_vars) != "COV2_missing_val"]
+  } else {
+    sec_vars <- list()
+  }
+
+  # Default values from base model for the 4 secondary variables
+  default_vals <- list(
+    COV1_COV2_corr = b_corr,
+    COV2_CL_corr   = b_eff,
+    CL_spread      = b_iiv,
+    RUV_PK_cv      = b_ruv
+  )
+
+  # Build grid slices:
+  # Cross each secondary variable with COV2_missing_val while holding the other 3 at default values.
+  # Combinations among the 4 secondary variables are not tested.
+  grid_parts <- list()
+
+  # Baseline slice: COV2_missing_val varying across its range with all others at default
+  grid_parts[[length(grid_parts) + 1]] <- data.frame(
+    COV2_missing_val = cov2_vals,
+    COV1_COV2_corr   = b_corr,
+    COV2_CL_corr     = b_eff,
+    CL_spread        = b_iiv,
+    RUV_PK_cv        = b_ruv
+  )
+
+  for (v_name in names(sec_vars)) {
+    v_seq <- get_var_sequence(sec_vars[[v_name]])
+
+    part <- expand.grid(
+      COV2_missing_val = cov2_vals,
+      val              = v_seq
+    )
+    names(part)[names(part) == "val"] <- v_name
+
+    for (other_var in names(default_vals)) {
+      if (other_var != v_name && !other_var %in% names(part)) {
+        part[[other_var]] <- default_vals[[other_var]]
+      }
+    }
+
+    part <- part[, c("COV2_missing_val", "COV1_COV2_corr", "COV2_CL_corr", "CL_spread", "RUV_PK_cv")]
+    grid_parts[[length(grid_parts) + 1]] <- part
+  }
+
+  df_grid <- bind_rows(grid_parts) |> distinct()
+
+  fmt_val <- function(x) str_replace_all(as.character(round(x, 4)), "\\.", "p")
+
   # === Determine Binaries & Metadata ===
   df_meta <- df_grid |>
     mutate(
-      bit1 = ifelse(abs(COV2_missing_val - b_cov2) > 1e-9, "1", "0"),
-      bit2 = ifelse(abs(COV1_COV2_corr - b_corr) > 1e-9, "1", "0"),
-      bit3 = ifelse(abs(COV2_CL_corr - b_eff) > 1e-9, "1", "0"),
-      bit4 = ifelse(abs(CL_spread - b_iiv) > 1e-9, "1", "0"),
-      bit5 = ifelse(abs(RUV_PK_cv - b_ruv) > 1e-9, "1", "0"),
+      bit1 = ifelse(abs(COV2_missing_val - b_cov2) > 1e-6, "1", "0"),
+      bit2 = ifelse(abs(COV1_COV2_corr - b_corr) > 1e-6, "1", "0"),
+      bit3 = ifelse(abs(COV2_CL_corr - b_eff) > 1e-6, "1", "0"),
+      bit4 = ifelse(abs(CL_spread - b_iiv) > 1e-6, "1", "0"),
+      bit5 = ifelse(abs(RUV_PK_cv - b_ruv) > 1e-6, "1", "0"),
       task_code = paste0(bit1, bit2, bit3, bit4, bit5),
       prefix = paste0(base_model_no, "_", task_code),
       desc_str = sprintf("cov2_%s__corr_%s__eff_%s__iiv_%s__ruv_%s",
