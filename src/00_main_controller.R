@@ -124,11 +124,13 @@ parts_to_run <- config$parts_to_run
 if (is.null(parts_to_run)) parts_to_run <- "all"
 
 prediction_interval <- if (!is.null(config$prediction_interval)) config$prediction_interval else FALSE
+generate_pk_profile_plots <- if (!is.null(config$generate_pk_profile_plots)) config$generate_pk_profile_plots else FALSE
 
 log_msg(paste("Run started. Logs (if errors occur) will be saved to:", log_file_path))
 log_msg(paste("Scenarios to run:", paste(scenario_list, collapse = ", ")))
 log_msg(paste("Parts to run:", paste(parts_to_run, collapse = ", ")))
 log_msg(paste("Prediction intervals enabled:", prediction_interval))
+log_msg(paste("Generate PK profile plots enabled:", generate_pk_profile_plots))
 
 # -------------------------------------------------------------------------
 # SCENARIO EXECUTION (Steps 1-6)
@@ -282,6 +284,33 @@ run_single_scenario <- function(scenario_id, current_idx = NULL, total_scens = N
         }
       }, error = function(e) {
         log_msg(paste("Error in Step 6 (Results) for Scenario", scenario_id, "conc_av", conc_av, ":", e$message), type = "ERROR")
+      })
+    }
+
+    if (isTRUE(generate_pk_profile_plots)) {
+      tryCatch({
+        tab_frem_1 <- file.path("artifacts", "NONMEM", paste0(scenario_id, "_", design, "_1_FREM.tab"))
+        tab_fem_1  <- file.path("artifacts", "NONMEM", paste0(scenario_id, "_", design, "_1_FEM.tab"))
+        vbundle    <- file.path("artifacts", "varcov", paste0(scenario_id, "_", design, "_varcov_bundle.rds"))
+
+        if (!file.exists(tab_frem_1) || !file.exists(tab_fem_1) || !file.exists(vbundle)) {
+          log_msg(paste("  - Skipping PK profile key plots for Scenario", scenario_id, "(missing 1_FREM.tab, 1_FEM.tab, or varcov_bundle.rds)"), type = "WARNING")
+        } else {
+          log_msg(paste("  - Rendering PK profile key plots for Scenario", scenario_id))
+          output_html_name <- paste0("03_scenario_key_plots_pk_profile_", scenario_id, ".html")
+          quarto_render(
+            input = "src/03_scenario_key_plots_pk_profile.qmd",
+            output_file = output_html_name,
+            execute_params = list(
+              scenario_source_file = scenario_config_path,
+              design_source_file = design_config_path,
+              subtitle = paste0("Scenario ID: ", scenario_id, "<br>Study design: ", design)
+            )
+          )
+          log_msg(paste0("  - PK profile key plots completed successfully: ", output_html_name))
+        }
+      }, error = function(e) {
+        log_msg(paste("Error generating PK profile key plots for Scenario", scenario_id, ":", e$message), type = "ERROR")
       })
     }
   }

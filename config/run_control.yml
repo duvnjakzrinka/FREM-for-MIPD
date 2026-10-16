@@ -14,6 +14,7 @@ parts_to_run:
  - "all"
 
 prediction_interval: TRUE # TRUE or FALSE
+generate_pk_profile_plots: FALSE # TRUE or FALSE
 
 conc_av:
   - 0
@@ -30,7 +31,7 @@ scenario_to_run_no:
 # ==========================================
 # Scenario Generator Grid Configuration
 # ==========================================
-generate_scenarios: TRUE
+generate_scenarios: FALSE
 scenario_grid:
   base_file: "01_short_opposite.R" # sets the default values of variables
   COV2_missing_val: { min: -2.5, max: 2.5, by: 0.5 } # primary sweep variable (default in 01: -2)

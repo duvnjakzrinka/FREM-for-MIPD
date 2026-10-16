@@ -2,12 +2,19 @@
 title: "Global Results Summary"
 subtitle: "`r if (!is.null(params$base_model) && nzchar(params$base_model)) paste('Base Model:', params$base_model) else 'All Models'`"
 params:
-  base_model: null
+  base_model: "01_short_opposite"
 format:
   html:
     toc: true
     code-fold: true
 ---
+
+```{r}
+### Only during script development for interactive execution:
+# params <- list(
+#   base_model = "01_short_opposite"
+# )
+```
 
 ```{r setup, include=FALSE}
 library(here)
