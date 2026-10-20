@@ -1290,13 +1290,16 @@ fig3_labeled
 Absolute bias for FREM and FFEM when COV2 missing value is -2 for 0, 1, and 2 TDM observations.
 
 ```{r fig3-1-panels, include=FALSE}
-# Helper function to create line plots with optional standardized y-axis limits
-make_bias_line_plot <- function(data, x_var, x_label, y_limits = NULL) {
+# Helper function to create line plots with optional standardized y-axis limits and titles
+make_bias_line_plot <- function(data, x_var, x_label, y_limits = NULL, title = NULL) {
     # Guard against empty dataset
     if (nrow(data) == 0) {
         p <- ggplot() +
             theme_FU() +
-            labs(x = x_label, y = label_median_abs_pred_error)
+            labs(title = title, x = x_label, y = label_median_abs_pred_error)
+        if (!is.null(title)) {
+            p <- p + theme(plot.title = element_text(size = 11, face = "bold", hjust = 0.5))
+        }
         if (!is.null(y_limits)) {
             p <- p + scale_y_continuous(limits = y_limits)
         }
@@ -1336,10 +1339,15 @@ make_bias_line_plot <- function(data, x_var, x_label, y_limits = NULL) {
         scale_x_continuous(breaks = breaks_val) +
         theme_FU() +
         labs(
+            title = title,
             x = x_label,
             y = label_median_abs_pred_error,
             color = "Model"
         )
+
+    if (!is.null(title)) {
+        p <- p + theme(plot.title = element_text(size = 11, face = "bold", hjust = 0.5))
+    }
 
     # Enforce common y-axis limits within the composite figure
     if (!is.null(y_limits)) {
@@ -1349,6 +1357,7 @@ make_bias_line_plot <- function(data, x_var, x_label, y_limits = NULL) {
     return(p)
 }
 
+# Generate 2x2 line plot grid for a single concentration
 make_new_bias_plots <- function(conc) {
     base_data <- combined_results |>
         filter(COV2_missing_val == -2, available_conc == conc)
@@ -1379,9 +1388,76 @@ make_new_bias_plots <- function(conc) {
         theme(legend.position = "bottom")
 }
 
+# --- Merged 4x2 plot: 4 variables (rows) x 0 & 1 TDM (columns) with shared y-axis limits ---
+make_merged_bias_plot_0_1 <- function() {
+    # Filter data for COV2_missing_val == -2 for conc 0 and conc 1
+    data_c0 <- combined_results |> filter(COV2_missing_val == -2, available_conc == 0)
+    data_c1 <- combined_results |> filter(COV2_missing_val == -2, available_conc == 1)
+
+    # 0 TDM data by variable
+    r1_c0 <- data_c0 |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_c0 <- data_c0 |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_c0 <- data_c0 |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(20, 100, by = 10))
+    r4_c0 <- data_c0 |> filter(task_code %in% c("00000", "00001", "10000", "10001"), RUV_PK_cv %in% seq(5, 50, by = 5))
+
+    # 1 TDM data by variable
+    r1_c1 <- data_c1 |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_c1 <- data_c1 |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_c1 <- data_c1 |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(20, 100, by = 10))
+    r4_c1 <- data_c1 |> filter(task_code %in% c("00000", "00001", "10000", "10001"), RUV_PK_cv %in% seq(5, 50, by = 5))
+
+    # Pool y-values across all 8 panels to compute common y-axis limits
+    all_y_01 <- c(
+        r1_c0$median_FREM_abs_bias, r1_c0$median_FEM_abs_bias,
+        r2_c0$median_FREM_abs_bias, r2_c0$median_FEM_abs_bias,
+        r3_c0$median_FREM_abs_bias, r3_c0$median_FEM_abs_bias,
+        r4_c0$median_FREM_abs_bias, r4_c0$median_FEM_abs_bias,
+        r1_c1$median_FREM_abs_bias, r1_c1$median_FEM_abs_bias,
+        r2_c1$median_FREM_abs_bias, r2_c1$median_FEM_abs_bias,
+        r3_c1$median_FREM_abs_bias, r3_c1$median_FEM_abs_bias,
+        r4_c1$median_FREM_abs_bias, r4_c1$median_FEM_abs_bias
+    )
+    finite_y_01 <- all_y_01[!is.na(all_y_01) & is.finite(all_y_01)]
+    common_y_limits_01 <- if (length(finite_y_01) > 0) range(finite_y_01) else NULL
+
+    # Create the 8 individual line plots sharing the common y-axis limits
+    # Row 1: COV1_COV2_corr (with column header titles)
+    p_r1_c0 <- make_bias_line_plot(r1_c0, "COV1_COV2_corr", label_COV1_COV2_corr, y_limits = common_y_limits_01, title = "0 TDM samples provided")
+    p_r1_c1 <- make_bias_line_plot(r1_c1, "COV1_COV2_corr", label_COV1_COV2_corr, y_limits = common_y_limits_01, title = "1 TDM sample provided")
+
+    # Row 2: COV2_CL_corr
+    p_r2_c0 <- make_bias_line_plot(r2_c0, "COV2_CL_corr", label_COV2_CL_corr, y_limits = common_y_limits_01)
+    p_r2_c1 <- make_bias_line_plot(r2_c1, "COV2_CL_corr", label_COV2_CL_corr, y_limits = common_y_limits_01)
+
+    # Row 3: CL_spread
+    p_r3_c0 <- make_bias_line_plot(r3_c0, "CL_spread", label_CL_spread, y_limits = common_y_limits_01)
+    p_r3_c1 <- make_bias_line_plot(r3_c1, "CL_spread", label_CL_spread, y_limits = common_y_limits_01)
+
+    # Row 4: RUV_PK_cv
+    p_r4_c0 <- make_bias_line_plot(r4_c0, "RUV_PK_cv", label_RUV_PK_cv, y_limits = common_y_limits_01)
+    p_r4_c1 <- make_bias_line_plot(r4_c1, "RUV_PK_cv", label_RUV_PK_cv, y_limits = common_y_limits_01)
+
+    # Combine into 4 rows x 2 columns layout using patchwork
+    (p_r1_c0 | p_r1_c1) /
+        (p_r2_c0 | p_r2_c1) /
+        (p_r3_c0 | p_r3_c1) /
+        (p_r4_c0 | p_r4_c1) +
+        plot_layout(guides = "collect") &
+        theme(legend.position = "bottom")
+}
+
 new_bias_plots_0 <- make_new_bias_plots(0)
 new_bias_plots_1 <- make_new_bias_plots(1)
 new_bias_plots_2 <- make_new_bias_plots(2)
+new_bias_plots_0_1_combined <- make_merged_bias_plot_0_1()
+```
+
+### 0 vs 1 TDM Samples (Merged 4 Rows × 2 Columns)
+
+Comparison of FREM and FFEM absolute bias across all 4 variables (rows) for 0 TDM (left column) and 1 TDM (right column) on an identical y-axis scale.
+
+```{r display-new-bias-plots-0-1-combined, echo=FALSE, fig.width=11, fig.height=14}
+new_bias_plots_0_1_combined
 ```
 
 ### 0 TDM Samples
