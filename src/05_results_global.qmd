@@ -75,10 +75,28 @@ if (!is.null(target_base_model) && !is.na(target_base_model) && nzchar(target_ba
     combined_results <- combined_results |>
         filter(
             base_model == target_base_model |
-            base_model_description == target_base_model |
-            base_model_no == target_base_model
+                base_model_description == target_base_model |
+                base_model_no == target_base_model
         )
 }
+
+# Determine whether the target base model is "01_short_opposite" (for reference scenario tile highlighting)
+is_base_01_short_opposite <- !is.null(target_base_model) &&
+    (target_base_model == "01_short_opposite" ||
+        target_base_model == "01" ||
+        grepl("01_short_opposite", target_base_model))
+
+# Reference scenario properties to highlight in columns with 0 TDM provided (only for 01_short_opposite):
+# - x-axis: -2 (COV2_missing_val)
+# - Row 1 y-axis: -0.5 (COV1_COV2_corr)
+# - Row 2 y-axis:  0.7 (COV2_CL_corr)
+# - Row 3 y-axis:   80 (CL_spread / IIV_CL)
+# - Row 4 y-axis:   20 (RUV_PK_cv / RUV)
+ref_highlight_x <- if (is_base_01_short_opposite) -2 else NULL
+ref_highlight_y_r1 <- if (is_base_01_short_opposite) -0.5 else NULL # Row 1: COV1-COV2 corr (-0.5)
+ref_highlight_y_r2 <- if (is_base_01_short_opposite) 0.7 else NULL # Row 2: COV2-CL corr (0.7)
+ref_highlight_y_r3 <- if (is_base_01_short_opposite) 80 else NULL # Row 3: CL_spread / IIV_CL (80%)
+ref_highlight_y_r4 <- if (is_base_01_short_opposite) 20 else NULL # Row 4: RUV_PK_cv / RUV (20%)
 
 # Mapping of variables
 param_names <- c("COV1_COV2_corr", "COV2_CL_corr", "CL_spread", "RUV_PK_cv")
@@ -125,7 +143,7 @@ fig5_labels <- list(
 
 ```{r helper-function, include=FALSE}
 # Helper function to generate standardized tile plot panels
-make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL, show_numbers = FALSE, digits = 2, text_size = 2.7) {
+make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL, show_numbers = FALSE, digits = 2, text_size = 2.7, highlight_x = NULL, highlight_y = NULL, highlight_color = "black", highlight_linewidth = 1.1) {
     if (is.null(data) || nrow(data) == 0) {
         return(
             ggplot() +
@@ -149,6 +167,27 @@ make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, f
 
     p <- ggplot(data, aes(x = .data[[x_var]], y = .data[[y_var]], fill = .data[[fill_var]])) +
         geom_tile(color = "white", linewidth = 0.2)
+
+    # Highlight rectangle around target tile if specified (e.g. reference scenario for 01_short_opposite)
+    if (!is.null(highlight_x) && !is.null(highlight_y)) {
+        x_vals_numeric <- as.numeric(as.character(x_vals_sorted))
+        y_vals_numeric <- as.numeric(as.character(y_vals_sorted))
+        x_idx <- which(abs(x_vals_numeric - highlight_x) < 1e-4)
+        y_idx <- which(abs(y_vals_numeric - highlight_y) < 1e-4)
+
+        if (length(x_idx) > 0 && length(y_idx) > 0) {
+            p <- p + annotate(
+                "rect",
+                xmin = x_idx[1] - 0.5,
+                xmax = x_idx[1] + 0.5,
+                ymin = y_idx[1] - 0.5,
+                ymax = y_idx[1] + 0.5,
+                color = highlight_color,
+                fill = NA,
+                linewidth = highlight_linewidth
+            )
+        }
+    }
 
     if (show_numbers) {
         fmt <- paste0("%.", digits, "f")
@@ -186,7 +225,7 @@ make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, f
 # Helper function to generate diagonally split tile plot panels (e.g. for Figure 5 or Figure 4)
 # val_FREM_col: plotted in the top-left triangle
 # val_FEM_col: plotted in the bottom-right triangle
-make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FEM_col, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL, show_numbers = FALSE, digits = 1, text_size = 2.2) {
+make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FEM_col, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL, show_numbers = FALSE, digits = 1, text_size = 2.2, highlight_x = NULL, highlight_y = NULL, highlight_color = "black", highlight_linewidth = 1.1) {
     if (is.null(data) || nrow(data) == 0) {
         return(
             ggplot() +
@@ -252,7 +291,7 @@ make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FE
 
         if (show_numbers) {
             lbl_frem <- if (is.na(val_frem)) "" else sprintf(fmt, val_frem)
-            lbl_fem  <- if (is.na(val_fem)) "" else sprintf(fmt, val_fem)
+            lbl_fem <- if (is.na(val_fem)) "" else sprintf(fmt, val_fem)
 
             # Text label for top-left triangle
             text_list[[length(text_list) + 1]] <- data.frame(
@@ -278,6 +317,25 @@ make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FE
     p <- ggplot() +
         geom_polygon(data = poly_df, aes(x = x, y = y, group = id, fill = value), color = "white", linewidth = 0.2) +
         geom_segment(data = seg_df, aes(x = x, y = y, xend = xend, yend = yend), color = "gray40", linewidth = 0.3)
+
+    # Highlight rectangle around target tile if specified (e.g. reference scenario for 01_short_opposite)
+    if (!is.null(highlight_x) && !is.null(highlight_y)) {
+        x_idx <- which(abs(x_levels - highlight_x) < 1e-4)
+        y_idx <- which(abs(y_levels - highlight_y) < 1e-4)
+
+        if (length(x_idx) > 0 && length(y_idx) > 0) {
+            p <- p + annotate(
+                "rect",
+                xmin = x_idx[1] - 0.5,
+                xmax = x_idx[1] + 0.5,
+                ymin = y_idx[1] - 0.5,
+                ymax = y_idx[1] + 0.5,
+                color = highlight_color,
+                fill = NA,
+                linewidth = highlight_linewidth
+            )
+        }
+    }
 
     if (show_numbers && length(text_list) > 0) {
         text_df <- do.call(rbind, text_list)
@@ -340,10 +398,10 @@ calc_expected_metric <- function(sub_data, metric_col) {
 
 # Helper function to compute row-wise expected values for all concentrations
 calc_row_expected_summary <- function(
-    row_data,
-    param_var,
-    metric_col,
-    digits = 1
+  row_data,
+  param_var,
+  metric_col,
+  digits = 1
 ) {
     if (is.null(row_data) || nrow(row_data) == 0) {
         return(data.frame(
@@ -860,7 +918,9 @@ p_fig3_r1_c1 <- make_heatmap_panel(
     title = fig3_labels$title_col1,
     show_numbers = TRUE,
     digits = 2,
-    text_size = 2.7
+    text_size = 2.7,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r1
 )
 p_fig3_r1_c1_ev <- make_ev_column_panel(
     data = exp_fig3_r1 |> filter(available_conc == 0),
@@ -951,7 +1011,9 @@ p_fig3_r2_c1 <- make_heatmap_panel(
     fill_label = fig3_labels$fill,
     show_numbers = TRUE,
     digits = 2,
-    text_size = 2.7
+    text_size = 2.7,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r2
 )
 p_fig3_r2_c1_ev <- make_ev_column_panel(
     data = exp_fig3_r2 |> filter(available_conc == 0),
@@ -1040,7 +1102,9 @@ p_fig3_r3_c1 <- make_heatmap_panel(
     fill_label = fig3_labels$fill,
     show_numbers = TRUE,
     digits = 2,
-    text_size = 2.7
+    text_size = 2.7,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r3
 )
 p_fig3_r3_c1_ev <- make_ev_column_panel(
     data = exp_fig3_r3 |> filter(available_conc == 0),
@@ -1129,7 +1193,9 @@ p_fig3_r4_c1 <- make_heatmap_panel(
     fill_label = fig3_labels$fill,
     show_numbers = TRUE,
     digits = 2,
-    text_size = 2.7
+    text_size = 2.7,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r4
 )
 p_fig3_r4_c1_ev <- make_ev_column_panel(
     data = exp_fig3_r4 |> filter(available_conc == 0),
@@ -1224,11 +1290,17 @@ fig3_labeled
 Absolute bias for FREM and FFEM when COV2 missing value is -2 for 0, 1, and 2 TDM observations.
 
 ```{r fig3-1-panels, include=FALSE}
-# Helper function to create line plots
-make_bias_line_plot <- function(data, x_var, x_label) {
+# Helper function to create line plots with optional standardized y-axis limits
+make_bias_line_plot <- function(data, x_var, x_label, y_limits = NULL) {
     # Guard against empty dataset
     if (nrow(data) == 0) {
-        return(ggplot() + theme_FU() + labs(x = x_label, y = label_median_abs_pred_error))
+        p <- ggplot() +
+            theme_FU() +
+            labs(x = x_label, y = label_median_abs_pred_error)
+        if (!is.null(y_limits)) {
+            p <- p + scale_y_continuous(limits = y_limits)
+        }
+        return(p)
     }
 
     # Pivot data to long format for easier plotting with ggplot
@@ -1249,7 +1321,7 @@ make_bias_line_plot <- function(data, x_var, x_label) {
     breaks_val <- unique(plot_data[[x_var]])
     breaks_val <- breaks_val[!is.na(breaks_val)]
 
-    ggplot(
+    p <- ggplot(
         plot_data,
         aes(
             x = .data[[x_var]],
@@ -1268,6 +1340,13 @@ make_bias_line_plot <- function(data, x_var, x_label) {
             y = label_median_abs_pred_error,
             color = "Model"
         )
+
+    # Enforce common y-axis limits within the composite figure
+    if (!is.null(y_limits)) {
+        p <- p + scale_y_continuous(limits = y_limits)
+    }
+
+    return(p)
 }
 
 make_new_bias_plots <- function(conc) {
@@ -1279,10 +1358,21 @@ make_new_bias_plots <- function(conc) {
     r3_data <- base_data |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(20, 100, by = 10))
     r4_data <- base_data |> filter(task_code %in% c("00000", "00001", "10000", "10001"), RUV_PK_cv %in% seq(5, 50, by = 5))
 
-    p_r1 <- make_bias_line_plot(r1_data, "COV1_COV2_corr", label_COV1_COV2_corr)
-    p_r2 <- make_bias_line_plot(r2_data, "COV2_CL_corr", label_COV2_CL_corr)
-    p_r3 <- make_bias_line_plot(r3_data, "CL_spread", label_CL_spread)
-    p_r4 <- make_bias_line_plot(r4_data, "RUV_PK_cv", label_RUV_PK_cv)
+    # Determine common y-axis limits across all 4 panels within this concentration composite figure
+    all_y_vals <- c(
+        r1_data$median_FREM_abs_bias, r1_data$median_FEM_abs_bias,
+        r2_data$median_FREM_abs_bias, r2_data$median_FEM_abs_bias,
+        r3_data$median_FREM_abs_bias, r3_data$median_FEM_abs_bias,
+        r4_data$median_FREM_abs_bias, r4_data$median_FEM_abs_bias
+    )
+    finite_y_vals <- all_y_vals[!is.na(all_y_vals) & is.finite(all_y_vals)]
+    common_y_limits <- if (length(finite_y_vals) > 0) range(finite_y_vals) else NULL
+
+    # Generate line plots sharing the common y-axis limits
+    p_r1 <- make_bias_line_plot(r1_data, "COV1_COV2_corr", label_COV1_COV2_corr, y_limits = common_y_limits)
+    p_r2 <- make_bias_line_plot(r2_data, "COV2_CL_corr", label_COV2_CL_corr, y_limits = common_y_limits)
+    p_r3 <- make_bias_line_plot(r3_data, "CL_spread", label_CL_spread, y_limits = common_y_limits)
+    p_r4 <- make_bias_line_plot(r4_data, "RUV_PK_cv", label_RUV_PK_cv, y_limits = common_y_limits)
 
     (p_r1 | p_r2) / (p_r3 | p_r4) +
         plot_layout(guides = "collect") &
@@ -1392,7 +1482,9 @@ p_fig4_r1_c1 <- make_diagonal_heatmap_panel(
     title = fig4_labels$title_col1,
     show_numbers = TRUE,
     digits = 1,
-    text_size = 2.2
+    text_size = 2.2,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r1
 )
 p_fig4_r1_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r1 |> filter(available_conc == 0),
@@ -1494,7 +1586,9 @@ p_fig4_r2_c1 <- make_diagonal_heatmap_panel(
     fill_label = fig4_labels$fill,
     show_numbers = TRUE,
     digits = 1,
-    text_size = 2.2
+    text_size = 2.2,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r2
 )
 p_fig4_r2_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r2 |> filter(available_conc == 0),
@@ -1594,7 +1688,9 @@ p_fig4_r3_c1 <- make_diagonal_heatmap_panel(
     fill_label = fig4_labels$fill,
     show_numbers = TRUE,
     digits = 1,
-    text_size = 2.2
+    text_size = 2.2,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r3
 )
 p_fig4_r3_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r3 |> filter(available_conc == 0),
@@ -1694,7 +1790,9 @@ p_fig4_r4_c1 <- make_diagonal_heatmap_panel(
     fill_label = fig4_labels$fill,
     show_numbers = TRUE,
     digits = 1,
-    text_size = 2.2
+    text_size = 2.2,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r4
 )
 p_fig4_r4_c1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig4_r4 |> filter(available_conc == 0),
@@ -1927,7 +2025,9 @@ p_fig5_r1 <- make_diagonal_heatmap_panel(
     title = fig5_labels$title_col1,
     show_numbers = TRUE,
     digits = 1,
-    text_size = 2.2
+    text_size = 2.2,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r1
 )
 p_fig5_r1_ev <- make_diagonal_ev_column_panel(
     data = exp_fig5_r1,
@@ -1961,7 +2061,9 @@ p_fig5_r2 <- make_diagonal_heatmap_panel(
     fill_label = fig5_labels$fill,
     show_numbers = TRUE,
     digits = 1,
-    text_size = 2.2
+    text_size = 2.2,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r2
 )
 p_fig5_r2_ev <- make_diagonal_ev_column_panel(
     data = exp_fig5_r2,
@@ -1995,7 +2097,9 @@ p_fig5_r3 <- make_diagonal_heatmap_panel(
     fill_label = fig5_labels$fill,
     show_numbers = TRUE,
     digits = 1,
-    text_size = 2.2
+    text_size = 2.2,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r3
 )
 p_fig5_r3_ev <- make_diagonal_ev_column_panel(
     data = exp_fig5_r3,
@@ -2029,7 +2133,9 @@ p_fig5_r4 <- make_diagonal_heatmap_panel(
     fill_label = fig5_labels$fill,
     show_numbers = TRUE,
     digits = 1,
-    text_size = 2.2
+    text_size = 2.2,
+    highlight_x = ref_highlight_x,
+    highlight_y = ref_highlight_y_r4
 )
 p_fig5_r4_ev <- make_diagonal_ev_column_panel(
     data = exp_fig5_r4,

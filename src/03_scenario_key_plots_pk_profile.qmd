@@ -77,6 +77,23 @@ FEM_1 <- read.table(
     header = TRUE
 )
 
+# Load a priori dataset (conc_av = 0) if available to compute a priori bias improvement
+frem_0_path <- here(
+    "artifacts",
+    "NONMEM",
+    paste0(scenario_no, "_", design_no, "_0_FREM.tab")
+)
+fem_0_path <- here(
+    "artifacts",
+    "NONMEM",
+    paste0(scenario_no, "_", design_no, "_0_FEM.tab")
+)
+has_a_priori <- file.exists(frem_0_path) && file.exists(fem_0_path)
+if (has_a_priori) {
+    FREM_0 <- read.table(frem_0_path, sep = "", skip = 1, header = TRUE)
+    FEM_0 <- read.table(fem_0_path, sep = "", skip = 1, header = TRUE)
+}
+
 # Load variance-covariance bundle for a priori simulation
 varcov_bundle <- readRDS(here(
     "artifacts",
@@ -95,7 +112,7 @@ rxode2::setRxThreads(threads = 1)
 # -------------------------------------------------------------------------
 # Criteria:
 # 1) True values close to population medians (COV1, CL, V)
-# 2) Difference in absolute bias (FFEM - FREM) close to population median
+# 2) Differences in absolute bias (FFEM - FREM) close to population medians
 # 3) Non-extreme observation noise (DV ≈ TRUEIPRED)
 # 4) A priori: TRUEIPRED at 24h is INSIDE the FREM 90% interval and OUTSIDE the FFEM 90% interval
 
@@ -122,39 +139,79 @@ if (is.na(sd_v) || sd_v == 0) {
     sd_v <- 1
 }
 
-# 2. Observation residual noise (DV - TRUEIPRED)
+# 2. Observation residual noise (|DV - TRUEIPRED|)
 obs_noise <- FREM_1 |>
     filter(MDV == 0, EVID == 0, FREMTYPE == 0) |>
     group_by(ID) |>
-    summarise(dv_noise = mean(DV - TRUEIPRED, na.rm = TRUE), .groups = "drop")
-
-# 3. Individual improvement in absolute bias (FFEM - FREM)
-ipred_frem <- FREM_1 |>
-    filter(MDV == 1, EVID == 0, FREMTYPE == 0) |>
-    group_by(ID) |>
-    slice(1) |>
-    ungroup() |>
-    select(ID, IPRED_FREM = IPRED, TRUEIPRED)
-
-ipred_fem <- FEM_1 |>
-    filter(MDV == 1, EVID == 0, FREMTYPE == 0) |>
-    group_by(ID) |>
-    slice(1) |>
-    ungroup() |>
-    select(ID, IPRED_FEM = IPRED)
-
-bias_diff <- ipred_frem |>
-    left_join(ipred_fem, by = "ID") |>
-    mutate(
-        frem_abs_bias = abs(IPRED_FREM - TRUEIPRED),
-        fem_abs_bias = abs(IPRED_FEM - TRUEIPRED),
-        improvement_abs_bias = fem_abs_bias - frem_abs_bias
+    summarise(
+        # Use mean absolute difference to avoid signed errors canceling out across observations
+        dv_noise = mean(abs(DV - TRUEIPRED), na.rm = TRUE),
+        .groups = "drop"
     )
 
-med_improvement <- median(bias_diff$improvement_abs_bias, na.rm = TRUE)
-sd_improvement <- sd(bias_diff$improvement_abs_bias, na.rm = TRUE)
-if (is.na(sd_improvement) || sd_improvement == 0) {
-    sd_improvement <- 1
+# 3. Individual improvements in absolute bias (FFEM - FREM)
+# A) A posteriori improvement (conc_av = 1, after 1 TDM observation)
+ipred_frem_1 <- FREM_1 |>
+    filter(MDV == 1, EVID == 0, FREMTYPE == 0) |>
+    group_by(ID) |>
+    slice(1) |>
+    ungroup() |>
+    select(ID, IPRED_FREM_1 = IPRED, TRUEIPRED_1 = TRUEIPRED)
+
+ipred_fem_1 <- FEM_1 |>
+    filter(MDV == 1, EVID == 0, FREMTYPE == 0) |>
+    group_by(ID) |>
+    slice(1) |>
+    ungroup() |>
+    select(ID, IPRED_FEM_1 = IPRED)
+
+bias_diff_1 <- ipred_frem_1 |>
+    left_join(ipred_fem_1, by = "ID") |>
+    mutate(
+        frem_abs_bias_1 = abs(IPRED_FREM_1 - TRUEIPRED_1),
+        fem_abs_bias_1 = abs(IPRED_FEM_1 - TRUEIPRED_1),
+        improvement_abs_bias_1 = fem_abs_bias_1 - frem_abs_bias_1
+    )
+
+med_improvement_1 <- median(bias_diff_1$improvement_abs_bias_1, na.rm = TRUE)
+sd_improvement_1 <- sd(bias_diff_1$improvement_abs_bias_1, na.rm = TRUE)
+if (is.na(sd_improvement_1) || sd_improvement_1 == 0) {
+    sd_improvement_1 <- 1
+}
+
+# B) A priori improvement (conc_av = 0, before any TDM observation)
+if (has_a_priori) {
+    ipred_frem_0 <- FREM_0 |>
+        filter(MDV == 1, EVID == 0, FREMTYPE == 0) |>
+        group_by(ID) |>
+        slice(1) |>
+        ungroup() |>
+        select(ID, IPRED_FREM_0 = IPRED, TRUEIPRED_0 = TRUEIPRED)
+
+    ipred_fem_0 <- FEM_0 |>
+        filter(MDV == 1, EVID == 0, FREMTYPE == 0) |>
+        group_by(ID) |>
+        slice(1) |>
+        ungroup() |>
+        select(ID, IPRED_FEM_0 = IPRED)
+
+    bias_diff_0 <- ipred_frem_0 |>
+        left_join(ipred_fem_0, by = "ID") |>
+        mutate(
+            frem_abs_bias_0 = abs(IPRED_FREM_0 - TRUEIPRED_0),
+            fem_abs_bias_0 = abs(IPRED_FEM_0 - TRUEIPRED_0),
+            improvement_abs_bias_0 = fem_abs_bias_0 - frem_abs_bias_0
+        )
+
+    med_improvement_0 <- median(bias_diff_0$improvement_abs_bias_0, na.rm = TRUE)
+    sd_improvement_0 <- sd(bias_diff_0$improvement_abs_bias_0, na.rm = TRUE)
+    if (is.na(sd_improvement_0) || sd_improvement_0 == 0) {
+        sd_improvement_0 <- 1
+    }
+} else {
+    bias_diff_0 <- NULL
+    med_improvement_0 <- NA
+    sd_improvement_0 <- 1
 }
 
 sd_noise <- sd(obs_noise$dv_noise, na.rm = TRUE)
@@ -162,9 +219,10 @@ if (is.na(sd_noise) || sd_noise == 0) {
     sd_noise <- 1
 }
 
-# 4. A priori 90% prediction interval calculation at 24h
+# 4. A priori 90% prediction interval calculation at the first trough
 cov1_center <- varcov_bundle$frem_means[["COV1"]]
-obs_time_trough <- 24
+# Set trough time from study design (23.999 h) matching the observation record (EVID == 0)
+obs_time_trough <- obs_times[1]
 
 calc_patient_intervals <- function(model_label, bundle_object, patient_df) {
     base_mean <- if (model_label == "FREM") {
@@ -250,7 +308,15 @@ interval_df <- patient_cov_list |>
 # 5. Combine all criteria and rank top candidates
 combined_patient_pool <- patient_summaries |>
     left_join(obs_noise, by = "ID") |>
-    left_join(bias_diff |> select(ID, improvement_abs_bias), by = "ID") |>
+    left_join(bias_diff_1 |> select(ID, improvement_abs_bias_1), by = "ID") |>
+    left_join(
+        if (!is.null(bias_diff_0)) {
+            bias_diff_0 |> select(ID, improvement_abs_bias_0)
+        } else {
+            patient_summaries |> transmute(ID = ID, improvement_abs_bias_0 = NA_real_)
+        },
+        by = "ID"
+    ) |>
     left_join(
         interval_df |>
             select(
@@ -267,57 +333,78 @@ combined_patient_pool <- patient_summaries |>
         by = "ID"
     ) |>
     mutate(
+        # Standardized difference from population medians (z-score distances)
         diff_cov1 = abs(TRUECOV1 - med_cov1) / sd_cov1,
         diff_cl = abs(TRUECL - med_cl) / sd_cl,
         diff_v = abs(TRUEV - med_v) / sd_v,
         diff_noise = abs(dv_noise) / sd_noise,
-        diff_improv = abs(improvement_abs_bias - med_improvement) /
-            sd_improvement,
+        diff_improv_1 = abs(improvement_abs_bias_1 - med_improvement_1) /
+            sd_improvement_1,
         similarity_score = 2 *
             diff_cov1 +
             2 * diff_cl +
             diff_v +
             diff_noise +
-            2 * diff_improv
+            2 * diff_improv_1
     )
 
-# Filter for the target interval condition (FREM inside & FFEM outside), then select top 5
+# Filter for the target interval condition (FREM inside & FFEM outside)
 target_pool <- combined_patient_pool |>
     filter(meets_interval_crit == TRUE)
 
 # Fallback in case fewer than 5 meet strict interval criteria
 if (nrow(target_pool) < 5) {
-    target_pool <- combined_patient_pool |>
-        arrange(desc(meets_interval_crit), similarity_score)
+    target_pool <- combined_patient_pool
 }
 
+# Preserve priority: qualifying individuals first, then rank by similarity score
 selected_cases <- target_pool |>
-    arrange(similarity_score) |>
+    arrange(desc(meets_interval_crit), similarity_score) |>
     slice(1:5) |>
     mutate(
         case_num = row_number(),
         case_label = paste0("Individual ", row_number(), " (ID: ", ID, ")"),
-        selection_rationale = paste0(
-            "Selected because (1) a priori true concentration at 24h (",
-            round(TRUEIPRED_24, 3),
-            " mg/L) falls INSIDE the FREM 90% interval [",
-            round(frem_q05, 3),
-            ", ",
-            round(frem_q95, 3),
-            "] and OUTSIDE the FFEM 90% interval [",
-            round(fem_q05, 3),
-            ", ",
-            round(fem_q95, 3),
-            "]; ",
-            "(2) demographics are close to simulated population medians; ",
-            "(3) residual observation noise is small (|DV - TRUEIPRED| = ",
-            round(abs(dv_noise), 3),
-            " mg/L); and ",
-            "(4) improvement in absolute bias (",
-            round(improvement_abs_bias, 3),
-            " mg/L) is close to the population median improvement (",
-            round(med_improvement, 3),
-            " mg/L)."
+        # Formulate dynamic rationale depending on whether the interval criterion was met
+        selection_rationale = if_else(
+            meets_interval_crit,
+            paste0(
+                "Selected because (1) a priori true concentration at trough (",
+                round(TRUEIPRED_24, 3),
+                " mg/L) falls INSIDE the FREM 90% interval [",
+                round(frem_q05, 3),
+                ", ",
+                round(frem_q95, 3),
+                "] and OUTSIDE the FFEM 90% interval [",
+                round(fem_q05, 3),
+                ", ",
+                round(fem_q95, 3),
+                "]; (2) demographics are close to simulated population medians; ",
+                "(3) residual observation noise is small (|DV - TRUEIPRED| = ",
+                round(dv_noise, 3),
+                " mg/L); and (4) absolute bias improvements (FFEM - FREM) reflect model behavior (",
+                if (has_a_priori) {
+                    paste0("a priori: ", round(improvement_abs_bias_0, 3), " mg/L vs pop median ", round(med_improvement_0, 3), " mg/L; ")
+                } else {
+                    ""
+                },
+                "a posteriori: ",
+                round(improvement_abs_bias_1, 3),
+                " mg/L vs pop median ",
+                round(med_improvement_1, 3),
+                " mg/L)."
+            ),
+            paste0(
+                "Selected via fallback ranking because demographics are close to simulated population medians ",
+                "(similarity score: ", round(similarity_score, 2), "); ",
+                "residual noise is small (|DV - TRUEIPRED| = ", round(dv_noise, 3), " mg/L); and ",
+                "bias improvements are close to population medians (",
+                if (has_a_priori) {
+                    paste0("a priori: ", round(improvement_abs_bias_0, 3), " mg/L; ")
+                } else {
+                    ""
+                },
+                "a posteriori: ", round(improvement_abs_bias_1, 3), " mg/L)."
+            )
         )
     )
 ```
@@ -572,94 +659,95 @@ generate_pk_profile_plot <- function(patient_row) {
     # Combine Panel A and Panel B vertically using patchwork
     p_combined <- (p_panel_a / p_panel_b) +
         plot_annotation(
-            tag_levels = 'A'
+            tag_levels = "A"
         )
 
     return(p_combined)
 }
 ```
 
-# Pharmacokinetic Profiles for Top 5 Selected Individuals
+# Pharmacokinetic Profiles for Selected Illustrative Individuals
+
+These 5 individuals were selected as **illustrative cases** to demonstrate the predictive performance of FREM compared to FFEM. Each individual satisfies the target condition where the *a priori* 90% prediction interval for FREM covers the true trough concentration while FFEM fails to cover it, ranked by closeness to simulated population medians.
+
+## Population Medians & Candidate Overview
+
+```{r}
+#| results: 'asis'
+
+# Print global population medians as a reference banner
+cat(paste0(
+    "> **Simulated Population Medians**: ",
+    "COV1 = **", round(med_cov1, 2), "** | ",
+    "True CL = **", round(med_cl, 2), " L/h** | ",
+    "True V = **", round(med_v, 2), " L** | ",
+    "Median Absolute Bias Improvement (*A Priori*, conc_av = 0) = **",
+    if (!is.na(med_improvement_0)) round(med_improvement_0, 3) else "N/A", " mg/L** | ",
+    "Median Absolute Bias Improvement (*A Posteriori*, conc_av = 1) = **",
+    round(med_improvement_1, 3), " mg/L**\n\n"
+))
+
+# Build a concise side-by-side summary table comparing all selected candidates
+candidate_table <- selected_cases |>
+    transmute(
+        `Candidate` = case_label,
+        `Observed COV1` = round(TRUECOV1, 2),
+        `True CL [L/h]` = round(TRUECL, 2),
+        `True V [L]` = round(TRUEV, 2),
+        `True Trough [mg/L]` = round(TRUEIPRED_24, 3),
+        `FREM 90% PI` = paste0("[", round(frem_q05, 2), ", ", round(frem_q95, 2), "]"),
+        `FREM Covered?` = if_else(frem_inside, "Yes", "No"),
+        `FFEM 90% PI` = paste0("[", round(fem_q05, 2), ", ", round(fem_q95, 2), "]"),
+        `FFEM Covered?` = if_else(fem_inside, "Yes", "No"),
+        `Bias Impr. A Priori [mg/L]` = if (has_a_priori) round(improvement_abs_bias_0, 3) else NA_real_,
+        `Bias Impr. A Posteriori [mg/L]` = round(improvement_abs_bias_1, 3)
+    )
+
+knitr::kable(
+    candidate_table,
+    align = "c",
+    caption = "Summary of selected individuals, their true pharmacokinetic parameters, model prediction interval coverage, and absolute bias improvements."
+)
+```
+
+## Detailed Individual Profiles
 
 ```{r}
 #| fig-width: 6.5
 #| fig-height: 8.5
 #| results: 'asis'
 
-# Print global population medians
-cat(
-    "### Population Medians\n",
-    "- **Median COV1**: ",
-    round(med_cov1, 3),
-    "\n",
-    "- **Median True CL**: ",
-    round(med_cl, 3),
-    " L/h\n",
-    "- **Median True V**: ",
-    round(med_v, 3),
-    " L\n",
-    "- **Median Difference in Absolute Bias (FFEM - FREM)**: ",
-    round(med_improvement, 3),
-    " mg/L\n\n",
-    sep = ""
-)
+cat("::: {.panel-tabset}\n\n")
 
-# Loop through top 5 selected patients, print explanation and composite plot
+# Loop through each selected patient to generate interactive tabs with plots
 for (i in seq_len(nrow(selected_cases))) {
     cur_row <- selected_cases[i, ]
 
+    # Tab header (level 3 matches Quarto tab level)
+    cat("\n\n### ", cur_row$case_label, "\n\n", sep = "")
+
+    # Selection notes and key metrics
     cat(
-        "#### ",
-        cur_row$case_label,
-        "\n\n",
-        "**Selection Rationale**: ",
-        cur_row$selection_rationale,
-        "\n\n",
-        "**Individual Characteristics**:\n",
-        "- Observed COV1: ",
-        round(cur_row$TRUECOV1, 3),
-        " (vs pop median ",
-        round(med_cov1, 3),
-        ")\n",
-        "- True Clearance (CL): ",
-        round(cur_row$TRUECL, 3),
-        " L/h (vs pop median ",
-        round(med_cl, 3),
-        " L/h)\n",
-        "- True Volume (V): ",
-        round(cur_row$TRUEV, 3),
-        " L (vs pop median ",
-        round(med_v, 3),
-        " L)\n",
-        "- True Trough Concentration at 24h: ",
-        round(cur_row$TRUEIPRED_24, 3),
-        " mg/L\n",
-        "- *A Priori* FREM 90% Interval: [",
-        round(cur_row$frem_q05, 3),
-        ", ",
-        round(cur_row$frem_q95, 3),
-        "] (Covered: ",
-        cur_row$frem_inside,
-        ")\n",
-        "- *A Priori* FFEM 90% Interval: [",
-        round(cur_row$fem_q05, 3),
-        ", ",
-        round(cur_row$fem_q95, 3),
-        "] (Covered: ",
-        cur_row$fem_inside,
-        ")\n",
-        "- Residual Noise (DV - TRUEIPRED): ",
-        round(cur_row$dv_noise, 3),
-        " mg/L\n",
-        "- Difference in Absolute Bias (FFEM - FREM): ",
-        round(cur_row$improvement_abs_bias, 3),
-        " mg/L (vs pop median ",
-        round(med_improvement, 3),
-        " mg/L)\n\n",
+        "**Selection Note**: ", cur_row$selection_rationale, "\n\n",
+        "**Key Individual Metrics**:\n",
+        "- **Observed COV1**: ", round(cur_row$TRUECOV1, 2), " (vs pop median ", round(med_cov1, 2), ")\n",
+        "- **True Clearance (CL)**: ", round(cur_row$TRUECL, 2), " L/h (vs pop median ", round(med_cl, 2), " L/h)\n",
+        "- **True Volume (V)**: ", round(cur_row$TRUEV, 2), " L (vs pop median ", round(med_v, 2), " L)\n",
+        "- **True Trough Concentration**: ", round(cur_row$TRUEIPRED_24, 3), " mg/L\n",
+        "- ***A Priori* FREM 90% Interval**: [", round(cur_row$frem_q05, 3), ", ", round(cur_row$frem_q95, 3), "] mg/L (Covered: **", if_else(cur_row$frem_inside, "Yes", "No"), "**)\n",
+        "- ***A Priori* FFEM 90% Interval**: [", round(cur_row$fem_q05, 3), ", ", round(cur_row$fem_q95, 3), "] mg/L (Covered: **", if_else(cur_row$fem_inside, "Yes", "No"), "**)\n",
+        "- **Residual Observation Noise (|DV - TRUEIPRED|)**: ", round(cur_row$dv_noise, 3), " mg/L\n",
+        "- **Difference in Absolute Bias *A Priori* (FFEM - FREM)**: ",
+        if (!is.na(cur_row$improvement_abs_bias_0)) paste0(round(cur_row$improvement_abs_bias_0, 3), " mg/L (vs pop median ", round(med_improvement_0, 3), " mg/L)") else "N/A", "\n",
+        "- **Difference in Absolute Bias *A Posteriori* (FFEM - FREM)**: ",
+        round(cur_row$improvement_abs_bias_1, 3), " mg/L (vs pop median ", round(med_improvement_1, 3), " mg/L)\n\n",
         sep = ""
     )
 
+    # Render composite plot
     p_indiv <- generate_pk_profile_plot(cur_row)
     print(p_indiv)
 }
+
+cat("\n\n:::\n\n")
 ```
