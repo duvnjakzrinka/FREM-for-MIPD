@@ -41,7 +41,11 @@ combined_results <- read.csv(here(
 )) |>
     mutate(
         task_code = stringr::str_pad(task_code, width = 5, pad = "0"),
-        base_model_no = stringr::str_pad(as.character(base_model_no), width = 2, pad = "0"),
+        base_model_no = stringr::str_pad(
+            as.character(base_model_no),
+            width = 2,
+            pad = "0"
+        ),
         # Calculate true simulated missing covariate value based on assumed distribution parameters
         COV2_true = COV2_center + COV2_missing_val * COV2_spread
     )
@@ -50,18 +54,30 @@ combined_results <- read.csv(here(
 target_base_model <- params$base_model
 
 # Fallback 1: if not supplied via params, inspect run_control.yml
-if (is.null(target_base_model) || is.na(target_base_model) || !nzchar(target_base_model)) {
+if (
+    is.null(target_base_model) ||
+        is.na(target_base_model) ||
+        !nzchar(target_base_model)
+) {
     config_file <- here("config/run_control.yml")
     if (file.exists(config_file)) {
         rc_cfg <- yaml::read_yaml(config_file)
         if (!is.null(rc_cfg$scenario_grid$base_file)) {
-            target_base_model <- sub("\\.R$", "", rc_cfg$scenario_grid$base_file)
+            target_base_model <- sub(
+                "\\.R$",
+                "",
+                rc_cfg$scenario_grid$base_file
+            )
         }
     }
 }
 
 # Fallback 2: first available base model in summary table
-if (is.null(target_base_model) || is.na(target_base_model) || !nzchar(target_base_model)) {
+if (
+    is.null(target_base_model) ||
+        is.na(target_base_model) ||
+        !nzchar(target_base_model)
+) {
     if ("base_model" %in% names(combined_results)) {
         available_bms <- unique(na.omit(combined_results$base_model))
         if (length(available_bms) > 0) {
@@ -71,7 +87,12 @@ if (is.null(target_base_model) || is.na(target_base_model) || !nzchar(target_bas
 }
 
 # Filter combined_results strictly to the target base model to prevent mix-and-match
-if (!is.null(target_base_model) && !is.na(target_base_model) && nzchar(target_base_model) && !target_base_model %in% c("all", "global")) {
+if (
+    !is.null(target_base_model) &&
+        !is.na(target_base_model) &&
+        nzchar(target_base_model) &&
+        !target_base_model %in% c("all", "global")
+) {
     combined_results <- combined_results |>
         filter(
             base_model == target_base_model |
@@ -143,7 +164,28 @@ fig5_labels <- list(
 
 ```{r helper-function, include=FALSE}
 # Helper function to generate standardized tile plot panels
-make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL, show_numbers = FALSE, digits = 2, text_size = 2.7, highlight_x = NULL, highlight_y = NULL, highlight_color = "black", highlight_linewidth = 1.1) {
+make_heatmap_panel <- function(
+    data,
+    x_var,
+    y_var,
+    fill_var,
+    limits,
+    fill_low,
+    fill_mid,
+    fill_high,
+    midpoint,
+    x_label,
+    y_label,
+    fill_label,
+    title = NULL,
+    show_numbers = FALSE,
+    digits = 2,
+    text_size = 2.7,
+    highlight_x = NULL,
+    highlight_y = NULL,
+    highlight_color = "black",
+    highlight_linewidth = 1.1
+) {
     if (is.null(data) || nrow(data) == 0) {
         return(
             ggplot() +
@@ -153,7 +195,11 @@ make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, f
                     axis.text = element_blank(),
                     axis.ticks = element_blank(),
                     panel.grid = element_blank(),
-                    plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+                    plot.title = element_text(
+                        size = 9,
+                        face = "bold",
+                        hjust = 0.5
+                    )
                 )
         )
     }
@@ -165,7 +211,10 @@ make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, f
     x_vals_sorted <- sort(unique(data[[x_var]]))
     data[[x_var]] <- factor(data[[x_var]], levels = x_vals_sorted)
 
-    p <- ggplot(data, aes(x = .data[[x_var]], y = .data[[y_var]], fill = .data[[fill_var]])) +
+    p <- ggplot(
+        data,
+        aes(x = .data[[x_var]], y = .data[[y_var]], fill = .data[[fill_var]])
+    ) +
         geom_tile(color = "white", linewidth = 0.2)
 
     # Highlight rectangle around target tile if specified (e.g. reference scenario for 01_short_opposite)
@@ -176,23 +225,31 @@ make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, f
         y_idx <- which(abs(y_vals_numeric - highlight_y) < 1e-4)
 
         if (length(x_idx) > 0 && length(y_idx) > 0) {
-            p <- p + annotate(
-                "rect",
-                xmin = x_idx[1] - 0.5,
-                xmax = x_idx[1] + 0.5,
-                ymin = y_idx[1] - 0.5,
-                ymax = y_idx[1] + 0.5,
-                color = highlight_color,
-                fill = NA,
-                linewidth = highlight_linewidth
-            )
+            p <- p +
+                annotate(
+                    "rect",
+                    xmin = x_idx[1] - 0.5,
+                    xmax = x_idx[1] + 0.5,
+                    ymin = y_idx[1] - 0.5,
+                    ymax = y_idx[1] + 0.5,
+                    color = highlight_color,
+                    fill = NA,
+                    linewidth = highlight_linewidth
+                )
         }
     }
 
     if (show_numbers) {
         fmt <- paste0("%.", digits, "f")
         data$label_text <- sprintf(fmt, data[[fill_var]])
-        p <- p + geom_text(data = data, aes(label = label_text), color = "black", size = text_size, fontface = "bold")
+        p <- p +
+            geom_text(
+                data = data,
+                aes(label = label_text),
+                color = "black",
+                size = text_size,
+                fontface = "bold"
+            )
     }
 
     p <- p +
@@ -225,7 +282,29 @@ make_heatmap_panel <- function(data, x_var, y_var, fill_var, limits, fill_low, f
 # Helper function to generate diagonally split tile plot panels (e.g. for Figure 5 or Figure 4)
 # val_FREM_col: plotted in the top-left triangle
 # val_FEM_col: plotted in the bottom-right triangle
-make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FEM_col, limits, fill_low, fill_mid, fill_high, midpoint, x_label, y_label, fill_label, title = NULL, show_numbers = FALSE, digits = 1, text_size = 2.2, highlight_x = NULL, highlight_y = NULL, highlight_color = "black", highlight_linewidth = 1.1) {
+make_diagonal_heatmap_panel <- function(
+    data,
+    x_var,
+    y_var,
+    val_FREM_col,
+    val_FEM_col,
+    limits,
+    fill_low,
+    fill_mid,
+    fill_high,
+    midpoint,
+    x_label,
+    y_label,
+    fill_label,
+    title = NULL,
+    show_numbers = FALSE,
+    digits = 1,
+    text_size = 2.2,
+    highlight_x = NULL,
+    highlight_y = NULL,
+    highlight_color = "black",
+    highlight_linewidth = 1.1
+) {
     if (is.null(data) || nrow(data) == 0) {
         return(
             ggplot() +
@@ -235,7 +314,11 @@ make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FE
                     axis.text = element_blank(),
                     axis.ticks = element_blank(),
                     panel.grid = element_blank(),
-                    plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+                    plot.title = element_text(
+                        size = 9,
+                        face = "bold",
+                        hjust = 0.5
+                    )
                 )
         )
     }
@@ -315,8 +398,18 @@ make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FE
     seg_df <- do.call(rbind, segment_list)
 
     p <- ggplot() +
-        geom_polygon(data = poly_df, aes(x = x, y = y, group = id, fill = value), color = "white", linewidth = 0.2) +
-        geom_segment(data = seg_df, aes(x = x, y = y, xend = xend, yend = yend), color = "gray40", linewidth = 0.3)
+        geom_polygon(
+            data = poly_df,
+            aes(x = x, y = y, group = id, fill = value),
+            color = "white",
+            linewidth = 0.2
+        ) +
+        geom_segment(
+            data = seg_df,
+            aes(x = x, y = y, xend = xend, yend = yend),
+            color = "gray40",
+            linewidth = 0.3
+        )
 
     # Highlight rectangle around target tile if specified (e.g. reference scenario for 01_short_opposite)
     if (!is.null(highlight_x) && !is.null(highlight_y)) {
@@ -324,22 +417,30 @@ make_diagonal_heatmap_panel <- function(data, x_var, y_var, val_FREM_col, val_FE
         y_idx <- which(abs(y_levels - highlight_y) < 1e-4)
 
         if (length(x_idx) > 0 && length(y_idx) > 0) {
-            p <- p + annotate(
-                "rect",
-                xmin = x_idx[1] - 0.5,
-                xmax = x_idx[1] + 0.5,
-                ymin = y_idx[1] - 0.5,
-                ymax = y_idx[1] + 0.5,
-                color = highlight_color,
-                fill = NA,
-                linewidth = highlight_linewidth
-            )
+            p <- p +
+                annotate(
+                    "rect",
+                    xmin = x_idx[1] - 0.5,
+                    xmax = x_idx[1] + 0.5,
+                    ymin = y_idx[1] - 0.5,
+                    ymax = y_idx[1] + 0.5,
+                    color = highlight_color,
+                    fill = NA,
+                    linewidth = highlight_linewidth
+                )
         }
     }
 
     if (show_numbers && length(text_list) > 0) {
         text_df <- do.call(rbind, text_list)
-        p <- p + geom_text(data = text_df, aes(x = x, y = y, label = label), color = "black", size = text_size, fontface = "bold")
+        p <- p +
+            geom_text(
+                data = text_df,
+                aes(x = x, y = y, label = label),
+                color = "black",
+                size = text_size,
+                fontface = "bold"
+            )
     }
 
     p <- p +
@@ -398,10 +499,10 @@ calc_expected_metric <- function(sub_data, metric_col) {
 
 # Helper function to compute row-wise expected values for all concentrations
 calc_row_expected_summary <- function(
-  row_data,
-  param_var,
-  metric_col,
-  digits = 1
+    row_data,
+    param_var,
+    metric_col,
+    digits = 1
 ) {
     if (is.null(row_data) || nrow(row_data) == 0) {
         return(data.frame(
@@ -456,7 +557,20 @@ calc_row_expected_summary <- function(
 }
 
 # Helper function to generate single-column Expected Value tile panels
-make_ev_column_panel <- function(data, y_var, fill_var, label_var, limits, fill_low, fill_mid, fill_high, midpoint, fill_label = NULL, title = NULL, text_size = 2.7) {
+make_ev_column_panel <- function(
+    data,
+    y_var,
+    fill_var,
+    label_var,
+    limits,
+    fill_low,
+    fill_mid,
+    fill_high,
+    midpoint,
+    fill_label = NULL,
+    title = NULL,
+    text_size = 2.7
+) {
     if (is.null(data) || nrow(data) == 0) {
         return(
             ggplot() +
@@ -466,7 +580,11 @@ make_ev_column_panel <- function(data, y_var, fill_var, label_var, limits, fill_
                     axis.text = element_blank(),
                     axis.ticks = element_blank(),
                     panel.grid = element_blank(),
-                    plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+                    plot.title = element_text(
+                        size = 9,
+                        face = "bold",
+                        hjust = 0.5
+                    )
                 )
         )
     }
@@ -481,7 +599,12 @@ make_ev_column_panel <- function(data, y_var, fill_var, label_var, limits, fill_
         aes(x = x_dummy, y = .data[[y_var]], fill = .data[[fill_var]])
     ) +
         geom_tile(color = "white", linewidth = 0.2) +
-        geom_text(aes(label = .data[[label_var]]), color = "black", size = text_size, fontface = "bold") +
+        geom_text(
+            aes(label = .data[[label_var]]),
+            color = "black",
+            size = text_size,
+            fontface = "bold"
+        ) +
         scale_fill_gradient2(
             low = fill_low,
             mid = fill_mid,
@@ -721,7 +844,22 @@ calc_cov2_row_expected_summary <- function(row_data, param_var, digits = 1) {
 }
 
 # Helper function to generate diagonally split single-column Expected Value tile panels for Figure 4 & Figure 5
-make_diagonal_ev_column_panel <- function(data, y_var, val_true_col, val_frem_col, label_true_col, label_frem_col, limits, fill_low, fill_mid, fill_high, midpoint, fill_label = NULL, title = NULL, text_size = 2.2) {
+make_diagonal_ev_column_panel <- function(
+    data,
+    y_var,
+    val_true_col,
+    val_frem_col,
+    label_true_col,
+    label_frem_col,
+    limits,
+    fill_low,
+    fill_mid,
+    fill_high,
+    midpoint,
+    fill_label = NULL,
+    title = NULL,
+    text_size = 2.2
+) {
     if (is.null(data) || nrow(data) == 0) {
         return(
             ggplot() +
@@ -731,7 +869,11 @@ make_diagonal_ev_column_panel <- function(data, y_var, val_true_col, val_frem_co
                     axis.text = element_blank(),
                     axis.ticks = element_blank(),
                     panel.grid = element_blank(),
-                    plot.title = element_text(size = 9, face = "bold", hjust = 0.5)
+                    plot.title = element_text(
+                        size = 9,
+                        face = "bold",
+                        hjust = 0.5
+                    )
                 )
         )
     }
@@ -804,9 +946,25 @@ make_diagonal_ev_column_panel <- function(data, y_var, val_true_col, val_frem_co
     text_df <- do.call(rbind, text_list)
 
     p <- ggplot() +
-        geom_polygon(data = poly_df, aes(x = x, y = y, group = id, fill = value), color = "white", linewidth = 0.2) +
-        geom_segment(data = seg_df, aes(x = x, y = y, xend = xend, yend = yend), color = "gray40", linewidth = 0.3) +
-        geom_text(data = text_df, aes(x = x, y = y, label = label), color = "black", size = text_size, fontface = "bold") +
+        geom_polygon(
+            data = poly_df,
+            aes(x = x, y = y, group = id, fill = value),
+            color = "white",
+            linewidth = 0.2
+        ) +
+        geom_segment(
+            data = seg_df,
+            aes(x = x, y = y, xend = xend, yend = yend),
+            color = "gray40",
+            linewidth = 0.3
+        ) +
+        geom_text(
+            data = text_df,
+            aes(x = x, y = y, label = label),
+            color = "black",
+            size = text_size,
+            fontface = "bold"
+        ) +
         scale_fill_gradient2(
             low = fill_low,
             mid = fill_mid,
@@ -869,9 +1027,17 @@ fig3_all_vals <- c(
     fig3_r3_data$median_improvement_abs_bias,
     fig3_r4_data$median_improvement_abs_bias
 )
-fig3_finite_vals <- fig3_all_vals[!is.na(fig3_all_vals) & is.finite(fig3_all_vals)]
-limits_fig3 <- if (length(fig3_finite_vals) > 0) range(fig3_finite_vals) else c(-1, 1)
-if (limits_fig3[1] == limits_fig3[2]) limits_fig3 <- c(limits_fig3[1] - 0.1, limits_fig3[2] + 0.1)
+fig3_finite_vals <- fig3_all_vals[
+    !is.na(fig3_all_vals) & is.finite(fig3_all_vals)
+]
+limits_fig3 <- if (length(fig3_finite_vals) > 0) {
+    range(fig3_finite_vals)
+} else {
+    c(-1, 1)
+}
+if (limits_fig3[1] == limits_fig3[2]) {
+    limits_fig3 <- c(limits_fig3[1] - 0.1, limits_fig3[2] + 0.1)
+}
 
 # Calculate population expected values for Figure 3
 exp_fig3_r1 <- calc_row_expected_summary(
@@ -1269,10 +1435,34 @@ p_fig3_r4_c3_ev <- make_ev_column_panel(
 )
 
 # Assemble each row with main panels + expected value columns
-row1_fig3 <- (p_fig3_r1_c1 + p_fig3_r1_c1_ev + p_fig3_r1_c2 + p_fig3_r1_c2_ev + p_fig3_r1_c3 + p_fig3_r1_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row2_fig3 <- (p_fig3_r2_c1 + p_fig3_r2_c1_ev + p_fig3_r2_c2 + p_fig3_r2_c2_ev + p_fig3_r2_c3 + p_fig3_r2_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row3_fig3 <- (p_fig3_r3_c1 + p_fig3_r3_c1_ev + p_fig3_r3_c2 + p_fig3_r3_c2_ev + p_fig3_r3_c3 + p_fig3_r3_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row4_fig3 <- (p_fig3_r4_c1 + p_fig3_r4_c1_ev + p_fig3_r4_c2 + p_fig3_r4_c2_ev + p_fig3_r4_c3 + p_fig3_r4_c3_ev) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row1_fig3 <- (p_fig3_r1_c1 +
+    p_fig3_r1_c1_ev +
+    p_fig3_r1_c2 +
+    p_fig3_r1_c2_ev +
+    p_fig3_r1_c3 +
+    p_fig3_r1_c3_ev) +
+    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row2_fig3 <- (p_fig3_r2_c1 +
+    p_fig3_r2_c1_ev +
+    p_fig3_r2_c2 +
+    p_fig3_r2_c2_ev +
+    p_fig3_r2_c3 +
+    p_fig3_r2_c3_ev) +
+    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row3_fig3 <- (p_fig3_r3_c1 +
+    p_fig3_r3_c1_ev +
+    p_fig3_r3_c2 +
+    p_fig3_r3_c2_ev +
+    p_fig3_r3_c3 +
+    p_fig3_r3_c3_ev) +
+    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+row4_fig3 <- (p_fig3_r4_c1 +
+    p_fig3_r4_c1_ev +
+    p_fig3_r4_c2 +
+    p_fig3_r4_c2_ev +
+    p_fig3_r4_c3 +
+    p_fig3_r4_c3_ev) +
+    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
 
 fig3_labeled <- (row1_fig3 / row2_fig3 / row3_fig3 / row4_fig3) +
     plot_layout(guides = "collect") &
@@ -1291,14 +1481,27 @@ Absolute bias for FREM and FFEM when COV2 missing value is -2 for 0, 1, and 2 TD
 
 ```{r fig3-1-panels, include=FALSE}
 # Helper function to create line plots with optional standardized y-axis limits and titles
-make_bias_line_plot <- function(data, x_var, x_label, y_limits = NULL, title = NULL) {
+make_bias_line_plot <- function(
+    data,
+    x_var,
+    x_label,
+    y_limits = NULL,
+    title = NULL
+) {
     # Guard against empty dataset
     if (nrow(data) == 0) {
         p <- ggplot() +
             theme_FU() +
             labs(title = title, x = x_label, y = label_median_abs_pred_error)
         if (!is.null(title)) {
-            p <- p + theme(plot.title = element_text(size = 11, face = "bold", hjust = 0.5))
+            p <- p +
+                theme(
+                    plot.title = element_text(
+                        size = 11,
+                        face = "bold",
+                        hjust = 0.5
+                    )
+                )
         }
         if (!is.null(y_limits)) {
             p <- p + scale_y_continuous(limits = y_limits)
@@ -1321,7 +1524,7 @@ make_bias_line_plot <- function(data, x_var, x_label, y_limits = NULL, title = N
     # Ensure x is numeric if it isn't already
     plot_data[[x_var]] <- as.numeric(as.character(plot_data[[x_var]]))
 
-    breaks_val <- unique(plot_data[[x_var]])
+    breaks_val <- sort(unique(plot_data[[x_var]]))
     breaks_val <- breaks_val[!is.na(breaks_val)]
 
     p <- ggplot(
@@ -1346,7 +1549,10 @@ make_bias_line_plot <- function(data, x_var, x_label, y_limits = NULL, title = N
         )
 
     if (!is.null(title)) {
-        p <- p + theme(plot.title = element_text(size = 11, face = "bold", hjust = 0.5))
+        p <- p +
+            theme(
+                plot.title = element_text(size = 11, face = "bold", hjust = 0.5)
+            )
     }
 
     # Enforce common y-axis limits within the composite figure
@@ -1362,28 +1568,67 @@ make_new_bias_plots <- function(conc) {
     base_data <- combined_results |>
         filter(COV2_missing_val == -2, available_conc == conc)
 
-    r1_data <- base_data |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
-    r2_data <- base_data |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
-    r3_data <- base_data |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(20, 100, by = 10))
-    r4_data <- base_data |> filter(task_code %in% c("00000", "00001", "10000", "10001"), RUV_PK_cv %in% seq(5, 50, by = 5))
+    r1_data <- base_data |>
+        filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_data <- base_data |>
+        filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_data <- base_data |>
+        filter(
+            task_code %in% c("00000", "00010", "10000", "10010"),
+            CL_spread %in% seq(20, 100, by = 10)
+        )
+    r4_data <- base_data |>
+        filter(
+            task_code %in% c("00000", "00001", "10000", "10001"),
+            RUV_PK_cv %in% seq(5, 50, by = 5)
+        )
 
     # Determine common y-axis limits across all 4 panels within this concentration composite figure
     all_y_vals <- c(
-        r1_data$median_FREM_abs_bias, r1_data$median_FEM_abs_bias,
-        r2_data$median_FREM_abs_bias, r2_data$median_FEM_abs_bias,
-        r3_data$median_FREM_abs_bias, r3_data$median_FEM_abs_bias,
-        r4_data$median_FREM_abs_bias, r4_data$median_FEM_abs_bias
+        r1_data$median_FREM_abs_bias,
+        r1_data$median_FEM_abs_bias,
+        r2_data$median_FREM_abs_bias,
+        r2_data$median_FEM_abs_bias,
+        r3_data$median_FREM_abs_bias,
+        r3_data$median_FEM_abs_bias,
+        r4_data$median_FREM_abs_bias,
+        r4_data$median_FEM_abs_bias
     )
     finite_y_vals <- all_y_vals[!is.na(all_y_vals) & is.finite(all_y_vals)]
-    common_y_limits <- if (length(finite_y_vals) > 0) range(finite_y_vals) else NULL
+    common_y_limits <- if (length(finite_y_vals) > 0) {
+        range(finite_y_vals)
+    } else {
+        NULL
+    }
 
     # Generate line plots sharing the common y-axis limits
-    p_r1 <- make_bias_line_plot(r1_data, "COV1_COV2_corr", label_COV1_COV2_corr, y_limits = common_y_limits)
-    p_r2 <- make_bias_line_plot(r2_data, "COV2_CL_corr", label_COV2_CL_corr, y_limits = common_y_limits)
-    p_r3 <- make_bias_line_plot(r3_data, "CL_spread", label_CL_spread, y_limits = common_y_limits)
-    p_r4 <- make_bias_line_plot(r4_data, "RUV_PK_cv", label_RUV_PK_cv, y_limits = common_y_limits)
+    p_r1 <- make_bias_line_plot(
+        r1_data,
+        "COV1_COV2_corr",
+        label_COV1_COV2_corr,
+        y_limits = common_y_limits
+    )
+    p_r2 <- make_bias_line_plot(
+        r2_data,
+        "COV2_CL_corr",
+        label_COV2_CL_corr,
+        y_limits = common_y_limits
+    )
+    p_r3 <- make_bias_line_plot(
+        r3_data,
+        "CL_spread",
+        label_CL_spread,
+        y_limits = common_y_limits
+    )
+    p_r4 <- make_bias_line_plot(
+        r4_data,
+        "RUV_PK_cv",
+        label_RUV_PK_cv,
+        y_limits = common_y_limits
+    )
 
-    (p_r1 | p_r2) / (p_r3 | p_r4) +
+    (p_r1 | p_r2) /
+        (p_r3 | p_r4) +
         plot_layout(guides = "collect") &
         theme(legend.position = "bottom")
 }
@@ -1391,54 +1636,291 @@ make_new_bias_plots <- function(conc) {
 # --- Merged 4x2 plot: 4 variables (rows) x 0 & 1 TDM (columns) with shared y-axis limits ---
 make_merged_bias_plot_0_1 <- function() {
     # Filter data for COV2_missing_val == -2 for conc 0 and conc 1
-    data_c0 <- combined_results |> filter(COV2_missing_val == -2, available_conc == 0)
-    data_c1 <- combined_results |> filter(COV2_missing_val == -2, available_conc == 1)
+    data_c0 <- combined_results |>
+        filter(COV2_missing_val == -2, available_conc == 0)
+    data_c1 <- combined_results |>
+        filter(COV2_missing_val == -2, available_conc == 1)
 
     # 0 TDM data by variable
-    r1_c0 <- data_c0 |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
-    r2_c0 <- data_c0 |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
-    r3_c0 <- data_c0 |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(20, 100, by = 10))
-    r4_c0 <- data_c0 |> filter(task_code %in% c("00000", "00001", "10000", "10001"), RUV_PK_cv %in% seq(5, 50, by = 5))
+    r1_c0 <- data_c0 |>
+        filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_c0 <- data_c0 |>
+        filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_c0 <- data_c0 |>
+        filter(
+            task_code %in% c("00000", "00010", "10000", "10010"),
+            CL_spread %in% seq(20, 100, by = 10)
+        )
+    r4_c0 <- data_c0 |>
+        filter(
+            task_code %in% c("00000", "00001", "10000", "10001"),
+            RUV_PK_cv %in% seq(5, 50, by = 5)
+        )
 
     # 1 TDM data by variable
-    r1_c1 <- data_c1 |> filter(task_code %in% c("00000", "01000", "10000", "11000"))
-    r2_c1 <- data_c1 |> filter(task_code %in% c("00000", "00100", "10000", "10100"))
-    r3_c1 <- data_c1 |> filter(task_code %in% c("00000", "00010", "10000", "10010"), CL_spread %in% seq(20, 100, by = 10))
-    r4_c1 <- data_c1 |> filter(task_code %in% c("00000", "00001", "10000", "10001"), RUV_PK_cv %in% seq(5, 50, by = 5))
+    r1_c1 <- data_c1 |>
+        filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_c1 <- data_c1 |>
+        filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_c1 <- data_c1 |>
+        filter(
+            task_code %in% c("00000", "00010", "10000", "10010"),
+            CL_spread %in% seq(20, 100, by = 10)
+        )
+    r4_c1 <- data_c1 |>
+        filter(
+            task_code %in% c("00000", "00001", "10000", "10001"),
+            RUV_PK_cv %in% seq(5, 50, by = 5)
+        )
 
     # Pool y-values across all 8 panels to compute common y-axis limits
     all_y_01 <- c(
-        r1_c0$median_FREM_abs_bias, r1_c0$median_FEM_abs_bias,
-        r2_c0$median_FREM_abs_bias, r2_c0$median_FEM_abs_bias,
-        r3_c0$median_FREM_abs_bias, r3_c0$median_FEM_abs_bias,
-        r4_c0$median_FREM_abs_bias, r4_c0$median_FEM_abs_bias,
-        r1_c1$median_FREM_abs_bias, r1_c1$median_FEM_abs_bias,
-        r2_c1$median_FREM_abs_bias, r2_c1$median_FEM_abs_bias,
-        r3_c1$median_FREM_abs_bias, r3_c1$median_FEM_abs_bias,
-        r4_c1$median_FREM_abs_bias, r4_c1$median_FEM_abs_bias
+        r1_c0$median_FREM_abs_bias,
+        r1_c0$median_FEM_abs_bias,
+        r2_c0$median_FREM_abs_bias,
+        r2_c0$median_FEM_abs_bias,
+        r3_c0$median_FREM_abs_bias,
+        r3_c0$median_FEM_abs_bias,
+        r4_c0$median_FREM_abs_bias,
+        r4_c0$median_FEM_abs_bias,
+        r1_c1$median_FREM_abs_bias,
+        r1_c1$median_FEM_abs_bias,
+        r2_c1$median_FREM_abs_bias,
+        r2_c1$median_FEM_abs_bias,
+        r3_c1$median_FREM_abs_bias,
+        r3_c1$median_FEM_abs_bias,
+        r4_c1$median_FREM_abs_bias,
+        r4_c1$median_FEM_abs_bias
     )
     finite_y_01 <- all_y_01[!is.na(all_y_01) & is.finite(all_y_01)]
-    common_y_limits_01 <- if (length(finite_y_01) > 0) range(finite_y_01) else NULL
+    common_y_limits_01 <- if (length(finite_y_01) > 0) {
+        range(finite_y_01)
+    } else {
+        NULL
+    }
 
     # Create the 8 individual line plots sharing the common y-axis limits
     # Row 1: COV1_COV2_corr (with column header titles)
-    p_r1_c0 <- make_bias_line_plot(r1_c0, "COV1_COV2_corr", label_COV1_COV2_corr, y_limits = common_y_limits_01, title = "0 TDM samples provided")
-    p_r1_c1 <- make_bias_line_plot(r1_c1, "COV1_COV2_corr", label_COV1_COV2_corr, y_limits = common_y_limits_01, title = "1 TDM sample provided")
+    p_r1_c0 <- make_bias_line_plot(
+        r1_c0,
+        "COV1_COV2_corr",
+        label_COV1_COV2_corr,
+        y_limits = common_y_limits_01,
+        title = "0 TDM samples provided"
+    )
+    p_r1_c1 <- make_bias_line_plot(
+        r1_c1,
+        "COV1_COV2_corr",
+        label_COV1_COV2_corr,
+        y_limits = common_y_limits_01,
+        title = "1 TDM sample provided"
+    )
 
     # Row 2: COV2_CL_corr
-    p_r2_c0 <- make_bias_line_plot(r2_c0, "COV2_CL_corr", label_COV2_CL_corr, y_limits = common_y_limits_01)
-    p_r2_c1 <- make_bias_line_plot(r2_c1, "COV2_CL_corr", label_COV2_CL_corr, y_limits = common_y_limits_01)
+    p_r2_c0 <- make_bias_line_plot(
+        r2_c0,
+        "COV2_CL_corr",
+        label_COV2_CL_corr,
+        y_limits = common_y_limits_01
+    )
+    p_r2_c1 <- make_bias_line_plot(
+        r2_c1,
+        "COV2_CL_corr",
+        label_COV2_CL_corr,
+        y_limits = common_y_limits_01
+    )
 
     # Row 3: CL_spread
-    p_r3_c0 <- make_bias_line_plot(r3_c0, "CL_spread", label_CL_spread, y_limits = common_y_limits_01)
-    p_r3_c1 <- make_bias_line_plot(r3_c1, "CL_spread", label_CL_spread, y_limits = common_y_limits_01)
+    p_r3_c0 <- make_bias_line_plot(
+        r3_c0,
+        "CL_spread",
+        label_CL_spread,
+        y_limits = common_y_limits_01
+    )
+    p_r3_c1 <- make_bias_line_plot(
+        r3_c1,
+        "CL_spread",
+        label_CL_spread,
+        y_limits = common_y_limits_01
+    )
 
     # Row 4: RUV_PK_cv
-    p_r4_c0 <- make_bias_line_plot(r4_c0, "RUV_PK_cv", label_RUV_PK_cv, y_limits = common_y_limits_01)
-    p_r4_c1 <- make_bias_line_plot(r4_c1, "RUV_PK_cv", label_RUV_PK_cv, y_limits = common_y_limits_01)
+    p_r4_c0 <- make_bias_line_plot(
+        r4_c0,
+        "RUV_PK_cv",
+        label_RUV_PK_cv,
+        y_limits = common_y_limits_01
+    )
+    p_r4_c1 <- make_bias_line_plot(
+        r4_c1,
+        "RUV_PK_cv",
+        label_RUV_PK_cv,
+        y_limits = common_y_limits_01
+    )
 
     # Combine into 4 rows x 2 columns layout using patchwork
     (p_r1_c0 | p_r1_c1) /
+        (p_r2_c0 | p_r2_c1) /
+        (p_r3_c0 | p_r3_c1) /
+        (p_r4_c0 | p_r4_c1) +
+        plot_layout(guides = "collect") &
+        theme(legend.position = "bottom")
+}
+
+# --- Merged 5x2 plot: 5 variables (rows, with varying COV2 row first) x 0 & 1 TDM (columns) with shared y-axis limits ---
+make_merged_bias_plot_0_1_with_cov2 <- function() {
+    # Row 0: Varying COV2_missing_val with all other parameters at reference value (tasks 00000 and 10000)
+    r0_c0 <- combined_results |>
+        filter(available_conc == 0, task_code %in% c("00000", "10000")) |>
+        arrange(as.numeric(COV2_missing_val))
+    r0_c1 <- combined_results |>
+        filter(available_conc == 1, task_code %in% c("00000", "10000")) |>
+        arrange(as.numeric(COV2_missing_val))
+
+    # Rows 1-4: Filter data for COV2_missing_val == -2 for conc 0 and conc 1
+    data_c0 <- combined_results |>
+        filter(COV2_missing_val == -2, available_conc == 0)
+    data_c1 <- combined_results |>
+        filter(COV2_missing_val == -2, available_conc == 1)
+
+    # 0 TDM data by variable
+    r1_c0 <- data_c0 |>
+        filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_c0 <- data_c0 |>
+        filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_c0 <- data_c0 |>
+        filter(
+            task_code %in% c("00000", "00010", "10000", "10010"),
+            CL_spread %in% seq(20, 100, by = 10)
+        )
+    r4_c0 <- data_c0 |>
+        filter(
+            task_code %in% c("00000", "00001", "10000", "10001"),
+            RUV_PK_cv %in% seq(5, 50, by = 5)
+        )
+
+    # 1 TDM data by variable
+    r1_c1 <- data_c1 |>
+        filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_c1 <- data_c1 |>
+        filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_c1 <- data_c1 |>
+        filter(
+            task_code %in% c("00000", "00010", "10000", "10010"),
+            CL_spread %in% seq(20, 100, by = 10)
+        )
+    r4_c1 <- data_c1 |>
+        filter(
+            task_code %in% c("00000", "00001", "10000", "10001"),
+            RUV_PK_cv %in% seq(5, 50, by = 5)
+        )
+
+    # Pool y-values across all 10 panels to compute common y-axis limits
+    all_y_01 <- c(
+        r0_c0$median_FREM_abs_bias,
+        r0_c0$median_FEM_abs_bias,
+        r1_c0$median_FREM_abs_bias,
+        r1_c0$median_FEM_abs_bias,
+        r2_c0$median_FREM_abs_bias,
+        r2_c0$median_FEM_abs_bias,
+        r3_c0$median_FREM_abs_bias,
+        r3_c0$median_FEM_abs_bias,
+        r4_c0$median_FREM_abs_bias,
+        r4_c0$median_FEM_abs_bias,
+        r0_c1$median_FREM_abs_bias,
+        r0_c1$median_FEM_abs_bias,
+        r1_c1$median_FREM_abs_bias,
+        r1_c1$median_FEM_abs_bias,
+        r2_c1$median_FREM_abs_bias,
+        r2_c1$median_FEM_abs_bias,
+        r3_c1$median_FREM_abs_bias,
+        r3_c1$median_FEM_abs_bias,
+        r4_c1$median_FREM_abs_bias,
+        r4_c1$median_FEM_abs_bias
+    )
+    finite_y_01 <- all_y_01[!is.na(all_y_01) & is.finite(all_y_01)]
+    common_y_limits_01 <- if (length(finite_y_01) > 0) {
+        range(finite_y_01)
+    } else {
+        NULL
+    }
+
+    # Create the 10 individual line plots sharing the common y-axis limits
+    # Row 0: COV2_missing_val (with column header titles)
+    p_r0_c0 <- make_bias_line_plot(
+        r0_c0,
+        "COV2_missing_val",
+        label_COV2_missing_val,
+        y_limits = common_y_limits_01,
+        title = "0 TDM samples provided"
+    )
+    p_r0_c1 <- make_bias_line_plot(
+        r0_c1,
+        "COV2_missing_val",
+        label_COV2_missing_val,
+        y_limits = common_y_limits_01,
+        title = "1 TDM sample provided"
+    )
+
+    # Row 1: COV1_COV2_corr
+    p_r1_c0 <- make_bias_line_plot(
+        r1_c0,
+        "COV1_COV2_corr",
+        label_COV1_COV2_corr,
+        y_limits = common_y_limits_01
+    )
+    p_r1_c1 <- make_bias_line_plot(
+        r1_c1,
+        "COV1_COV2_corr",
+        label_COV1_COV2_corr,
+        y_limits = common_y_limits_01
+    )
+
+    # Row 2: COV2_CL_corr
+    p_r2_c0 <- make_bias_line_plot(
+        r2_c0,
+        "COV2_CL_corr",
+        label_COV2_CL_corr,
+        y_limits = common_y_limits_01
+    )
+    p_r2_c1 <- make_bias_line_plot(
+        r2_c1,
+        "COV2_CL_corr",
+        label_COV2_CL_corr,
+        y_limits = common_y_limits_01
+    )
+
+    # Row 3: CL_spread
+    p_r3_c0 <- make_bias_line_plot(
+        r3_c0,
+        "CL_spread",
+        label_CL_spread,
+        y_limits = common_y_limits_01
+    )
+    p_r3_c1 <- make_bias_line_plot(
+        r3_c1,
+        "CL_spread",
+        label_CL_spread,
+        y_limits = common_y_limits_01
+    )
+
+    # Row 4: RUV_PK_cv
+    p_r4_c0 <- make_bias_line_plot(
+        r4_c0,
+        "RUV_PK_cv",
+        label_RUV_PK_cv,
+        y_limits = common_y_limits_01
+    )
+    p_r4_c1 <- make_bias_line_plot(
+        r4_c1,
+        "RUV_PK_cv",
+        label_RUV_PK_cv,
+        y_limits = common_y_limits_01
+    )
+
+    # Combine into 5 rows x 2 columns layout using patchwork
+    (p_r0_c0 | p_r0_c1) /
+        (p_r1_c0 | p_r1_c1) /
         (p_r2_c0 | p_r2_c1) /
         (p_r3_c0 | p_r3_c1) /
         (p_r4_c0 | p_r4_c1) +
@@ -1450,6 +1932,15 @@ new_bias_plots_0 <- make_new_bias_plots(0)
 new_bias_plots_1 <- make_new_bias_plots(1)
 new_bias_plots_2 <- make_new_bias_plots(2)
 new_bias_plots_0_1_combined <- make_merged_bias_plot_0_1()
+new_bias_plots_0_1_combined_5rows <- make_merged_bias_plot_0_1_with_cov2()
+```
+
+### 0 vs 1 TDM Samples (Merged 5 Rows × 2 Columns)
+
+Comparison of FREM and FFEM absolute bias across 5 variables (rows: varying missing COV2 value [code 10000], correlation COV1-COV2, correlation COV2-CL, total IIV in CL, and RUV) for 0 TDM (left column) and 1 TDM (right column) on an identical y-axis scale.
+
+```{r display-new-bias-plots-0-1-combined-5rows, echo=FALSE, fig.width=11, fig.height=17.5}
+new_bias_plots_0_1_combined_5rows
 ```
 
 ### 0 vs 1 TDM Samples (Merged 4 Rows × 2 Columns)
@@ -1512,9 +2003,17 @@ fig4_all_vals <- c(
     fig4_r4_data$COV2_true,
     fig4_r4_data$COV2_est_median
 )
-fig4_finite_vals <- fig4_all_vals[!is.na(fig4_all_vals) & is.finite(fig4_all_vals)]
-limits_fig4 <- if (length(fig4_finite_vals) > 0) range(fig4_finite_vals) else c(0, 100)
-if (limits_fig4[1] == limits_fig4[2]) limits_fig4 <- c(limits_fig4[1] - 1, limits_fig4[2] + 1)
+fig4_finite_vals <- fig4_all_vals[
+    !is.na(fig4_all_vals) & is.finite(fig4_all_vals)
+]
+limits_fig4 <- if (length(fig4_finite_vals) > 0) {
+    range(fig4_finite_vals)
+} else {
+    c(0, 100)
+}
+if (limits_fig4[1] == limits_fig4[2]) {
+    limits_fig4 <- c(limits_fig4[1] - 1, limits_fig4[2] + 1)
+}
 
 # Calculate population expected values for True vs FREM in Figure 4
 exp_fig4_r1 <- calc_cov2_row_expected_summary(
@@ -2074,9 +2573,17 @@ fig5_all_vals <- c(
     exp_fig5_r4$exp_val_frem,
     exp_fig5_r4$exp_val_fem
 )
-fig5_finite_vals <- fig5_all_vals[!is.na(fig5_all_vals) & is.finite(fig5_all_vals)]
-limits_fig5 <- if (length(fig5_finite_vals) > 0) range(fig5_finite_vals) else c(0, 100)
-if (limits_fig5[1] == limits_fig5[2]) limits_fig5 <- c(limits_fig5[1] - 1, limits_fig5[2] + 1)
+fig5_finite_vals <- fig5_all_vals[
+    !is.na(fig5_all_vals) & is.finite(fig5_all_vals)
+]
+limits_fig5 <- if (length(fig5_finite_vals) > 0) {
+    range(fig5_finite_vals)
+} else {
+    c(0, 100)
+}
+if (limits_fig5[1] == limits_fig5[2]) {
+    limits_fig5 <- c(limits_fig5[1] - 1, limits_fig5[2] + 1)
+}
 ```
 
 ```{r fig5-panels, include=FALSE}
@@ -2257,9 +2764,19 @@ Heatmaps comparing FREM unconditional slopes and FFEM conditional regression coe
 ```{r figS1-data, include=FALSE}
 df_all_coefs <- combined_results |>
     distinct(
-        scenario_no, task_code, COV1_COV2_corr, COV2_CL_corr, CL_spread,
-        frem_CL_COV1, ffem_CL_COV1, frem_CL_COV2, ffem_CL_COV2,
-        frem_VC_COV1, ffem_VC_COV1, frem_VC_COV2, ffem_VC_COV2
+        scenario_no,
+        task_code,
+        COV1_COV2_corr,
+        COV2_CL_corr,
+        CL_spread,
+        frem_CL_COV1,
+        ffem_CL_COV1,
+        frem_CL_COV2,
+        ffem_CL_COV2,
+        frem_VC_COV1,
+        ffem_VC_COV1,
+        frem_VC_COV2,
+        ffem_VC_COV2
     ) |>
     rename(
         `CL ~ COV1\n(FREM)` = frem_CL_COV1,
@@ -2338,10 +2855,18 @@ all_s1_data <- bind_rows(figS1_p1_data, figS1_p2_data, figS1_p3_data)
 ffem_vals <- all_s1_data$value[grepl("FFEM", all_s1_data$coef_type)]
 frem_vals <- all_s1_data$value[grepl("FREM", all_s1_data$coef_type)]
 
-max_ffem <- if (length(ffem_vals) > 0 && any(!is.na(ffem_vals))) max(abs(ffem_vals), na.rm = TRUE) else 1
+max_ffem <- if (length(ffem_vals) > 0 && any(!is.na(ffem_vals))) {
+    max(abs(ffem_vals), na.rm = TRUE)
+} else {
+    1
+}
 limits_ffem <- c(-max_ffem, max_ffem)
 
-max_frem <- if (length(frem_vals) > 0 && any(!is.na(frem_vals))) max(abs(frem_vals), na.rm = TRUE) else 1
+max_frem <- if (length(frem_vals) > 0 && any(!is.na(frem_vals))) {
+    max(abs(frem_vals), na.rm = TRUE)
+} else {
+    1
+}
 limits_frem <- c(-max_frem, max_frem)
 
 # Color ramps:
