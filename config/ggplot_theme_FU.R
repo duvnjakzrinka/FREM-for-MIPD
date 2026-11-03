@@ -81,6 +81,12 @@ fig4_fill_mid  <- fu_col$orange
 fig4_fill_high <- "#7F2704"
 fig4_midpoint  <- 70
 
+# Figure 4c (Recovery fraction of the missing covariate: 0 = population mean, 1 = true value)
+fig4c_fill_low  <- "white"
+fig4c_fill_mid  <- "#9FD8EA"
+fig4c_fill_high <- fu_col$blue
+fig4c_midpoint  <- 0.5
+
 # Figure 5 (Prediction interval coverage)
 fig5_fill_low  <- "white"
 fig5_fill_mid  <- "#C8DBC5"

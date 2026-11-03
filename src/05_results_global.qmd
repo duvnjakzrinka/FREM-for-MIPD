@@ -153,6 +153,24 @@ fig4_labels <- list(
     title_col3 = "2 TDM samples provided"
 )
 
+# Figure 4b (FREM estimated missing covariate value only, dual x-axis labels)
+fig4b_labels <- list(
+    x = "True missing covariate value\n[absolute value | SD from mean]",
+    fill = "FREM estimated missing covariate value (median)",
+    title_col1 = "0 TDM samples provided",
+    title_col2 = "1 TDM sample provided",
+    title_col3 = "2 TDM samples provided"
+)
+
+# Figure 4c (Recovery fraction of the missing covariate)
+fig4c_labels <- list(
+    x = label_COV2_missing_val,
+    fill = "Recovery fraction (FREM - mean) / (true - mean)",
+    title_col1 = "0 TDM samples provided",
+    title_col2 = "1 TDM sample provided",
+    title_col3 = "2 TDM samples provided"
+)
+
 # Figure 5 (formerly Figure 6: Prediction interval coverage)
 fig5_labels <- list(
     x = label_COV2_missing_val,
@@ -992,6 +1010,153 @@ make_diagonal_ev_column_panel <- function(
             axis.ticks.y = element_blank(),
             axis.title.y = element_blank(),
             axis.text.x = element_text(size = 7),
+            plot.title = element_text(size = 9, face = "bold", hjust = 0.5),
+            panel.grid = element_blank()
+        )
+
+    return(p)
+}
+
+# Helper function to generate full-tile panels with two-line x-axis labels (e.g. for Figure 4b)
+# x_abs_var: absolute value shown on the first line (closest to the panel), x_var on the second line
+# (x_abs_var = NULL shows x_var only)
+make_dual_x_heatmap_panel <- function(
+    data,
+    x_var,
+    x_abs_var = NULL,
+    y_var,
+    fill_var,
+    limits,
+    fill_low,
+    fill_mid,
+    fill_high,
+    midpoint,
+    x_label,
+    y_label,
+    fill_label,
+    title = NULL,
+    show_numbers = FALSE,
+    digits = 1,
+    x_abs_digits = 1,
+    text_size = 2.2,
+    highlight_x = NULL,
+    highlight_y = NULL,
+    highlight_color = "black",
+    highlight_linewidth = 1.1
+) {
+    if (is.null(data) || nrow(data) == 0) {
+        return(
+            ggplot() +
+                theme_FU() +
+                labs(title = title, x = x_label, y = y_label) +
+                theme(
+                    axis.text = element_blank(),
+                    axis.ticks = element_blank(),
+                    panel.grid = element_blank(),
+                    plot.title = element_text(
+                        size = 9,
+                        face = "bold",
+                        hjust = 0.5
+                    )
+                )
+        )
+    }
+
+    # Ensure numeric sorting of factors for continuous-like discrete variables
+    x_vals <- as.numeric(data[[x_var]])
+    y_vals <- as.numeric(data[[y_var]])
+    x_levels <- sort(unique(x_vals))
+    y_levels <- sort(unique(y_vals))
+
+    # Absolute value per x level (constant within a level for fixed COV2_center / COV2_spread)
+    if (is.null(x_abs_var)) {
+        x_labels <- x_levels
+    } else {
+        x_abs <- sapply(x_levels, function(v) data[[x_abs_var]][which(x_vals == v)[1]])
+        x_labels <- paste0(round(x_abs, x_abs_digits), "\n", x_levels)
+    }
+
+    tile_df <- data.frame(
+        x = match(x_vals, x_levels),
+        y = match(y_vals, y_levels),
+        value = data[[fill_var]]
+    )
+
+    p <- ggplot() +
+        geom_tile(
+            data = tile_df,
+            aes(x = x, y = y, fill = value),
+            color = "white",
+            linewidth = 0.2
+        )
+
+    # Highlight rectangle around target tile if specified (e.g. reference scenario for 01_short_opposite)
+    if (!is.null(highlight_x) && !is.null(highlight_y)) {
+        x_idx <- which(abs(x_levels - highlight_x) < 1e-4)
+        y_idx <- which(abs(y_levels - highlight_y) < 1e-4)
+
+        if (length(x_idx) > 0 && length(y_idx) > 0) {
+            p <- p +
+                annotate(
+                    "rect",
+                    xmin = x_idx[1] - 0.5,
+                    xmax = x_idx[1] + 0.5,
+                    ymin = y_idx[1] - 0.5,
+                    ymax = y_idx[1] + 0.5,
+                    color = highlight_color,
+                    fill = NA,
+                    linewidth = highlight_linewidth
+                )
+        }
+    }
+
+    if (show_numbers) {
+        fmt <- paste0("%.", digits, "f")
+        tile_df$label_text <- ifelse(
+            is.na(tile_df$value),
+            "",
+            sprintf(fmt, tile_df$value)
+        )
+        p <- p +
+            geom_text(
+                data = tile_df,
+                aes(x = x, y = y, label = label_text),
+                color = "black",
+                size = text_size,
+                fontface = "bold"
+            )
+    }
+
+    p <- p +
+        scale_fill_gradient2(
+            low = fill_low,
+            mid = fill_mid,
+            high = fill_high,
+            midpoint = midpoint,
+            limits = limits,
+            na.value = "grey80",
+            guide = guide_colorbar(raster = FALSE)
+        ) +
+        scale_x_continuous(
+            breaks = seq_along(x_levels),
+            labels = x_labels,
+            expand = c(0, 0)
+        ) +
+        scale_y_continuous(
+            breaks = seq_along(y_levels),
+            labels = y_levels,
+            expand = c(0, 0)
+        ) +
+        theme_FU() +
+        labs(
+            x = x_label,
+            y = y_label,
+            fill = fill_label,
+            title = title
+        ) +
+        theme(
+            axis.text = element_text(size = 7),
+            axis.title = element_text(size = 9),
             plot.title = element_text(size = 9, face = "bold", hjust = 0.5),
             panel.grid = element_blank()
         )
@@ -2504,6 +2669,287 @@ fig4_labeled
 
 ---
 
+# Figure 4b: Global results: FREM estimated missing covariate value
+
+FREM estimated median value of the missing covariate across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples provided (0, 1, or 2) for different true missing covariate values (x-axis; absolute value on the first line, SD from mean on the second line), paired with adjacent FREM expected values (weighted by the probability of observing a covariate, assuming a normal distribution).
+
+```{r fig4b-panels, include=FALSE}
+# Reuses fig4_r*_data, exp_fig4_r* and limits_fig4 from the Figure 4 chunks
+# so that the color scale is directly comparable to Figure 4
+fig4b_titles <- c(
+    fig4b_labels$title_col1,
+    fig4b_labels$title_col2,
+    fig4b_labels$title_col3
+)
+
+# Helper to build one row (heatmap + EV for 3 conc levels); highlight only in 0 TDM column
+make_fig4b_row <- function(row_data, row_exp, y_var, y_label, highlight_y, show_titles = FALSE) {
+    panels <- list()
+    for (c_val in c(0, 1, 2)) {
+        panels[[length(panels) + 1]] <- make_dual_x_heatmap_panel(
+            data = row_data |> filter(available_conc == c_val),
+            x_var = "COV2_missing_val",
+            x_abs_var = "COV2_true",
+            y_var = y_var,
+            fill_var = "COV2_est_median",
+            limits = limits_fig4,
+            fill_low = fig4_fill_low,
+            fill_mid = fig4_fill_mid,
+            fill_high = fig4_fill_high,
+            midpoint = fig4_midpoint,
+            x_label = fig4b_labels$x,
+            y_label = y_label,
+            fill_label = fig4b_labels$fill,
+            title = if (show_titles) fig4b_titles[c_val + 1] else NULL,
+            show_numbers = TRUE,
+            digits = 1,
+            text_size = 2.2,
+            highlight_x = if (c_val == 0) ref_highlight_x else NULL,
+            highlight_y = if (c_val == 0) highlight_y else NULL
+        )
+        panels[[length(panels) + 1]] <- make_ev_column_panel(
+            data = row_exp |> filter(available_conc == c_val),
+            y_var = "param_val",
+            fill_var = "exp_val_frem",
+            label_var = "label_frem",
+            limits = limits_fig4,
+            fill_low = fig4_fill_low,
+            fill_mid = fig4_fill_mid,
+            fill_high = fig4_fill_high,
+            midpoint = fig4_midpoint,
+            fill_label = fig4b_labels$fill,
+            text_size = 2.2
+        )
+    }
+    wrap_plots(panels) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+}
+
+row1_fig4b <- make_fig4b_row(
+    fig4_r1_data,
+    exp_fig4_r1,
+    "COV1_COV2_corr",
+    label_COV1_COV2_corr,
+    ref_highlight_y_r1,
+    show_titles = TRUE
+)
+row2_fig4b <- make_fig4b_row(
+    fig4_r2_data,
+    exp_fig4_r2,
+    "COV2_CL_corr",
+    label_COV2_CL_corr,
+    ref_highlight_y_r2
+)
+row3_fig4b <- make_fig4b_row(
+    fig4_r3_data,
+    exp_fig4_r3,
+    "CL_spread",
+    label_CL_spread,
+    ref_highlight_y_r3
+)
+row4_fig4b <- make_fig4b_row(
+    fig4_r4_data,
+    exp_fig4_r4,
+    "RUV_PK_cv",
+    label_RUV_PK_cv,
+    ref_highlight_y_r4
+)
+
+# Combine all 4 rows plus bottom colorbar (no split key needed)
+fig4b_labeled <- (row1_fig4b /
+    row2_fig4b /
+    row3_fig4b /
+    row4_fig4b /
+    guide_area()) +
+    plot_layout(heights = c(1, 1, 1, 1, 0.25), guides = "collect") &
+    theme(
+        legend.position = "bottom",
+        legend.title = element_text(size = 11, face = "bold"),
+        legend.text = element_text(size = 10)
+    )
+```
+
+```{r display-fig4b-labeled, echo=FALSE, fig.width=16, fig.height=15}
+fig4b_labeled
+```
+
+---
+
+# Figure 4c: Global results: recovery fraction of the missing covariate value
+
+Recovery fraction of the missing covariate, (FREM estimated median - population mean) / (true value - population mean), across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples provided (0, 1, or 2) for different true missing covariate values (x-axis). A value of 0 means FREM returned the population mean (full shrinkage), 1 means FREM recovered the true value, values > 1 indicate overshoot and values < 0 an estimate on the wrong side of the mean. The recovery fraction is undefined when the true value equals the population mean (0 SD, grey tiles). Adjacent expected values are the recovery fractions weighted by the probability of observing a covariate (assuming a normal distribution), with the 0 SD scenario excluded and the remaining weights renormalised.
+
+```{r fig4c-data, include=FALSE}
+# Recovery fraction per scenario; undefined (NA) when true value equals the population mean
+add_cov2_recovery <- function(row_data) {
+    row_data |>
+        mutate(
+            COV2_recovery = ifelse(
+                abs(COV2_true - COV2_center) < 1e-8,
+                NA_real_,
+                (COV2_est_median - COV2_center) / (COV2_true - COV2_center)
+            )
+        )
+}
+fig4c_r1_data <- add_cov2_recovery(fig4_r1_data)
+fig4c_r2_data <- add_cov2_recovery(fig4_r2_data)
+fig4c_r3_data <- add_cov2_recovery(fig4_r3_data)
+fig4c_r4_data <- add_cov2_recovery(fig4_r4_data)
+
+# Expected values: calc_expected_metric drops the NA (0 SD) scenario and renormalises the weights
+exp_fig4c_r1 <- calc_row_expected_summary(
+    fig4c_r1_data,
+    "COV1_COV2_corr",
+    "COV2_recovery",
+    digits = 2
+)
+exp_fig4c_r2 <- calc_row_expected_summary(
+    fig4c_r2_data,
+    "COV2_CL_corr",
+    "COV2_recovery",
+    digits = 2
+)
+exp_fig4c_r3 <- calc_row_expected_summary(
+    fig4c_r3_data,
+    "CL_spread",
+    "COV2_recovery",
+    digits = 2
+)
+exp_fig4c_r4 <- calc_row_expected_summary(
+    fig4c_r4_data,
+    "RUV_PK_cv",
+    "COV2_recovery",
+    digits = 2
+)
+
+# Scale spans at least 0 (no recovery) to 1 (full recovery), extended if overshoot / wrong side occurs
+fig4c_all_vals <- c(
+    fig4c_r1_data$COV2_recovery,
+    fig4c_r2_data$COV2_recovery,
+    fig4c_r3_data$COV2_recovery,
+    fig4c_r4_data$COV2_recovery,
+    exp_fig4c_r1$expected_val,
+    exp_fig4c_r2$expected_val,
+    exp_fig4c_r3$expected_val,
+    exp_fig4c_r4$expected_val
+)
+fig4c_finite_vals <- fig4c_all_vals[
+    !is.na(fig4c_all_vals) & is.finite(fig4c_all_vals)
+]
+limits_fig4c <- range(c(0, 1, fig4c_finite_vals))
+```
+
+```{r fig4c-panels, include=FALSE}
+fig4c_titles <- c(
+    fig4c_labels$title_col1,
+    fig4c_labels$title_col2,
+    fig4c_labels$title_col3
+)
+
+# Helper to build one row (heatmap + EV for 3 conc levels); highlight only in 0 TDM column
+make_fig4c_row <- function(row_data, row_exp, y_var, y_label, highlight_y, show_titles = FALSE) {
+    panels <- list()
+    for (c_val in c(0, 1, 2)) {
+        panels[[length(panels) + 1]] <- make_dual_x_heatmap_panel(
+            data = row_data |> filter(available_conc == c_val),
+            x_var = "COV2_missing_val",
+            y_var = y_var,
+            fill_var = "COV2_recovery",
+            limits = limits_fig4c,
+            fill_low = fig4c_fill_low,
+            fill_mid = fig4c_fill_mid,
+            fill_high = fig4c_fill_high,
+            midpoint = fig4c_midpoint,
+            x_label = fig4c_labels$x,
+            y_label = y_label,
+            fill_label = fig4c_labels$fill,
+            title = if (show_titles) fig4c_titles[c_val + 1] else NULL,
+            show_numbers = TRUE,
+            digits = 2,
+            text_size = 2.2,
+            highlight_x = if (c_val == 0) ref_highlight_x else NULL,
+            highlight_y = if (c_val == 0) highlight_y else NULL
+        )
+        panels[[length(panels) + 1]] <- make_ev_column_panel(
+            data = row_exp |> filter(available_conc == c_val),
+            y_var = "param_val",
+            fill_var = "expected_val",
+            label_var = "label",
+            limits = limits_fig4c,
+            fill_low = fig4c_fill_low,
+            fill_mid = fig4c_fill_mid,
+            fill_high = fig4c_fill_high,
+            midpoint = fig4c_midpoint,
+            fill_label = fig4c_labels$fill,
+            text_size = 2.2
+        )
+    }
+    wrap_plots(panels) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+}
+
+row1_fig4c <- make_fig4c_row(
+    fig4c_r1_data,
+    exp_fig4c_r1,
+    "COV1_COV2_corr",
+    label_COV1_COV2_corr,
+    ref_highlight_y_r1,
+    show_titles = TRUE
+)
+row2_fig4c <- make_fig4c_row(
+    fig4c_r2_data,
+    exp_fig4c_r2,
+    "COV2_CL_corr",
+    label_COV2_CL_corr,
+    ref_highlight_y_r2
+)
+row3_fig4c <- make_fig4c_row(
+    fig4c_r3_data,
+    exp_fig4c_r3,
+    "CL_spread",
+    label_CL_spread,
+    ref_highlight_y_r3
+)
+row4_fig4c <- make_fig4c_row(
+    fig4c_r4_data,
+    exp_fig4c_r4,
+    "RUV_PK_cv",
+    label_RUV_PK_cv,
+    ref_highlight_y_r4
+)
+
+fig4c_labeled <- (row1_fig4c /
+    row2_fig4c /
+    row3_fig4c /
+    row4_fig4c /
+    guide_area()) +
+    plot_layout(heights = c(1, 1, 1, 1, 0.25), guides = "collect") &
+    theme(
+        legend.position = "bottom",
+        legend.title = element_text(size = 11, face = "bold"),
+        legend.text = element_text(size = 10)
+    )
+```
+
+```{r display-fig4c-labeled, echo=FALSE, fig.width=16, fig.height=15}
+fig4c_labeled
+```
+
+## Interpretation: recovery fraction with 0 TDM samples
+
+**Why does only the COV1-COV2 correlation matter with 0 TDM samples?**
+Without concentrations, the observed COV1 is FREM's only source of information on the missing COV2. FREM uses the true joint covariance matrix (`MAXEVAL=0`), so the individual COV2 estimate is its conditional mean given COV1:
+
+$$\widehat{COV2} = \mu_2 + \rho \, \frac{\sigma_2}{\sigma_1} \, (COV1 - \mu_1)$$
+
+where $\rho$ is the COV1-COV2 correlation and $\mu$, $\sigma$ are the covariate means and SDs. No other scenario variable enters this expression.
+
+**How can the recovery fraction be predicted from the correlation?**
+All individuals in a scenario share the same true COV2, and their COV1 is simulated conditional on it, with median $\mu_1 + \rho \, \frac{\sigma_1}{\sigma_2} (COV2_{true} - \mu_2)$. Substituting this into the equation above gives a median FREM estimate of $\mu_2 + \rho^2 (COV2_{true} - \mu_2)$, i.e. a recovery fraction of $\rho^2$. It is therefore constant along the x-axis and independent of the sign of $\rho$: $\rho = -0.7 \rightarrow 0.49$, $\rho = -0.5 \rightarrow 0.25$, $\rho = \pm 0.3 \rightarrow 0.09$, $\rho = \pm 0.1 \rightarrow 0.01$. Small deviations ($\pm$ 0.03) arise from taking the median over a finite number of simulated individuals.
+
+**Why do the COV2-CL correlation, IIV in CL and RUV have no impact?**
+These variables only describe how COV2 relates to the concentrations (via CL) and how precisely the concentrations are measured. Without TDM samples there are no concentrations, so CL is not informed by data and the COV1-COV2 relationship remains the only information on COV2. In rows 2-4 the COV1-COV2 correlation is fixed at the base model value (-0.5 for 01_short_opposite), so all tiles show approximately $(-0.5)^2 = 0.25$. Once TDM samples are available, the concentrations inform CL, this information propagates to COV2 through the COV2-CL correlation, and its strength depends on the IIV in CL and the RUV.
+
+---
+
 # Figure 5: Global results: coverage with 5%-95% prediction interval
 
 Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in a single diagonally split panel per model scenario for different values of missing covariate and a priori predictions, paired with adjacent expected values (coverage weighted by the probability of observing a covariate, assuming a normal distribution).
@@ -3057,6 +3503,14 @@ figS1
 # --- Figure 4 ---
 # ggsave(here("output/figures/figure_4_labeled.svg"), fig4_labeled, device = grDevices::svg, width = 16, height = 15.5)
 # ggsave(here("output/figures/figure_4_labeled.png"), fig4_labeled, width = 16, height = 15.5)
+
+# --- Figure 4b ---
+# ggsave(here("output/figures/figure_4b_labeled.svg"), fig4b_labeled, device = grDevices::svg, width = 16, height = 15)
+# ggsave(here("output/figures/figure_4b_labeled.png"), fig4b_labeled, width = 16, height = 15)
+
+# --- Figure 4c ---
+# ggsave(here("output/figures/figure_4c_labeled.svg"), fig4c_labeled, device = grDevices::svg, width = 16, height = 15)
+# ggsave(here("output/figures/figure_4c_labeled.png"), fig4c_labeled, width = 16, height = 15)
 
 # --- Figure 5 ---
 # ggsave(here("output/figures/figure_5_labeled.svg"), fig5_labeled, device = grDevices::svg, width = 6.8, height = 14)
