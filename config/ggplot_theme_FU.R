@@ -54,8 +54,8 @@ label_median_improvement_rel_bias <- "Median difference in relative prediction e
 label_prop_pos_rel_bias           <- "Proportion with positive difference, %"
 label_prop_pos_abs_bias           <- "Proportion with positive difference, %"
 label_CL_spread                   <- "Total IIV in CL [%CV]"
-label_COV2_CL_corr                <- "Correlation COV2-CL"
-label_COV1_COV2_corr              <- "Correlation COV1-COV2"
+label_COV2_CL_corr                <- "Correlation mCOV-CL"
+label_COV1_COV2_corr              <- "Correlation aCOV-mCOV"
 label_RUV_PK_cv                   <- "RUV [%CV]"
 label_COV2_missing_val            <- "True missing covariate value [SD from mean]"
 

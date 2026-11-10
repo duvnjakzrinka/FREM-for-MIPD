@@ -1642,7 +1642,7 @@ fig3_labeled
 
 # Figure 3.1: Absolute bias comparison between FREM and FFEM
 
-Absolute bias for FREM and FFEM when COV2 missing value is -2 for 0, 1, and 2 TDM observations.
+Absolute bias for FREM and FFEM when mCOV value is -2 for 0, 1, and 2 TDM observations.
 
 ```{r fig3-1-panels, include=FALSE}
 # Helper function to create line plots with optional standardized y-axis limits and titles
@@ -2102,7 +2102,7 @@ new_bias_plots_0_1_combined_5rows <- make_merged_bias_plot_0_1_with_cov2()
 
 ### 0 vs 1 TDM Samples (Merged 5 Rows × 2 Columns)
 
-Comparison of FREM and FFEM absolute bias across 5 variables (rows: varying missing COV2 value [code 10000], correlation COV1-COV2, correlation COV2-CL, total IIV in CL, and RUV) for 0 TDM (left column) and 1 TDM (right column) on an identical y-axis scale.
+Comparison of FREM and FFEM absolute bias across 5 variables (rows: varying mCOV value [code 10000], correlation aCOV-mCOV, correlation mCOV-CL, total IIV in CL, and RUV) for 0 TDM (left column) and 1 TDM (right column) on an identical y-axis scale.
 
 ```{r display-new-bias-plots-0-1-combined-5rows, echo=FALSE, fig.width=11, fig.height=17.5}
 new_bias_plots_0_1_combined_5rows
@@ -3205,7 +3205,7 @@ fig5_labeled
 
 # Figure S1: Regression coefficients and covariate effects
 
-Heatmaps comparing FREM unconditional slopes and FFEM conditional regression coefficients across different levels of COV1-COV2 correlation (top panel), COV2-CL correlation (middle panel), and CL spread / IIV (bottom panel).
+Heatmaps comparing FREM unconditional slopes and FFEM conditional regression coefficients across different levels of aCOV-mCOV correlation (top panel), mCOV-CL correlation (middle panel), and CL spread / IIV (bottom panel).
 
 ```{r figS1-data, include=FALSE}
 df_all_coefs <- combined_results |>
@@ -3225,25 +3225,25 @@ df_all_coefs <- combined_results |>
         ffem_VC_COV2
     ) |>
     rename(
-        `CL ~ COV1\n(FREM)` = frem_CL_COV1,
-        `CL ~ COV1\n(FFEM)` = ffem_CL_COV1,
-        `CL ~ COV2\n(FREM)` = frem_CL_COV2,
-        `CL ~ COV2\n(FFEM)` = ffem_CL_COV2,
-        `VC ~ COV1\n(FREM)` = frem_VC_COV1,
-        `VC ~ COV1\n(FFEM)` = ffem_VC_COV1,
-        `VC ~ COV2\n(FREM)` = frem_VC_COV2,
-        `VC ~ COV2\n(FFEM)` = ffem_VC_COV2
+        `CL ~ aCOV\n(FREM)` = frem_CL_COV1,
+        `CL ~ aCOV\n(FFEM)` = ffem_CL_COV1,
+        `CL ~ mCOV\n(FREM)` = frem_CL_COV2,
+        `CL ~ mCOV\n(FFEM)` = ffem_CL_COV2,
+        `V ~ aCOV\n(FREM)` = frem_VC_COV1,
+        `V ~ aCOV\n(FFEM)` = ffem_VC_COV1,
+        `V ~ mCOV\n(FREM)` = frem_VC_COV2,
+        `V ~ mCOV\n(FFEM)` = ffem_VC_COV2
     )
 
 coef_levels <- c(
-    "CL ~ COV1\n(FREM)",
-    "CL ~ COV1\n(FFEM)",
-    "CL ~ COV2\n(FREM)",
-    "CL ~ COV2\n(FFEM)",
-    "VC ~ COV1\n(FREM)",
-    "VC ~ COV1\n(FFEM)",
-    "VC ~ COV2\n(FREM)",
-    "VC ~ COV2\n(FFEM)"
+    "CL ~ aCOV\n(FREM)",
+    "CL ~ aCOV\n(FFEM)",
+    "CL ~ mCOV\n(FREM)",
+    "CL ~ mCOV\n(FFEM)",
+    "V ~ aCOV\n(FREM)",
+    "V ~ aCOV\n(FFEM)",
+    "V ~ mCOV\n(FREM)",
+    "V ~ mCOV\n(FFEM)"
 )
 
 # Panel 1: COV1_COV2_corr variation (tasks: 00000, 01000, 10000, 11000)
