@@ -1,0 +1,1375 @@
+---
+title: "Reproducing NONMEM's FREM and FFEM EBE estimation in R"
+subtitle: "Reference scenario, representative individual of Figure 6 (ID 284)"
+params:
+  scenario_source_file: "config/true_mod_params/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
+  design_source_file: "config/study_design/01_q1d.R"
+  run_nonmem: false
+  nm_version: "default" # PsN -nm_version label (psn.conf); the reference values were produced with NONMEM 7.5.1
+---
+
+::: {.callout-note appearance="simple"}
+This report builds on and extends:
+
+Klose, Marian. 2025. “Reproducing NONMEM’s MAP Estimation in R.” March 31, 2025.
+<https://marian-klose.com/posts/bayes_map_estimation_in_r/index.html>.
+:::
+
+```{r}
+### Only during script development for dynamic execution:
+# params <- list(
+#   scenario_source_file = "config/true_mod_params/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+#   design_source_file = "config/study_design/01_q1d.R",
+#   run_nonmem = FALSE,
+#   nm_version = "default"
+# )
+```
+
+# Purpose
+
+During Bayesian forecasting, NONMEM derives empirical Bayes estimates (EBEs) by maximising the
+posterior $P(\eta \mid \text{obs}) \propto P(\eta) \cdot P(\text{obs} \mid \eta)$ (manuscript, Theory
+section and Figure 1, lower panel). FREM and FFEM use the same rule. They differ only in what enters
+the prior and the likelihood:
+
+- **FFEM:** the prior covers the PK random effects only (conditional, unexplained IIV). Covariates
+  are fixed inputs to the structural model, so a missing covariate has to be imputed (median).
+- **FREM:** the prior is the joint distribution of PK parameters *and* covariates. Observed
+  covariates are extra observations in the likelihood, and a missing covariate simply contributes
+  nothing to it.
+
+This report reproduces NONMEM's FREM and FFEM EBE estimation in R, step by step, for the
+representative individual of Figure 6 (ID 284) of the reference scenario. Four clinical situations
+are covered:
+
+| Case | Covariates provided | TDM samples | NONMEM reference |
+|------|---------------------|-------------|------------------|
+| 1 | aCOV only (mCOV missing) | 0 | simulation-study runs |
+| 2 | aCOV only (mCOV missing) | 1 | simulation-study runs |
+| 3a | aCOV and mCOV | 0 | dedicated one-patient runs |
+| 3b | aCOV and mCOV | 1 | dedicated one-patient runs |
+
+Cases 1 and 2 are the reference scenario as evaluated in the manuscript. Case 3 checks the
+theoretical equivalence of FREM and FFEM when the covariate record is complete (Theory section).
+In addition to the EBEs, NONMEM's objective function value (OFV) is reproduced for every case
+(@sec-ofv).
+
+**The report is self-contained.** It reads only files under `config/` and `src/`, which are
+tracked in the repository, and never the pipeline outputs in `artifacts/` or `output/`. The
+patient record and the NONMEM reference values are written into this document. Rendering it
+therefore needs neither the simulation pipeline nor NONMEM. With `run_nonmem: true`, the
+one-patient NONMEM runs are rebuilt from `config/NONMEM_templates/` and executed via PsN, so the
+reference values can be regenerated (@sec-rerun).
+
+Naming: the code base calls the available covariate `COV1` (= aCOV) and the missing covariate
+`COV2` (= mCOV).
+
+# Setup
+
+```{r}
+# -------------------------------------------------------------------------
+# LOAD LIBRARIES & CONFIGURATION
+# -------------------------------------------------------------------------
+# Set local temporary directory within repository workspace to avoid AppLocker blocks
+local_temp_dir <- file.path(getwd(), "scratch", "temp")
+if (!dir.exists(local_temp_dir)) {
+    dir.create(local_temp_dir, recursive = TRUE, showWarnings = FALSE)
+}
+Sys.setenv(
+    TMPDIR = normalizePath(local_temp_dir, winslash = "/", mustWork = FALSE)
+)
+
+library(here)
+library(knitr)
+library(dplyr)
+library(tidyr)
+library(stringr)
+library(purrr)
+library(ggplot2)
+library(numDeriv)
+
+# Only tracked repository files are used (no pipeline outputs)
+source(here("src/utils_conversions.R")) # compute_conditional_mvnorm(), trans_*()
+source(here("src/utils_replace_tokens.R")) # replace_tokens() for the NONMEM templates
+source(here("config/ggplot_theme_FU.R"))
+source(here(params$design_source_file))
+source(here(params$scenario_source_file))
+
+# Colours as in Figure 6: FREM orange, FFEM blue, truth black
+col_frem <- fu_col$orange
+col_ffem <- fu_col$blue
+col_true <- "black"
+model_cols <- c(FREM = col_frem, FFEM = col_ffem)
+
+# Tolerance for "R reproduces NONMEM": the simulation-study tables carry 5 significant digits
+tol_rel <- 1e-4
+tol_abs <- 1e-6
+```
+
+# Model parameters
+
+## FREM: the joint distribution
+
+The FREM is the 4-dimensional multivariate normal distribution of the PK random effects (log
+scale) and the covariates (natural scale). The steps below are the same as in
+`src/01_scenario.R`. They are repeated here because that script also writes the pipeline files.
+
+```{r}
+# The R implementation below assumes the reference-scenario distribution types
+stopifnot(PK_dist == "lognorm", COV1_dist == "norm", COV2_dist == "norm")
+
+# Residual variability (as in src/01_scenario.R)
+RUV_PK_var <- trans_cv_to_var_simplified(RUV_PK_cv) # proportional, variance of EPS(1)
+sigma2_cov <- as.numeric(str_extract(RUV_COV2_sigma, "^\\s*[0-9.eE+-]+")) # EPS(2) for covariate records
+
+# Variances and covariances
+CL_var <- trans_cv_to_var(CL_spread)
+VC_var <- trans_cv_to_var(VC_spread)
+COV1_var <- COV1_spread^2
+COV2_var <- COV2_spread^2
+CL_VC_cov <- trans_corr_to_cov(CL_VC_corr, CL_var, VC_var)
+COV1_COV2_cov <- trans_corr_to_cov(COV1_COV2_corr, COV1_var, COV2_var)
+CL_COV1_cov <- trans_corr_to_cov(COV1_CL_corr, CL_var, COV1_var)
+CL_COV2_cov <- trans_corr_to_cov(COV2_CL_corr, CL_var, COV2_var)
+VC_COV1_cov <- trans_corr_to_cov(COV1_VC_corr, VC_var, COV1_var)
+VC_COV2_cov <- trans_corr_to_cov(COV2_VC_corr, VC_var, COV2_var)
+
+frem_means <- c(CL = 0, VC = 0, COV1 = COV1_center, COV2 = COV2_center)
+frem_matrix <- matrix(
+    c(
+        CL_var,      CL_VC_cov,   CL_COV1_cov,   CL_COV2_cov,
+        CL_VC_cov,   VC_var,      VC_COV1_cov,   VC_COV2_cov,
+        CL_COV1_cov, VC_COV1_cov, COV1_var,      COV1_COV2_cov,
+        CL_COV2_cov, VC_COV2_cov, COV1_COV2_cov, COV2_var
+    ),
+    nrow = 4, byrow = TRUE,
+    dimnames = list(names(frem_means), names(frem_means))
+)
+
+# True missing covariate value of the reference scenario (-2 SD)
+COV2_true <- COV2_center + COV2_missing_val * sqrt(COV2_var)
+
+theta_frem <- c(CL = CL_median, V = VC_median, COV1 = COV1_center, COV2 = COV2_center)
+kable(t(theta_frem), caption = "FREM typical values (THETA)")
+kable(frem_matrix, digits = 5, caption = "FREM variance-covariance matrix (OMEGA BLOCK(4)), order CL, V, COV1, COV2")
+```
+
+## FFEM: the FREM conditioned on both covariates
+
+Conditioning the joint distribution on both covariates yields the FFEM (manuscript Figure 1, upper
+panel). The regression coefficients $B$ become the exponential covariate effects, and the
+conditional variance is the remaining, unexplained IIV.
+
+```{r}
+FFEM <- compute_conditional_mvnorm(
+    joint_mean = frem_means,
+    joint_cov = frem_matrix,
+    target_vars = c("CL", "VC"),
+    known_vars = c("COV1", "COV2"),
+    known_values = c(COV1 = COV1_center, COV2 = COV2_center)
+)
+B_ffem <- FFEM$coefficients
+
+kable(B_ffem, digits = 8, caption = "FFEM covariate coefficients (log-PK parameter per covariate unit)")
+kable(FFEM$conditional_cov, digits = 6, caption = "FFEM variance-covariance matrix (OMEGA BLOCK(2))")
+```
+
+## NONMEM model code
+
+These are the NONMEM models of the simulation study, generated from the same templates and with
+the same token values as in the pipeline (Supplementary Material, sections 1.1 and 1.2). They show
+that the R code below uses exactly NONMEM's numbers. As in the Supplementary Material, the models
+for the 0-TDM dataset are shown. The 1-TDM models differ only in the data and table file names.
+
+```{r}
+# Template tokens (same definitions as in src/01_scenario.R)
+COV1_CL_effect <- as.numeric(B_ffem["CL", "COV1"])
+COV1_VC_effect <- as.numeric(B_ffem["VC", "COV1"])
+COV2_CL_effect <- as.numeric(B_ffem["CL", "COV2"])
+COV2_VC_effect <- as.numeric(B_ffem["VC", "COV2"])
+omega_block_fem <- paste(as.numeric(FFEM$conditional_cov[upper.tri(FFEM$conditional_cov, diag = TRUE)]), collapse = " ")
+omega_block_frem <- paste(as.numeric(frem_matrix[upper.tri(frem_matrix, diag = TRUE)]), collapse = " ")
+
+fill_template <- function(model_type, scaffold_data_no, no_conc_av) {
+    # model_type: "FREM" or "FEM" (the pipeline's file name for the FFEM)
+    template <- readLines(here("config", "NONMEM_templates", paste0("PK_ln_cov_n_00_00_0_", model_type, ".mod")))
+    replace_tokens(template)
+}
+```
+
+::: {.panel-tabset}
+
+### FREM
+
+```{r}
+cat(fill_template("FREM", paste0(scenario_no, "_", design_no), "0"))
+```
+
+### FFEM
+
+```{r}
+cat(fill_template("FEM", paste0(scenario_no, "_", design_no), "0"))
+```
+
+:::
+
+Points relevant for the reproduction:
+
+- `$ESTIMATION METHOD=1 INTER MAXEVAL=0`: all parameters are fixed, and NONMEM only computes each
+  patient's conditional mode, i.e. the EBE. This search is an exact optimisation. The FOCE
+  approximation only enters the population objective function value, not the EBEs themselves.
+- `INTER` (interaction): the proportional residual variance is evaluated at the individual
+  prediction, $\sigma^2_{prop} \cdot \text{IPRED}(\eta)^2$, rather than at the population prediction.
+- `ADVAN1 TRANS2` is analytic (superposition of mono-exponential decays), so R can compute
+  identical predictions without an ODE solver.
+- FREM: covariate records (`FREMTYPE` 1 and 2) are observations with an additive error of variance
+  `r sigma2_cov` (practically error-free). A missing covariate has `MDV = 1`.
+- FFEM: covariate records are skipped (`IGNORE(FREMTYPE.GT.0)`), COV1 is read as a data item, and
+  the COV2 term is commented out. This is median imputation, since $\exp(B \cdot (70 - 70)) = 1$.
+
+# The patient
+
+ID 284 is the representative individual shown in Figure 6. The record below is copied verbatim
+from the simulation study's 1-TDM test dataset
+(`artifacts/data/data_01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_1.csv`, simulated
+with NONMEM, seed 123). It is embedded here so that the report does not depend on pipeline outputs.
+The `TRUE*`, `CONDETA*` and `PKRES` columns describe the simulated truth. As in NONMEM, they are
+carried along but not used for estimation.
+
+```{r}
+patient_id <- 284
+
+# ID 284 in the 1-TDM test dataset of the reference scenario (verbatim copy; "." = missing)
+patient_csv <- "
+ID,TIME,EVID,AMT,DV,FREMTYPE,TRUEIPRED,TRUECL,TRUEV,TRUECOV1,TRUECOV2,CONDETA1,CONDETA2,PKRES,MDV,COV1
+284,0,1,300,.,0,9.0533,1.3995,33.137,59.891,20,-0.064946,-0.030375,-1.0943,1,59.891
+284,0,0,0,59.89,1,59.891,1.3995,33.137,59.891,20,-0.064946,-0.030375,0,0,59.891
+284,0,0,0,.,2,0,1.3995,33.137,59.891,20,-0.064946,-0.030375,0,1,59.891
+284,23.999,0,0,3.6829,0,3.2855,1.3995,33.137,59.891,20,-0.064946,-0.030375,0.39742,0,59.891
+284,24,1,300,.,0,12.339,1.3995,33.137,59.891,20,-0.064946,-0.030375,-1.4951,1,59.891
+284,47.999,0,0,.,0,4.4778,1.3995,33.137,59.891,20,-0.064946,-0.030375,0.34872,1,59.891
+284,48,1,300,.,0,13.531,1.3995,33.137,59.891,20,-0.064946,-0.030375,0.5062,1,59.891
+284,71.999,0,0,.,0,4.9105,1.3995,33.137,59.891,20,-0.064946,-0.030375,0.58411,1,59.891
+284,72,1,300,.,0,13.964,1.3995,33.137,59.891,20,-0.064946,-0.030375,-0.29695,1,59.891
+284,95.999,0,0,.,0,5.0675,1.3995,33.137,59.891,20,-0.064946,-0.030375,1.125,1,59.891
+284,96,1,300,.,0,14.121,1.3995,33.137,59.891,20,-0.064946,-0.030375,-4.2278,1,59.891
+284,120,0,0,.,0,5.1245,1.3995,33.137,59.891,20,-0.064946,-0.030375,0.10317,1,59.891
+"
+pat_1tdm <- read.csv(text = patient_csv, na.strings = ".")
+
+# 0 TDM: the trough observation is removed (as in src/02_scenario_data.R)
+pat_0tdm <- pat_1tdm |>
+    mutate(
+        DV = if_else(FREMTYPE == 0, NA_real_, DV),
+        MDV = if_else(is.na(DV), 1L, 0L)
+    )
+
+# Consistency with the study design file
+stopifnot(
+    all.equal(pat_1tdm$TIME[pat_1tdm$EVID == 1], dosing_times),
+    all(pat_1tdm$AMT[pat_1tdm$EVID == 1] == dose_amt),
+    unique(pat_1tdm$TRUECOV2) == COV2_true
+)
+
+old_opts <- options(knitr.kable.NA = ".") # show missing values as in the dataset
+kable(pat_1tdm, caption = "ID 284, 1-TDM test dataset (FREMTYPE 0 = PK, 1 = aCOV, 2 = mCOV; \".\" = missing)")
+options(old_opts)
+```
+
+Two details of the data matter for an exact reproduction:
+
+- **The models read aCOV from different places.** FREM reads the *observation* on the `FREMTYPE = 1`
+  record (DV = 59.890). That observation was simulated with the tiny covariate residual error
+  (SD ≈ 3·10⁻⁴), and the simulation table rounded it to 5 significant digits. FFEM reads the data
+  item `COV1` = TRUECOV1 = 59.891. R reproduces each model with its own input.
+- **Each model uses different records.** FREM uses all `MDV = 0` records (aCOV, plus the TDM sample
+  if provided). FFEM uses only the PK records.
+
+# NONMEM reference values
+
+Cases 1 and 2 come from the simulation study's NONMEM 7.5.1 runs of the reference scenario
+(`*_01_{0,1}_{FREM,FEM}.tab`, ID 284). Values are as printed in the tables, with 5 significant
+digits. Case 3 comes from the one-patient runs of @sec-rerun (NONMEM 7.5.1, PsN 5.7.1), with the
+table format raised to 10 significant digits.
+
+Definitions:
+
+- **mCOV estimate:** FREM's IPRED on the `FREMTYPE = 2` record, i.e. $\theta_{COV2} + \eta_4$.
+- **Next C~min~:** IPRED on the first unobserved trough, as in `src/03_scenario_results.R`.
+  That is 23.999 h with 0 TDM and 47.999 h with 1 TDM.
+
+```{r}
+case_labels <- c(
+    miss_0 = "1: mCOV missing, 0 TDM",
+    miss_1 = "2: mCOV missing, 1 TDM",
+    both_0 = "3a: both covariates, 0 TDM",
+    both_1 = "3b: both covariates, 1 TDM"
+)
+quantity_labels <- c(
+    ETA1 = "ETA1 (CL)", ETA2 = "ETA2 (V)", ETA3 = "ETA3 (aCOV)", ETA4 = "ETA4 (mCOV)",
+    CL = "CL [L/h]", V = "V [L]", mCOV = "mCOV estimate", Cmin_next = "Next Cmin [mg/L]",
+    OFV = "OFV (FOCE-I)"
+)
+
+nm_ref <- tribble(
+    ~case, ~model, ~quantity, ~nonmem,
+    # --- Case 1: mCOV missing, 0 TDM (simulation-study run, 5 significant digits) ---
+    "miss_0", "FREM", "ETA1", -0.20868,
+    "miss_0", "FREM", "ETA2", -0.078345,
+    "miss_0", "FREM", "ETA3", 9.8900,
+    "miss_0", "FREM", "ETA4", -12.362,
+    "miss_0", "FREM", "CL", 3.2466,
+    "miss_0", "FREM", "V", 36.986,
+    "miss_0", "FREM", "mCOV", 57.638,
+    "miss_0", "FREM", "Cmin_next", 0.98671,
+    "miss_0", "FFEM", "ETA1", 0,
+    "miss_0", "FFEM", "ETA2", 0,
+    "miss_0", "FFEM", "CL", 4.1899,
+    "miss_0", "FFEM", "V", 37.964,
+    "miss_0", "FFEM", "Cmin_next", 0.55907,
+    # --- Case 2: mCOV missing, 1 TDM (simulation-study run, 5 significant digits) ---
+    "miss_1", "FREM", "ETA1", -1.0632,
+    "miss_1", "FREM", "ETA2", -0.15429,
+    "miss_1", "FREM", "ETA3", 9.8900,
+    "miss_1", "FREM", "ETA4", -30.731,
+    "miss_1", "FREM", "CL", 1.3813,
+    "miss_1", "FREM", "V", 34.281,
+    "miss_1", "FREM", "mCOV", 39.269,
+    "miss_1", "FREM", "Cmin_next", 4.5923,
+    "miss_1", "FFEM", "ETA1", -1.0485,
+    "miss_1", "FFEM", "ETA2", -0.077344,
+    "miss_1", "FFEM", "CL", 1.4683,
+    "miss_1", "FFEM", "V", 35.139,
+    "miss_1", "FFEM", "Cmin_next", 4.2807,
+    # --- Case 3a: both covariates, 0 TDM (one-patient run, NONMEM 7.5.1, see section "Optional: rerun NONMEM") ---
+    "both_0", "FREM", "ETA1", -0.9851961413,
+    "both_0", "FREM", "ETA2", -0.1578581177,
+    "both_0", "FREM", "ETA3", 9.891000000,
+    "both_0", "FREM", "ETA4", -49.99999999,
+    "both_0", "FREM", "CL", 1.493463949,
+    "both_0", "FREM", "V", 34.15883747,
+    "both_0", "FREM", "mCOV", 20.00000001,
+    "both_0", "FREM", "Cmin_next", 3.075590927,
+    "both_0", "FFEM", "ETA1", 0,
+    "both_0", "FFEM", "ETA2", 0,
+    "both_0", "FFEM", "CL", 1.493463949,
+    "both_0", "FFEM", "V", 34.15883747,
+    "both_0", "FFEM", "Cmin_next", 3.075590927,
+    # --- Case 3b: both covariates, 1 TDM (one-patient run, NONMEM 7.5.1, see section "Optional: rerun NONMEM") ---
+    "both_1", "FREM", "ETA1", -1.110147479,
+    "both_1", "FREM", "ETA2", -0.1681235519,
+    "both_1", "FREM", "ETA3", 9.891000000,
+    "both_1", "FREM", "ETA4", -49.99999999,
+    "both_1", "FREM", "CL", 1.318041446,
+    "both_1", "FREM", "V", 33.80997584,
+    "both_1", "FREM", "mCOV", 20.00000001,
+    "both_1", "FREM", "Cmin_next", 4.847409040,
+    "both_1", "FFEM", "ETA1", -0.1249513254,
+    "both_1", "FFEM", "ETA2", -0.01026543540,
+    "both_1", "FFEM", "CL", 1.318041463,
+    "both_1", "FFEM", "V", 33.80997580,
+    "both_1", "FFEM", "Cmin_next", 4.847408966
+)
+```
+
+# From Bayes' theorem to NONMEM's objective function
+
+For one patient, NONMEM's EBE $\hat\eta$ minimises minus two times the log posterior. Dropping
+the terms that do not depend on $\eta$ gives:
+
+$$
+\hat\eta = \underset{\eta}{\mathrm{argmin}} \;
+\underbrace{\sum_{j:\,\text{MDV}_j = 0}
+\left[ \log v_j(\eta) + \frac{\left(y_j - f_j(\eta)\right)^2}{v_j(\eta)} \right]}_{-2 \log P(\text{obs} \mid \eta)}
+\; + \;
+\underbrace{\eta^\top \Omega^{-1} \eta}_{-2 \log P(\eta)}
+$$
+
+The two models fill this in as follows:
+
+| | FFEM | FREM |
+|---|---|---|
+| $\eta$ | $(\eta_{CL}, \eta_V)$ | $(\eta_{CL}, \eta_V, \eta_{aCOV}, \eta_{mCOV})$ |
+| $\Omega$ | conditional (unexplained) IIV, 2×2 | joint distribution, 4×4 |
+| $CL$, $V$ | $\theta \cdot \exp(B_{aCOV}(\text{aCOV}-50) + B_{mCOV}(\text{mCOV}-70) + \eta)$, mCOV = 70 if missing | $\theta \cdot \exp(\eta)$ |
+| PK records | $f$ = IPRED, $v = \sigma^2_{prop} f^2$ | $f$ = IPRED, $v = \sigma^2_{prop} f^2$ |
+| covariate records | not used | $f = \theta_{cov} + \eta_{cov}$, $v = 10^{-7}$; missing (`MDV = 1`) → no term |
+
+$\eta_{CL}$ has a different meaning in the two models. In FFEM it is the deviation from the
+covariate-adjusted typical value. In FREM it is the total deviation from the population typical
+value (manuscript Figure 1).
+
+## Building blocks
+
+```{r}
+# One-compartment i.v. bolus (ADVAN1 TRANS2): superposition of all doses given at or before t.
+# Using t_dose <= t returns the post-dose concentration on dose records, as NONMEM does.
+conc_1cmt_bolus <- function(t, CL, V, dose_time, dose_amt) {
+    vapply(t, function(tt) {
+        given <- dose_time <= tt
+        sum(dose_amt[given] / V * exp(-CL / V * (tt - dose_time[given])))
+    }, numeric(1))
+}
+
+# Model specifications: prior covariance, individual parameters ($PK) and records used
+frem_spec <- list(
+    model = "FREM",
+    omega = frem_matrix,
+    indiv = function(eta, pat) {
+        list(
+            CL = CL_median * exp(eta[1]),
+            V = VC_median * exp(eta[2]),
+            COV1 = COV1_center + eta[3],
+            COV2 = COV2_center + eta[4]
+        )
+    },
+    use_rows = function(pat) pat$MDV == 0 # PK and covariate observations
+)
+
+ffem_spec <- list(
+    model = "FFEM",
+    omega = FFEM$conditional_cov,
+    indiv = function(eta, pat) {
+        cov1 <- pat$COV1[1]
+        # mCOV is used if it is provided as data item, otherwise the median is imputed
+        cov2 <- if ("COV2" %in% names(pat)) pat$COV2[1] else COV2_center
+        list(
+            CL = CL_median * exp(B_ffem["CL", "COV1"] * (cov1 - COV1_center) + B_ffem["CL", "COV2"] * (cov2 - COV2_center) + eta[1]),
+            V = VC_median * exp(B_ffem["VC", "COV1"] * (cov1 - COV1_center) + B_ffem["VC", "COV2"] * (cov2 - COV2_center) + eta[2])
+        )
+    },
+    use_rows = function(pat) pat$MDV == 0 & pat$FREMTYPE == 0 # IGNORE(FREMTYPE.GT.0)
+)
+
+# Individual predictions on every record ($ERROR: IPRED)
+predict_rows <- function(spec, eta, pat) {
+    par <- spec$indiv(eta, pat)
+    dose <- pat[pat$EVID == 1, ]
+    f <- conc_1cmt_bolus(pat$TIME, par$CL, par$V, dose$TIME, dose$AMT)
+    if (!is.null(par$COV1)) f[pat$FREMTYPE == 1] <- par$COV1
+    if (!is.null(par$COV2)) f[pat$FREMTYPE == 2] <- par$COV2
+    f
+}
+
+# Residual variance per record (INTER: proportional error evaluated at IPRED)
+residual_var <- function(f, fremtype) ifelse(fremtype == 0, RUV_PK_var * f^2, sigma2_cov)
+
+# -2 log posterior (without constants)
+neg2_log_posterior <- function(eta, spec, pat, components = FALSE) {
+    obs <- spec$use_rows(pat)
+    f <- predict_rows(spec, eta, pat)[obs]
+    y <- pat$DV[obs]
+    v <- residual_var(f, pat$FREMTYPE[obs])
+    likelihood <- sum(log(v) + (y - f)^2 / v)
+    prior <- drop(crossprod(eta, solve(spec$omega, eta)))
+    if (components) c(prior = prior, likelihood = likelihood) else prior + likelihood
+}
+```
+
+## Numerical optimisation
+
+This objective is minimised numerically in R, with two safeguards:
+
+- **The covariate records make the problem stiff.** Their residual variance of 10⁻⁷ pins
+  $\eta_{aCOV}$ (and $\eta_{mCOV}$, when observed) to within about 3·10⁻⁴. The PK random effects
+  vary on a scale of 0.2 to 0.7 (prior SD). A plain `optim(method = "BFGS")` on $\eta$ with
+  finite-difference gradients therefore stops early (shown in case 2).
+- **Remedy, part 1: optimise on the whitened scale.** Write $\eta = L z$, where $\Omega = L L^\top$
+  (Cholesky), and optimise over $z$. In $z$ the prior is the identity.
+- **Remedy, part 2: give the optimiser the analytic gradient.** It is checked against
+  `numDeriv::grad()` below.
+
+As in NONMEM, the search starts at $\eta = 0$. The objective function itself is not changed, so
+the minimum is the same one NONMEM finds.
+
+```{r}
+# Predictions f, residual variances v and their derivatives with respect to eta
+# (G = df/deta, dV = dv/deta; one row per observation record)
+obs_derivatives <- function(eta, spec, pat) {
+    par <- spec$indiv(eta, pat)
+    k <- par$CL / par$V
+    dose <- pat[pat$EVID == 1, ]
+    rows <- which(spec$use_rows(pat))
+    f <- v <- numeric(length(rows))
+    G <- dV <- matrix(0, length(rows), length(eta))
+    for (i in seq_along(rows)) {
+        j <- rows[i]
+        if (pat$FREMTYPE[j] == 0) {
+            # PK record: d f / d eta_CL and d f / d eta_V of the superposition sum
+            given <- dose$TIME <= pat$TIME[j]
+            tau <- pat$TIME[j] - dose$TIME[given]
+            a <- dose$AMT[given] / par$V * exp(-k * tau)
+            f[i] <- sum(a)
+            G[i, 1] <- sum(-a * k * tau)
+            G[i, 2] <- sum(a * (k * tau - 1))
+            v[i] <- RUV_PK_var * f[i]^2
+            dV[i, ] <- 2 * RUV_PK_var * f[i] * G[i, ] # INTER: the variance depends on eta
+        } else {
+            # Covariate record (FREM only): f = THETA + ETA, constant variance
+            f[i] <- if (pat$FREMTYPE[j] == 1) par$COV1 else par$COV2
+            G[i, pat$FREMTYPE[j] + 2] <- 1
+            v[i] <- sigma2_cov
+        }
+    }
+    list(y = pat$DV[rows], f = f, v = v, G = G, dV = dV)
+}
+
+# Analytic gradient of the -2 log posterior with respect to eta
+grad_neg2_log_posterior <- function(eta, spec, pat) {
+    d <- obs_derivatives(eta, spec, pat)
+    r <- d$y - d$f
+    2 * drop(solve(spec$omega, eta)) + # prior term
+        drop(crossprod(d$dV, 1 / d$v - r^2 / d$v^2)) - 2 * drop(crossprod(d$G, r / d$v))
+}
+
+# EBE (MAP) estimation: whitened scale, analytic gradient, start at eta = 0
+map_estimate <- function(spec, pat) {
+    L <- t(chol(spec$omega)) # Omega = L %*% t(L)
+    to_eta <- function(z) drop(L %*% z)
+    fit <- nlminb(
+        start = rep(0, ncol(L)),
+        objective = function(z) neg2_log_posterior(to_eta(z), spec, pat),
+        gradient = function(z) drop(crossprod(L, grad_neg2_log_posterior(to_eta(z), spec, pat))),
+        control = list(eval.max = 1000, iter.max = 1000)
+    )
+    eta <- setNames(to_eta(fit$par), paste0("ETA", seq_len(ncol(L))))
+    par <- lapply(spec$indiv(unname(eta), pat), unname)
+    list(
+        spec = spec, pat = pat, eta = eta, CL = par$CL, V = par$V, COV2 = par$COV2,
+        obj = fit$objective, convergence = fit$convergence, message = fit$message,
+        iterations = fit$iterations, ipred = predict_rows(spec, eta, pat)
+    )
+}
+
+# Quantities that are compared with NONMEM
+next_cmin_row <- function(pat) which(pat$MDV == 1 & pat$EVID == 0 & pat$FREMTYPE == 0)[1]
+
+fit_quantities <- function(fit) {
+    out <- c(fit$eta, CL = fit$CL, V = fit$V)
+    if (fit$spec$model == "FREM") out <- c(out, mCOV = fit$COV2)
+    out <- c(out, Cmin_next = fit$ipred[next_cmin_row(fit$pat)])
+    tibble(quantity = names(out), r = unname(out))
+}
+
+compare_with_nonmem <- function(fit, case_key) {
+    nm_ref |>
+        filter(case == case_key, model == fit$spec$model) |>
+        left_join(fit_quantities(fit), by = "quantity") |>
+        mutate(
+            abs_diff = r - nonmem,
+            rel_diff = abs_diff / abs(nonmem),
+            pass = abs(abs_diff) <= pmax(tol_rel * abs(nonmem), tol_abs)
+        )
+}
+
+fmt_num <- function(x) {
+    vapply(x, function(v) if (is.na(v)) "NA" else format(signif(v, 8), scientific = FALSE, drop0trailing = TRUE), character(1))
+}
+
+show_comparison <- function(cmp, caption) {
+    cmp |>
+        mutate(
+            quantity = quantity_labels[quantity],
+            across(c(nonmem, r), fmt_num),
+            abs_diff = formatC(abs_diff, format = "e", digits = 1),
+            rel_diff = if_else(is.finite(rel_diff), formatC(rel_diff, format = "e", digits = 1), "-")
+        ) |>
+        select(model, quantity, NONMEM = nonmem, R = r, `R - NONMEM` = abs_diff, relative = rel_diff, pass) |>
+        kable(caption = caption, align = "llrrrrc")
+}
+```
+
+Check of the building blocks:
+
+- **PK function:** the R predictions with the true CL and V reproduce the simulated true
+  concentrations (`TRUEIPRED`) on all PK records, including the post-dose values on dose records.
+- **Gradient:** the analytic gradient matches the numerical one.
+
+```{r}
+pk_rows <- pat_1tdm$FREMTYPE == 0
+true_conc_r <- conc_1cmt_bolus(
+    pat_1tdm$TIME[pk_rows], unique(pat_1tdm$TRUECL), unique(pat_1tdm$TRUEV),
+    dosing_times, rep(dose_amt, length(dosing_times))
+)
+
+eta_test <- c(-0.5, 0.1, 10, -20)
+grad_check <- c(
+    FREM = max(abs(grad_neg2_log_posterior(eta_test, frem_spec, pat_1tdm) /
+        numDeriv::grad(function(e) neg2_log_posterior(e, frem_spec, pat_1tdm), eta_test) - 1)),
+    FFEM = max(abs(grad_neg2_log_posterior(eta_test[1:2], ffem_spec, pat_1tdm) /
+        numDeriv::grad(function(e) neg2_log_posterior(e, ffem_spec, pat_1tdm), eta_test[1:2]) - 1))
+)
+
+tibble(
+    check = c(
+        "max relative difference R conc vs TRUEIPRED",
+        "max relative difference analytic vs numerical gradient (FREM)",
+        "max relative difference analytic vs numerical gradient (FFEM)"
+    ),
+    value = formatC(c(max(abs(true_conc_r / pat_1tdm$TRUEIPRED[pk_rows] - 1)), grad_check), format = "e", digits = 1)
+) |>
+    kable(caption = "Checks of the R building blocks")
+```
+
+The small difference to `TRUEIPRED` comes from the 5-significant-digit rounding of the simulation
+table. This includes the last time point, which was simulated at 119.999 h and stored as 120 h.
+
+# Case 1: mCOV missing, 0 TDM
+
+```{r}
+fit_miss_0 <- list(FREM = map_estimate(frem_spec, pat_0tdm), FFEM = map_estimate(ffem_spec, pat_0tdm))
+
+cmp_miss_0 <- bind_rows(
+    compare_with_nonmem(fit_miss_0$FREM, "miss_0"),
+    compare_with_nonmem(fit_miss_0$FFEM, "miss_0")
+)
+show_comparison(cmp_miss_0, "Case 1: NONMEM vs R")
+```
+
+**FFEM:** without TDM, the likelihood is empty, so the posterior equals the prior and the EBEs
+are 0. CL and V follow from aCOV alone, with mCOV imputed at its median of 70.
+
+**FREM:** the only observation is aCOV. It enters the likelihood linearly with normal error, so the
+posterior is itself normal and its mode has a closed form. In the limit of error-free covariates,
+this mode is the conditional mean of the joint distribution given aCOV. That conditional
+distribution is exactly the "reduced" fixed-effects model with aCOV only (manuscript Discussion).
+The closed form can be computed with the existing `compute_conditional_mvnorm()`:
+
+```{r}
+acov_obs_frem <- pat_0tdm$DV[pat_0tdm$FREMTYPE == 1]
+closed_form <- compute_conditional_mvnorm(
+    joint_mean = frem_means,
+    joint_cov = frem_matrix,
+    target_vars = c("CL", "VC", "COV2"),
+    known_vars = "COV1",
+    known_values = c(COV1 = acov_obs_frem)
+)
+
+tibble(
+    quantity = quantity_labels[c("ETA1", "ETA2", "ETA4", "mCOV")],
+    NONMEM = nm_ref |> filter(case == "miss_0", model == "FREM", quantity %in% c("ETA1", "ETA2", "ETA4", "mCOV")) |> pull(nonmem),
+    `R optimiser` = c(fit_miss_0$FREM$eta[c("ETA1", "ETA2", "ETA4")], fit_miss_0$FREM$COV2),
+    `R closed form` = c(closed_form$conditional_mean[c("CL", "VC")], closed_form$conditional_mean["COV2"] - COV2_center, closed_form$conditional_mean["COV2"])
+) |>
+    kable(digits = 6, caption = "Case 1, FREM: the EBEs equal the conditional mean given aCOV")
+```
+
+FREM thus shifts CL using the *unconditional* relationship between aCOV and CL, which includes
+the information that aCOV carries about the missing mCOV (correlation −0.5). Its estimate of mCOV
+moves from 70 towards the true value of 20, but stays strongly shrunk (Figure 7A). FFEM instead
+applies the *conditional* aCOV coefficient, which assumes mCOV is typical (Figure S1).
+
+# Case 2: mCOV missing, 1 TDM
+
+```{r}
+fit_miss_1 <- list(FREM = map_estimate(frem_spec, pat_1tdm), FFEM = map_estimate(ffem_spec, pat_1tdm))
+
+cmp_miss_1 <- bind_rows(
+    compare_with_nonmem(fit_miss_1$FREM, "miss_1"),
+    compare_with_nonmem(fit_miss_1$FFEM, "miss_1")
+)
+show_comparison(cmp_miss_1, "Case 2: NONMEM vs R")
+```
+
+## Why the numerical safeguards matter
+
+A plain BFGS optimisation on the untransformed $\eta$ with finite-difference gradients converges
+without warning. Because of the stiffness, however, it stops away from the minimum:
+
+```{r}
+naive <- optim(
+    par = rep(0, 4),
+    fn = function(eta) neg2_log_posterior(eta, frem_spec, pat_1tdm),
+    method = "BFGS"
+)
+
+tibble(
+    quantity = quantity_labels[paste0("ETA", 1:4)],
+    NONMEM = nm_ref |> filter(case == "miss_1", model == "FREM", quantity %in% paste0("ETA", 1:4)) |> pull(nonmem),
+    `naive BFGS` = naive$par,
+    `whitened + gradient` = unname(fit_miss_1$FREM$eta)
+) |>
+    kable(digits = 5, caption = paste0("Case 2, FREM: naive BFGS (convergence code ", naive$convergence, ") vs the safeguarded optimisation"))
+```
+
+## How FREM estimates the missing covariate
+
+The mCOV record is missing, so $\eta_{mCOV}$ appears only in the prior. At the posterior mode, the
+derivative of $\eta^\top\Omega^{-1}\eta$ with respect to $\eta_{mCOV}$ is therefore zero, and
+$\hat\eta_{mCOV}$ is exactly the conditional mean given the other three EBEs:
+$\hat\eta_{mCOV} = \Omega_{4,123}\,\Omega_{123}^{-1}\,(\hat\eta_{CL}, \hat\eta_V, \hat\eta_{aCOV})^\top$.
+NONMEM's EBEs satisfy this as well:
+
+```{r}
+B_mcov <- compute_conditional_mvnorm(
+    joint_cov = frem_matrix,
+    target_vars = "COV2",
+    known_vars = c("CL", "VC", "COV1")
+)$coefficients
+
+eta_nm <- function(case_key) {
+    nm_ref |>
+        filter(case == case_key, model == "FREM", quantity %in% paste0("ETA", 1:4)) |>
+        pull(nonmem)
+}
+
+map_dfr(c("miss_0", "miss_1"), function(case_key) {
+    fit <- get(paste0("fit_", case_key))$FREM
+    tibble(
+        case = case_labels[case_key],
+        source = c("NONMEM", "R"),
+        `ETA4 estimated` = c(eta_nm(case_key)[4], fit$eta[4]),
+        `ETA4 implied by ETA1-3` = c(
+            drop(B_mcov %*% eta_nm(case_key)[1:3]),
+            drop(B_mcov %*% fit$eta[1:3])
+        )
+    )
+}) |>
+    kable(digits = 4, caption = "Missing-covariate EBE = conditional mean given the other EBEs")
+```
+
+In the NONMEM rows, the small mismatch comes from the 5-significant-digit rounding of the table
+values. The regression coefficients amplify it: a rounding of ±5·10⁻⁵ in ETA1 is multiplied by
+`r round(B_mcov[1, "CL"], 1)`.
+
+The TDM sample reveals a low CL. Through the prior correlation between CL and mCOV (0.7), this
+pulls the mCOV estimate further towards its true low value. FFEM has no such mechanism: it keeps
+assuming mCOV = 70, and only its unexplained $\eta_{CL}$ moves.
+
+## Prior, likelihood and posterior
+
+The panels below show the three terms along CL. In both models, $\eta_V$ is held at the model's
+EBE and the observed covariate data enter as in the model.
+
+- **The missing covariate is integrated out of the FREM prior, not held at its EBE.**
+  - This is exact: mCOV has no observation, so the likelihood does not depend on $\eta_{mCOV}$.
+  - It leaves the EBE unchanged.
+  - Holding $\eta_{mCOV}$ fixed would treat mCOV as known. The FREM prior along CL would then be
+    exactly as narrow as FFEM's, because both would be Var($\eta_{CL}$ | $\eta_V$, aCOV, mCOV).
+- **Every curve is a density with unit area on the log-CL scale,** so a broader curve has a lower
+  peak.
+
+```{r}
+#| fig-width: 8
+#| fig-height: 6
+# prior_dims: ETAs kept in the prior; FREM drops eta_mCOV (integrated out, i.e. the marginal Omega)
+slice_along_cl <- function(fit, cl_grid, prior_dims) {
+    eta_map <- unname(fit$eta)
+    omega_prior <- fit$spec$omega[prior_dims, prior_dims]
+    cl_at_eta1_zero <- fit$spec$indiv(replace(eta_map, 1, 0), fit$pat)$CL
+    map_dfr(cl_grid, function(cl) {
+        eta <- replace(eta_map, 1, log(cl / cl_at_eta1_zero))
+        tibble(
+            CL = cl,
+            prior = drop(crossprod(eta[prior_dims], solve(omega_prior, eta[prior_dims]))),
+            likelihood = neg2_log_posterior(eta, fit$spec, fit$pat, components = TRUE)[["likelihood"]]
+        )
+    }) |>
+        mutate(posterior = prior + likelihood, model = fit$spec$model) |>
+        pivot_longer(c(prior, likelihood, posterior), names_to = "term", values_to = "neg2ll") |>
+        group_by(term) |>
+        mutate(
+            density = exp(-0.5 * (neg2ll - min(neg2ll))),
+            # unit area on the log-CL scale (trapezoidal rule)
+            density = density / sum(diff(log(CL)) * (head(density, -1) + tail(density, -1)) / 2)
+        ) |>
+        ungroup()
+}
+
+cl_grid <- exp(seq(log(0.2), log(30), length.out = 800))
+slice_df <- bind_rows(
+    slice_along_cl(fit_miss_1$FREM, cl_grid, prior_dims = 1:3),
+    slice_along_cl(fit_miss_1$FFEM, cl_grid, prior_dims = 1:2)
+) |>
+    mutate(term = factor(term, levels = c("prior", "likelihood", "posterior")))
+
+# SD of log(CL) in the prior, given eta_V (and aCOV for FREM)
+cond_sd_cl <- function(omega) sqrt(drop(omega[1, 1] - omega[1, -1] %*% solve(omega[-1, -1], omega[-1, 1])))
+prior_sd_cl <- c(FREM = cond_sd_cl(frem_matrix[1:3, 1:3]), FFEM = cond_sd_cl(FFEM$conditional_cov))
+
+mode_df <- tibble(
+    model = c("FREM", "FFEM"),
+    CL = c(fit_miss_1$FREM$CL, fit_miss_1$FFEM$CL)
+)
+
+ggplot(slice_df, aes(CL, density, colour = model)) +
+    geom_line(linewidth = 0.8) +
+    geom_vline(data = mode_df, aes(xintercept = CL, colour = model), linetype = "dashed") +
+    geom_vline(xintercept = unique(pat_1tdm$TRUECL), colour = col_true, linetype = "dotted") +
+    facet_grid(term ~ ., scales = "free_y") +
+    scale_x_log10(breaks = c(0.25, 0.5, 1, 2, 4, 8, 16), labels = as.character) +
+    scale_colour_manual(values = model_cols) +
+    labs(
+        x = "Individual clearance [L/h] (log scale)",
+        y = "Density on the log-CL scale (area = 1)",
+        colour = NULL,
+        title = "Case 2 (mCOV missing, 1 TDM): prior x likelihood = posterior",
+        subtitle = "Dashed: EBE of each model; dotted: true CL"
+    ) +
+    theme_FU() +
+    theme(legend.position = "bottom")
+```
+
+The two likelihoods nearly coincide, because both models see the same TDM sample. The priors
+differ:
+
+- **FFEM:** the prior is centred on the aCOV-adjusted typical CL with mCOV assumed typical (70).
+  It is narrow: the SD of log CL is `r sprintf("%.2f", prior_sd_cl[["FFEM"]])`, i.e. unexplained
+  IIV only.
+- **FREM:** the prior is wider, with an SD of log CL of `r sprintf("%.2f", prior_sd_cl[["FREM"]])`.
+  The reason is that mCOV is unknown, so the part of the IIV in CL that mCOV would explain stays in
+  the prior.
+- **FREM's prior is also centred lower.** The aCOV of this patient lies above the median, which
+  implies a low mCOV (correlation −0.5), and mCOV is positively correlated with CL.
+
+The likelihood is the same in both models, so the broader FREM prior leaves more room for it. As
+a result, the FREM posterior lies closer to the true CL.
+
+The FREM posterior also has a dimension for the missing covariate. The contours below show this
+slice (CL against mCOV, with $\eta_V$ and $\eta_{aCOV}$ held at the EBE) before and after the TDM
+sample, an R version of the lower panel of Figure 1. The contour levels are the 50%, 90% and 99%
+quantiles of the χ² distribution with 2 degrees of freedom. These regions would contain the stated
+probability if this slice of the posterior were normal.
+
+```{r}
+#| fig-width: 7
+#| fig-height: 5.5
+posterior_grid <- function(fit, eta1_seq, eta4_seq) {
+    expand_grid(eta1 = eta1_seq, eta4 = eta4_seq) |>
+        mutate(neg2lp = map2_dbl(eta1, eta4, function(e1, e4) {
+            neg2_log_posterior(replace(fit$eta, c(1, 4), c(e1, e4)), fit$spec, fit$pat)
+        })) |>
+        mutate(delta = neg2lp - min(neg2lp), CL = CL_median * exp(eta1), mCOV = COV2_center + eta4)
+}
+
+eta1_seq <- seq(log(0.3 / CL_median), log(30 / CL_median), length.out = 160)
+eta4_seq <- seq(-120, 80, length.out = 160)
+contour_df <- bind_rows(
+    posterior_grid(fit_miss_0$FREM, eta1_seq, eta4_seq) |> mutate(tdm = "0 TDM"),
+    posterior_grid(fit_miss_1$FREM, eta1_seq, eta4_seq) |> mutate(tdm = "1 TDM")
+)
+
+ebe_points <- tibble(
+    model = c("FREM", "FREM", "FFEM", "FFEM"),
+    tdm = c("0 TDM", "1 TDM", "0 TDM", "1 TDM"),
+    CL = c(fit_miss_0$FREM$CL, fit_miss_1$FREM$CL, fit_miss_0$FFEM$CL, fit_miss_1$FFEM$CL),
+    mCOV = c(fit_miss_0$FREM$COV2, fit_miss_1$FREM$COV2, COV2_center, COV2_center)
+)
+
+ggplot(contour_df, aes(CL, mCOV)) +
+    geom_contour(aes(z = delta, linetype = tdm), breaks = qchisq(c(0.5, 0.9, 0.99), df = 2), colour = col_frem) +
+    geom_hline(yintercept = COV2_center, colour = col_ffem, linetype = "dashed") +
+    geom_point(data = ebe_points, aes(shape = tdm, fill = model), size = 3) +
+    annotate("point", x = unique(pat_1tdm$TRUECL), y = COV2_true, shape = 8, size = 3, colour = col_true) +
+    annotate("text", x = unique(pat_1tdm$TRUECL), y = COV2_true, label = "truth", hjust = -0.3, colour = col_true) +
+    scale_x_log10(breaks = c(0.3, 0.5, 1, 2, 4, 8, 16, 30)) +
+    scale_shape_manual(values = c("0 TDM" = 21, "1 TDM" = 24)) +
+    scale_fill_manual(values = model_cols) +
+    scale_linetype_manual(values = c("0 TDM" = "dashed", "1 TDM" = "solid")) +
+    guides(fill = guide_legend(override.aes = list(shape = 21))) +
+    labs(
+        x = "Individual clearance [L/h] (log scale)",
+        y = "Missing covariate (mCOV)",
+        linetype = "FREM posterior", shape = "EBE", fill = "Model",
+        title = "Case 1 vs 2: FREM posterior in the CL-mCOV plane",
+        caption = "Blue dashed line: FFEM assumes the median mCOV (70); the FFEM EBEs lie on this line"
+    ) +
+    theme_FU()
+```
+
+# Case 3: both covariates observed
+
+With a complete covariate record, FREM and FFEM are the same model in two parameterisations
+(Theory section). Conditioning FREM on both covariate observations gives exactly FFEM's prior.
+The individual CL, V and predictions must therefore be identical, with only the meaning of
+$\eta_{CL}$ and $\eta_V$ differing:
+
+$$\eta_{PK}^{FREM} = \eta_{PK}^{FFEM} + B\,(\text{cov} - \theta_{cov})$$
+
+To test this equivalence exactly, both models receive identical covariate values:
+aCOV = TRUECOV1 = 59.891 and mCOV = TRUECOV2 = 20.
+
+- **FREM:** both covariate records are observations (`MDV = 0`).
+- **FFEM:** mCOV is supplied as an additional data item `COV2`, and its covariate effect is
+  switched on.
+
+```{r}
+add_mcov <- function(pat) {
+    pat |>
+        mutate(
+            COV2 = TRUECOV2,
+            DV = case_when(
+                FREMTYPE == 1 ~ COV1, # same aCOV value for both models
+                FREMTYPE == 2 ~ TRUECOV2, # mCOV observed
+                TRUE ~ DV
+            ),
+            MDV = if_else(is.na(DV), 1L, 0L)
+        )
+}
+pat_0tdm_both <- add_mcov(pat_0tdm)
+pat_1tdm_both <- add_mcov(pat_1tdm)
+
+fit_both_0 <- list(FREM = map_estimate(frem_spec, pat_0tdm_both), FFEM = map_estimate(ffem_spec, pat_0tdm_both))
+fit_both_1 <- list(FREM = map_estimate(frem_spec, pat_1tdm_both), FFEM = map_estimate(ffem_spec, pat_1tdm_both))
+
+cmp_both <- bind_rows(
+    compare_with_nonmem(fit_both_0$FREM, "both_0"),
+    compare_with_nonmem(fit_both_0$FFEM, "both_0"),
+    compare_with_nonmem(fit_both_1$FREM, "both_1"),
+    compare_with_nonmem(fit_both_1$FFEM, "both_1")
+)
+show_comparison(cmp_both |> filter(case == "both_0"), "Case 3a (both covariates, 0 TDM): NONMEM vs R")
+show_comparison(cmp_both |> filter(case == "both_1"), "Case 3b (both covariates, 1 TDM): NONMEM vs R")
+```
+
+```{r}
+cov_shift <- drop(B_ffem %*% (c(unique(pat_1tdm$COV1), COV2_true) - c(COV1_center, COV2_center)))
+
+map_dfr(c("both_0", "both_1"), function(case_key) {
+    fit <- get(paste0("fit_", case_key))
+    nm <- nm_ref |> filter(case == case_key)
+    nm_val <- function(m, q) nm |> filter(model == m, quantity == q) |> pull(nonmem)
+    tibble(
+        case = case_labels[case_key],
+        source = c("R", "NONMEM"),
+        `CL FREM / FFEM - 1` = c(fit$FREM$CL / fit$FFEM$CL, nm_val("FREM", "CL") / nm_val("FFEM", "CL")) - 1,
+        `V FREM / FFEM - 1` = c(fit$FREM$V / fit$FFEM$V, nm_val("FREM", "V") / nm_val("FFEM", "V")) - 1,
+        `Cmin FREM / FFEM - 1` = c(
+            fit$FREM$ipred[next_cmin_row(fit$FREM$pat)] / fit$FFEM$ipred[next_cmin_row(fit$FFEM$pat)],
+            nm_val("FREM", "Cmin_next") / nm_val("FFEM", "Cmin_next")
+        ) - 1,
+        `ETA1: FREM - FFEM - B(cov - theta)` = c(fit$FREM$eta[1] - fit$FFEM$eta[1], nm_val("FREM", "ETA1") - nm_val("FFEM", "ETA1")) - cov_shift["CL"],
+        `ETA2: FREM - FFEM - B(cov - theta)` = c(fit$FREM$eta[2] - fit$FFEM$eta[2], nm_val("FREM", "ETA2") - nm_val("FFEM", "ETA2")) - cov_shift["VC"]
+    )
+}) |>
+    mutate(across(where(is.numeric), ~ formatC(.x, format = "e", digits = 1))) |>
+    kable(caption = "Case 3: FREM and FFEM are equivalent when both covariates are observed (all values should be close to 0)")
+```
+
+The remaining differences, of the order of 10⁻⁸, come from three sources: the covariate residual
+variance, which is near zero but not exactly zero, the optimiser precision, and the table
+precision. In contrast, with mCOV missing (cases 1 and 2), the CL estimates of the two models differ
+by `r sprintf("%.0f%%", 100 * abs(fit_miss_0$FREM$CL / fit_miss_0$FFEM$CL - 1))` (0 TDM) and
+`r sprintf("%.0f%%", 100 * abs(fit_miss_1$FREM$CL / fit_miss_1$FFEM$CL - 1))` (1 TDM). Any
+difference between FREM and FFEM is therefore purely a consequence of how the missing covariate is
+handled.
+
+# Individual concentration-time profiles
+
+The R predictions at the EBEs are drawn as lines. NONMEM's next-C~min~ predictions are drawn as
+points. In the upper row, the panels correspond to Figure 6A and 6B (without prediction intervals).
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6.5
+t_grid <- sort(unique(c(seq(0, 120, by = 0.1), pat_1tdm$TIME)))
+dose_time <- pat_1tdm$TIME[pat_1tdm$EVID == 1]
+dose_amount <- pat_1tdm$AMT[pat_1tdm$EVID == 1]
+
+profile_of <- function(fit) {
+    par <- fit$spec$indiv(fit$eta, fit$pat)
+    tibble(TIME = t_grid, conc = conc_1cmt_bolus(t_grid, par$CL, par$V, dose_time, dose_amount))
+}
+
+all_fits <- list(miss_0 = fit_miss_0, miss_1 = fit_miss_1, both_0 = fit_both_0, both_1 = fit_both_1)
+
+# FFEM is drawn last (dashed line, smaller point) so that both models stay visible where they coincide
+profile_df <- imap_dfr(all_fits, function(fits, case_key) {
+    imap_dfr(fits, function(fit, model) profile_of(fit) |> mutate(model = model)) |>
+        mutate(case = case_key)
+}) |>
+    mutate(model = factor(model, levels = c("FREM", "FFEM")))
+true_df <- tibble(
+    TIME = t_grid,
+    conc = conc_1cmt_bolus(t_grid, unique(pat_1tdm$TRUECL), unique(pat_1tdm$TRUEV), dose_time, dose_amount)
+)
+nm_cmin_df <- nm_ref |>
+    filter(quantity == "Cmin_next", !is.na(nonmem)) |>
+    mutate(
+        TIME = if_else(str_ends(case, "_0"), 23.999, 47.999),
+        model = factor(model, levels = c("FREM", "FFEM"))
+    ) |>
+    arrange(model)
+tdm_df <- tibble(case = c("miss_1", "both_1"), TIME = 23.999, conc = pat_1tdm$DV[pat_1tdm$FREMTYPE == 0 & pat_1tdm$MDV == 0])
+
+facet_case <- function(df) {
+    df |>
+        mutate(
+            covariates = if_else(str_starts(case, "miss"), "aCOV only (mCOV missing)", "aCOV and mCOV observed"),
+            covariates = factor(covariates, levels = c("aCOV only (mCOV missing)", "aCOV and mCOV observed")),
+            tdm = if_else(str_ends(case, "_0"), "0 TDM samples", "1 TDM sample")
+        )
+}
+true_rep <- tidyr::crossing(true_df, case = names(all_fits))
+
+ggplot(facet_case(profile_df), aes(TIME, conc)) +
+    geom_line(data = facet_case(true_rep), colour = col_true, linewidth = 0.6) +
+    geom_line(aes(colour = model, linetype = model), linewidth = 0.9) +
+    geom_point(data = facet_case(nm_cmin_df), aes(y = nonmem, fill = model, size = model), shape = 21) +
+    geom_point(data = facet_case(tdm_df), shape = 4, size = 3, stroke = 1.2, colour = col_true) +
+    facet_grid(covariates ~ tdm) +
+    scale_colour_manual(values = model_cols) +
+    scale_fill_manual(values = model_cols) +
+    scale_size_manual(values = c(FREM = 3.6, FFEM = 2.2), guide = "none") +
+    scale_linetype_manual(values = c(FREM = "solid", FFEM = "22")) +
+    scale_x_continuous(breaks = seq(0, 120, by = 24)) +
+    labs(
+        x = "Time [h]", y = "Concentration [mg/L]", colour = "R prediction", linetype = "R prediction",
+        fill = "NONMEM next Cmin",
+        caption = "Black line: true profile; cross: TDM sample; points: NONMEM IPRED at the next trough.\nLower row: FREM and FFEM coincide (dashed blue on solid orange)."
+    ) +
+    theme_FU() +
+    theme(legend.position = "bottom")
+```
+
+The Figure 6 legend reports the individual difference in absolute prediction error
+(FFEM − FREM) of the next C~min~:
+
+```{r}
+true_cmin <- function(pat) pat$TRUEIPRED[next_cmin_row(pat)]
+delta_pe <- function(cmin_frem, cmin_ffem, truth) abs(cmin_ffem - truth) - abs(cmin_frem - truth)
+nm_cmin <- function(case_key, model) nm_ref |> filter(case == case_key, model == !!model, quantity == "Cmin_next") |> pull(nonmem)
+
+tibble(
+    case = case_labels[c("miss_0", "miss_1")],
+    `Figure 6 legend` = c(0.43, 0.083),
+    NONMEM = c(
+        delta_pe(nm_cmin("miss_0", "FREM"), nm_cmin("miss_0", "FFEM"), true_cmin(pat_0tdm)),
+        delta_pe(nm_cmin("miss_1", "FREM"), nm_cmin("miss_1", "FFEM"), true_cmin(pat_1tdm))
+    ),
+    R = c(
+        delta_pe(fit_miss_0$FREM$ipred[next_cmin_row(pat_0tdm)], fit_miss_0$FFEM$ipred[next_cmin_row(pat_0tdm)], true_cmin(pat_0tdm)),
+        delta_pe(fit_miss_1$FREM$ipred[next_cmin_row(pat_1tdm)], fit_miss_1$FFEM$ipred[next_cmin_row(pat_1tdm)], true_cmin(pat_1tdm))
+    )
+) |>
+    kable(digits = 4, caption = "Difference in absolute prediction error of the next Cmin, FFEM - FREM [mg/L]")
+```
+
+# Objective function value (OFV) {#sec-ofv}
+
+NONMEM's OFV is **not** the objective minimised for the EBE. With `METHOD=1 INTER MAXEVAL=0`,
+NONMEM reports minus two times the log of the FOCE-I approximation to the patient's *marginal*
+likelihood $P(\text{obs}) = \int P(\text{obs} \mid \eta)\, P(\eta)\, d\eta$. This is a Laplace
+approximation around the EBE that uses the expected (first-order) Hessian. Without the constant
+$n \log 2\pi$ (`INCLUDE LNTWOPI: NO` in the listing):
+
+$$
+\text{OFV} =
+\underbrace{\sum_{j:\,\text{MDV}_j = 0} \left[ \log v_j + \frac{(y_j - f_j)^2}{v_j} \right]
++ \hat\eta^\top \Omega^{-1} \hat\eta}_{\text{EBE objective at } \hat\eta}
+\; + \; \log\det\Omega + \log\det\left(\Omega^{-1} + A\right),
+\qquad
+A = \sum_{j:\,\text{MDV}_j = 0} \left[ \frac{g_j g_j^\top}{v_j} + \frac{1}{2} \frac{\nabla v_j \nabla v_j^\top}{v_j^2} \right]
+$$
+
+- $g_j = \partial f_j / \partial \eta$ and $\nabla v_j = \partial v_j / \partial \eta$ are evaluated
+  at $\hat\eta$.
+- The second term of $A$ comes from `INTER`: the proportional variance
+  $v_j = \sigma^2_{prop} f_j^2$ depends on $\eta$. Without it, the OFV of the runs with TDM would
+  be off by about 0.07.
+- With $\Omega = L L^\top$ (Cholesky), the two log-determinants equal
+  $\log\det(I + L^\top A L)$.
+- In a one-patient run, the OFV is this patient's contribution (`OBJ` in the `.phi` file). In the
+  1000-patient run, it is one term of the sum.
+
+**Non-influential ETAs.** An ETA is non-influential if no observation depends on it. In FREM,
+these are $\eta_{CL}$ and $\eta_V$ without TDM, and $\eta_{mCOV}$ when mCOV is missing. Its column
+of $A$ is zero, so in the Laplace approximation it integrates out exactly. NONMEM's default
+(`NONINFETA=0`) handles such ETAs differently:
+
+- NONMEM's OFV equals the value obtained when, in the whitened space $\eta = L z$, the components
+  $z_k$ of the non-influential ETAs are dropped from the log-determinant, i.e. when $L$ is used
+  without the columns of the non-influential ETAs.
+- Because $L$ is lower-triangular, this conditions the later ETAs on the earlier non-influential
+  ones. The OFV therefore depends on the order of the ETAs in `$OMEGA`.
+- In the study's templates the PK ETAs come first. As a result, only FREM without TDM is affected,
+  because $\eta_{CL}$ and $\eta_V$ precede the covariate ETAs. A missing mCOV has no effect,
+  because $\eta_{mCOV}$ is the last ETA.
+
+To our knowledge, this rule is not documented in this form. It was established empirically with
+NONMEM 7.5.1:
+
+- With it, R reproduces NONMEM's OFV in all 8 runs (table below).
+- With `$ESTIMATION ... NONINFETA=1`, NONMEM reports the textbook value; @sec-rerun runs this
+  variant. The EBEs and the table output are unchanged.
+- NONMEM also reports the textbook value when the covariate ETAs are placed first in `$OMEGA`.
+  This was checked for cases 1 and 3a with reordered models, which are not part of @sec-rerun.
+
+The reference values are the `OBJ` values of the one-patient runs of @sec-rerun (NONMEM 7.5.1,
+default `NONINFETA=0`, as in the study's models). The simulation-study runs did not keep them.
+
+```{r}
+# NONMEM's OFV for one patient: FOCE-I (Laplace approximation with the expected Hessian) at the EBE
+#   noninfeta = 0: NONMEM default, the whitened components of non-influential ETAs are dropped
+#   noninfeta = 1: textbook FOCE-I, non-influential ETAs are integrated out
+focei_ofv <- function(fit, noninfeta = 0) {
+    d <- obs_derivatives(unname(fit$eta), fit$spec, fit$pat)
+    A <- crossprod(d$G / sqrt(d$v)) + 0.5 * crossprod(d$dV / d$v)
+    L <- t(chol(fit$spec$omega))
+    if (noninfeta == 0) L <- L[, colSums(d$G != 0) > 0, drop = FALSE]
+    if (ncol(L) == 0) {
+        return(fit$obj)
+    }
+    fit$obj + as.numeric(determinant(diag(ncol(L)) + crossprod(L, A %*% L))$modulus)
+}
+
+# NONMEM 7.5.1 one-patient runs: OBJ in the .phi file (NONINFETA=0)
+nm_ofv_ref <- tribble(
+    ~case, ~model, ~nonmem,
+    "miss_0", "FREM", 5.3807669218984975,
+    "miss_0", "FFEM", 0,
+    "miss_1", "FREM", 9.1970785752787911,
+    "miss_1", "FFEM", 6.2792038117262070,
+    "both_0", "FREM", 13.964270588587695,
+    "both_0", "FFEM", 0,
+    "both_1", "FREM", 16.121556584169831,
+    "both_1", "FFEM", 1.3661584278607382
+) |>
+    mutate(quantity = "OFV", .after = model)
+
+cmp_ofv <- imap_dfr(all_fits, function(fits, case_key) {
+    imap_dfr(fits, function(fit, model) {
+        tibble(
+            case = case_key, model = model, quantity = "OFV",
+            r = focei_ofv(fit, noninfeta = 0), textbook = focei_ofv(fit, noninfeta = 1), ebe_objective = fit$obj
+        )
+    })
+}) |>
+    left_join(nm_ofv_ref, by = c("case", "model", "quantity")) |>
+    mutate(
+        abs_diff = r - nonmem,
+        rel_diff = abs_diff / abs(nonmem),
+        pass = abs(abs_diff) <= pmax(tol_rel * abs(nonmem), tol_abs)
+    )
+
+cmp_ofv |>
+    mutate(
+        case = case_labels[case],
+        across(c(nonmem, r, textbook, ebe_objective), fmt_num),
+        abs_diff = formatC(abs_diff, format = "e", digits = 1)
+    ) |>
+    select(
+        case, model,
+        NONMEM = nonmem, `R (NONINFETA=0)` = r, `R - NONMEM` = abs_diff, pass,
+        `R textbook (NONINFETA=1)` = textbook, `EBE objective` = ebe_objective
+    ) |>
+    kable(caption = "OFV per patient: NONMEM vs R", align = "llrrrcrr")
+
+ofv_shift <- with(cmp_ofv, setNames(textbook - r, paste(case, model)))
+# variance of eta_aCOV given eta_CL and eta_V
+omega_acov_given_pk <- drop(frem_matrix[3, 3] - frem_matrix[3, 1:2] %*% solve(frem_matrix[1:2, 1:2], frem_matrix[1:2, 3]))
+```
+
+- **EBE objective vs OFV:** the EBE objective is the quantity that the EBE search minimises. The
+  OFV adds the two log-determinants. For FFEM without TDM, there are no observations and both are 0.
+- **Textbook vs NONMEM default:** the two differ only for FREM without TDM. NONMEM's value is
+  lower by `r sprintf("%.4f", ofv_shift["miss_0 FREM"])` (case 1) and
+  `r sprintf("%.4f", ofv_shift["both_0 FREM"])` (case 3a).
+  In case 1 this equals
+  $\log(\Omega_{aCOV} / \Omega_{aCOV \mid CL, V})$ = log(100 /
+  `r sprintf("%.2f", omega_acov_given_pk)`) =
+  `r sprintf("%.4f", log(frem_matrix[3, 3] / omega_acov_given_pk))`. The prior variance of
+  $\eta_{aCOV}$ given $\eta_{CL}$ and $\eta_V$ replaces its marginal variance.
+- **Effect on the study:** none. The simulation study uses EBEs and predictions only, and these
+  do not depend on `NONINFETA`.
+
+# Optional: rerun NONMEM {#sec-rerun}
+
+With `run_nonmem: true`, this section rebuilds the 8 one-patient NONMEM runs, plus 2
+`NONINFETA=1` variants (see below), e.g.
+`quarto render src/06_reproduce_EBE_in_R.qmd -P run_nonmem:true -P nm_version:nm75`.
+`nm_version` is the PsN label of the NONMEM installation (`-nm_version`, defined in `psn.conf`).
+The reference values were produced with NONMEM 7.5.1.
+
+- FREM and FFEM, each for 0 and 1 TDM, with mCOV missing and with both covariates observed.
+- The models are built from the templates in `config/NONMEM_templates/` with the same token values
+  as above, and run with the same PsN call as `src/utils_execute_NONMEM.R`.
+- The EBEs are independent between individuals and all parameters are fixed, so a one-patient run
+  gives the same EBEs as the 1000-patient run.
+
+Three changes are made to the templates:
+
+- The table format is raised to 10 significant digits (`FORMAT=s1PE16.9`).
+- For both covariates, FREM drops the `COV2` data item (the observation is on the `FREMTYPE = 2`
+  record).
+- For both covariates, FFEM reads `COV2` and switches on its covariate effect, i.e. the term that
+  is commented out in the template.
+
+PsN is also asked to copy the `.ext` and `.phi` files back (`-nm_output=ext,phi`). The `.phi`
+file holds the patient's OFV (`OBJ`). Two extra FREM runs (cases 1 and 3a) use
+`$ESTIMATION ... NONINFETA=1` to show the textbook OFV of @sec-ofv.
+
+All files are written to `artifacts/ebe_reproduction/`. No existing file is read. This requires
+NONMEM and PsN (`execute` on the PATH). The case 3 values and all OFVs in the NONMEM reference
+tables above were produced this way.
+
+The reruns of cases 1 and 2 reproduce the simulation-study values to their 5 printed digits. With
+the 10-digit table format, R and NONMEM agree within 2·10⁻⁷ (absolute and relative) for all EBE
+quantities and OFVs (with NONMEM 7.5.1 and PsN 5.7.1).
+
+```{r}
+#| eval: !expr params$run_nonmem
+rerun_dir <- here("artifacts", "ebe_reproduction")
+dir.create(file.path(rerun_dir, "NONMEM"), recursive = TRUE, showWarnings = FALSE)
+dir.create(file.path(rerun_dir, "data"), recursive = TRUE, showWarnings = FALSE)
+scaffold_rerun <- paste0(scenario_no, "_", design_no, "_ID", patient_id)
+
+# Replace a text exactly n times (fails loudly if the template changed)
+edit_exact <- function(txt, pattern, replacement, n) {
+    found <- str_count(txt, fixed(pattern))
+    if (found != n) stop("Expected ", n, " occurrence(s) of '", pattern, "', found ", found)
+    str_replace_all(txt, fixed(pattern), replacement)
+}
+
+build_rerun_model <- function(model_type, run_id, both_cov, noninfeta1 = FALSE) {
+    txt <- fill_template(model_type, scaffold_rerun, run_id)
+    txt <- edit_exact(txt, "NOAPPEND", "NOAPPEND FORMAT=s1PE16.9", 1)
+    if (noninfeta1) txt <- edit_exact(txt, "MAXEVAL=0", "MAXEVAL=0 NONINFETA=1", 1)
+    if (both_cov && model_type == "FREM") {
+        txt <- edit_exact(txt, "MDV COV1=DROP", "MDV COV1=DROP COV2=DROP", 1)
+    }
+    if (both_cov && model_type == "FEM") {
+        txt <- edit_exact(txt, "PKRES MDV COV1\n", "PKRES MDV COV1 COV2\n", 1)
+        txt <- edit_exact(txt, ")) ; * EXP(", ")) * EXP(", 2) # switch on the COV2 effect on CL and V
+    }
+    txt
+}
+
+run_psn_execute <- function(model_file, model_dir) {
+    # same call as src/utils_execute_NONMEM.R, plus the NONMEM version and the .ext/.phi files (OFV)
+    cmd <- paste0("execute -clean=5 -nm_version=", params$nm_version, " -nm_output=ext,phi ", model_file)
+    # NONMEM's nmfe script calls gfcompile.bat without a path. If NoDefaultCurrentDirectoryInExePath is set
+    # (some shells set it for security), cmd.exe takes gfcompile.bat from the NONMEM installation instead of
+    # the run directory and the build fails. The variable is therefore unset for this call only.
+    withr::with_envvar(c(NoDefaultCurrentDirectoryInExePath = NA), withr::with_dir(model_dir, {
+        if (.Platform$OS.type == "windows") shell(cmd, wait = TRUE, intern = FALSE) else system(cmd)
+    }))
+}
+
+read_rerun_table <- function(file, model) {
+    tab <- read.table(file, skip = 1, header = TRUE)
+    first <- tab[1, ]
+    out <- c(unlist(first[grep("^ETA", names(tab))]), CL = first$CL, V = first$V)
+    if (model == "FREM") out <- c(out, mCOV = tab$IPRED[tab$FREMTYPE == 2])
+    out <- c(out, Cmin_next = tab$IPRED[tab$MDV == 1 & tab$EVID == 0 & tab$FREMTYPE == 0][1])
+    tibble(quantity = names(out), nonmem_rerun = unname(out))
+}
+
+rerun_cases <- tribble(
+    ~case, ~no_conc_av, ~pat, ~both_cov,
+    "miss_0", "0", pat_0tdm, FALSE,
+    "miss_1", "1", pat_1tdm, FALSE,
+    "both_0", "0_bothcov", pat_0tdm_both, TRUE,
+    "both_1", "1_bothcov", pat_1tdm_both, TRUE
+)
+
+# Build, run and read one one-patient model (EBE quantities from the table, OFV from the .phi file)
+run_rerun <- function(case, no_conc_av, pat, both_cov, model_type, noninfeta1 = FALSE) {
+    run_id <- paste0(no_conc_av, if (noninfeta1) "_noninfeta1" else "")
+    data_file <- file.path(rerun_dir, "data", paste0("data_", scaffold_rerun, "_", run_id, ".csv"))
+    write.csv(pat, data_file, row.names = FALSE, quote = FALSE, na = ".")
+    stem <- paste0(scaffold_rerun, "_", run_id, "_", model_type)
+    nm_file <- function(ext) file.path(rerun_dir, "NONMEM", paste0(stem, ext))
+    writeLines(build_rerun_model(model_type, run_id, both_cov, noninfeta1), nm_file(".mod"))
+    for (ext in c(".tab", ".phi")) if (file.exists(nm_file(ext))) file.remove(nm_file(ext))
+    run_psn_execute(paste0(stem, ".mod"), file.path(rerun_dir, "NONMEM"))
+    if (!file.exists(nm_file(".tab")) || !file.exists(nm_file(".phi"))) stop("NONMEM run failed, see ", nm_file(".lst"))
+    bind_rows(
+        read_rerun_table(nm_file(".tab"), model_type),
+        tibble(quantity = "OFV", nonmem_rerun = read.table(nm_file(".phi"), skip = 1, header = TRUE)$OBJ)
+    ) |>
+        mutate(case = case, model = if_else(model_type == "FEM", "FFEM", "FREM"))
+}
+
+nm_rerun <- pmap_dfr(rerun_cases, function(case, no_conc_av, pat, both_cov) {
+    map_dfr(c("FREM", "FEM"), function(model_type) run_rerun(case, no_conc_av, pat, both_cov, model_type))
+})
+
+# NONINFETA=1 for the two FREM runs in which non-influential ETAs (CL, V) precede influential ones
+nm_rerun_noninfeta1 <- pmap_dfr(filter(rerun_cases, case %in% c("miss_0", "both_0")), function(case, no_conc_av, pat, both_cov) {
+    run_rerun(case, no_conc_av, pat, both_cov, "FREM", noninfeta1 = TRUE)
+})
+
+# Compare the rerun with R and with the hardcoded reference values
+rerun_cmp <- imap_dfr(all_fits, function(fits, case_key) {
+    imap_dfr(fits, function(fit, model) {
+        bind_rows(fit_quantities(fit), tibble(quantity = "OFV", r = focei_ofv(fit, noninfeta = 0))) |>
+            mutate(case = case_key, model = model)
+    })
+}) |>
+    inner_join(nm_rerun, by = c("case", "model", "quantity")) |>
+    left_join(bind_rows(nm_ref, nm_ofv_ref), by = c("case", "model", "quantity")) |>
+    mutate(
+        case = case_labels[case],
+        quantity = quantity_labels[quantity],
+        `R - rerun` = formatC(r - nonmem_rerun, format = "e", digits = 1),
+        `reference - rerun` = formatC(nonmem - nonmem_rerun, format = "e", digits = 1)
+    ) |>
+    select(case, model, quantity, `NONMEM rerun` = nonmem_rerun, R = r, `R - rerun`, reference = nonmem, `reference - rerun`)
+
+kable(rerun_cmp, digits = 8, caption = "One-patient NONMEM reruns vs R and vs the hardcoded reference values")
+
+nm_rerun_noninfeta1 |>
+    filter(quantity == "OFV") |>
+    mutate(
+        R_textbook = map2_dbl(case, model, ~ focei_ofv(all_fits[[.x]][[.y]], noninfeta = 1)),
+        nonmem_default = map2_dbl(case, model, ~ nm_rerun$nonmem_rerun[nm_rerun$case == .x & nm_rerun$model == .y & nm_rerun$quantity == "OFV"]),
+        `R - rerun` = formatC(R_textbook - nonmem_rerun, format = "e", digits = 1),
+        case = case_labels[case]
+    ) |>
+    select(case, model, `NONMEM rerun, NONINFETA=1` = nonmem_rerun, `R textbook FOCE-I` = R_textbook, `R - rerun`, `NONMEM rerun, NONINFETA=0` = nonmem_default) |>
+    kable(digits = 8, caption = "NONINFETA=1: NONMEM reports the textbook FOCE-I OFV")
+```
+
+# Summary
+
+```{r}
+summary_cmp <- bind_rows(cmp_miss_0, cmp_miss_1, cmp_both, cmp_ofv)
+
+summary_cmp |>
+    group_by(case = case_labels[case], model) |>
+    summarise(
+        quantities = n(),
+        `max |R - NONMEM| / |NONMEM|` = formatC(max(abs(rel_diff[nonmem != 0]), na.rm = TRUE), format = "e", digits = 1),
+        `all within tolerance` = all(pass),
+        .groups = "drop"
+    ) |>
+    kable(caption = paste0("R vs NONMEM per case and model, EBE quantities and OFV (tolerance: relative ", tol_rel, ", absolute ", tol_abs, " for values of 0)"))
+
+imap_dfr(all_fits, function(fits, case_key) {
+    imap_dfr(fits, function(fit, model) {
+        tibble(case = case_labels[case_key], model = model, convergence = fit$convergence, message = fit$message, iterations = fit$iterations)
+    })
+}) |>
+    kable(caption = "nlminb convergence of the R estimates (0 = converged)")
+```
+
+**Conclusions**
+
+- **NONMEM's EBE estimation can be reproduced exactly in R, for FFEM and for FREM.** With all
+  parameters fixed, NONMEM only searches for each patient's posterior mode. R finds the same
+  mode, to the 5 printed significant digits of the simulation study. Against NONMEM output with
+  10 significant digits (@sec-rerun), the agreement is within 2·10⁻⁷.
+- **NONMEM's OFV can be reproduced as well** (@sec-ofv). The OFV is the FOCE-I (Laplace)
+  approximation of the marginal likelihood at the EBE, including the `INTER` term. For FREM
+  without TDM, NONMEM's default handling of non-influential ETAs (`NONINFETA=0`) makes the OFV
+  depend on the ETA order. This has to be mimicked to match. The EBEs are not affected.
+- **The R objective mirrors NONMEM's model code.** For FREM, three things are needed: the
+  covariate records as additional normal observations with near-zero variance, missing covariate
+  records left out of the likelihood, and the 4×4 joint $\Omega$ as the prior. `INTER` has to be
+  respected, i.e. the residual variance is evaluated at IPRED.
+- **Numerically, FREM needs more care than a simple PK model.** The near-zero covariate residual
+  variance makes the problem stiff. A whitened parameterisation and an analytic gradient solve this.
+- **The reproduction makes the FREM mechanism explicit.** Without TDM, FREM's EBEs equal the
+  conditional mean given the available covariate. The missing covariate's EBE always equals its
+  conditional mean given the other EBEs. With a complete covariate record, FREM and FFEM give
+  identical individual parameters and predictions.
+
+**Caveats**
+
+- The simulation-study NONMEM tables carry only 5 significant digits.
+- The simulation-study runs did not keep the per-individual OFVs (PsN `-clean=5` without
+  `-nm_output=phi`). The OFV reference values therefore come from the one-patient runs.
+- The R version of NONMEM's default handling of non-influential ETAs (`NONINFETA=0`) is an
+  empirical reconstruction for NONMEM 7.5.1. It was verified for the ETA orders used here (PK ETAs
+  first, and covariate ETAs first), not for every possible model.
