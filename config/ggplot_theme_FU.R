@@ -58,6 +58,7 @@ label_COV2_CL_corr                <- "Correlation mCOV-CL"
 label_COV1_COV2_corr              <- "Correlation aCOV-mCOV"
 label_RUV_PK_cv                   <- "RUV [%CV]"
 label_COV2_missing_val            <- "True missing covariate value [SD from mean]"
+label_ev_column                   <- "Whole population" # x-axis label of the adjacent population-weighted column (all heatmaps)
 
 # --- Colors for improvement background regions ---
 impr_pos_fill  <- "lightgreen"   # fill for positive improvement region
@@ -86,12 +87,43 @@ fig4c_fill_low  <- "white"
 fig4c_fill_mid  <- "#9FD8EA"
 fig4c_fill_high <- fu_col$blue
 fig4c_midpoint  <- 0.5
+fig4c_na_fill   <- "#EFEFEF" # 0 SD tiles: recovery fraction not defined ("n.d.")
+fig4c_breaks    <- c(0, 0.5, 1)
+
+# Figure 4d (FREM estimated / true missing covariate [%]: 100 = true value, log scale)
+fig4d_fill_low  <- fu_col$blue   # underestimation (< 100%)
+fig4d_fill_mid  <- "white"
+fig4d_fill_high <- fu_col$orange # overestimation (> 100%)
+fig4d_midpoint  <- 100
+fig4d_breaks    <- c(50, 75, 100, 150, 200, 400, 800)
+
+# Figure 4e (FREM estimation error in SD units: (FREM - true) / SD, 0 = true value)
+fig4e_fill_low  <- fu_col$blue   # underestimation (< 0)
+fig4e_fill_mid  <- "white"
+fig4e_fill_high <- fu_col$orange # overestimation (> 0)
+fig4e_midpoint  <- 0
+# Whole-population column: absolute error (no direction), therefore a separate neutral sequential scale
+fig4e_ev_fill_low  <- "white"
+fig4e_ev_fill_mid  <- "#D9D9D9"
+fig4e_ev_fill_high <- "#969696"
 
 # Figure 5 (Prediction interval coverage)
 fig5_fill_low  <- "white"
 fig5_fill_mid  <- "#C8DBC5"
 fig5_fill_high <- fu_col$dark_green
 fig5_midpoint  <- 50
+fig5_breaks    <- c(0, 50, 100)
+
+# Reference population outline in the "Whole population" column (refpop figure versions, Figure 4b-4e)
+# Contrasting hue so it is visible on the tile colors, but a thinner line than the
+# black reference scenario rectangle (linewidth 1.1) so it stays secondary
+fig4_refpop_col       <- fu_col$blue       # cool contrast on the orange/brown Figure 4 scale
+fig4b_refpop_col      <- fig4_refpop_col   # Figure 4b uses the Figure 4 scale
+fig4c_refpop_col      <- fu_col$red        # muted warm contrast on the white-blue Figure 4c scale
+fig4d_refpop_col      <- fu_col$dark_green # neutral to the blue-white-orange Figure 4d scale
+fig4e_refpop_col      <- fu_col$dark_green # visible on the grey Figure 4e column, neutral to blue/orange
+fig5_refpop_col       <- fu_col$red        # muted contrast on the green Figure 5 scale
+refpop_linewidth      <- 0.8
 
 # Legacy aliases
 fig6_fill_low  <- fig5_fill_low
