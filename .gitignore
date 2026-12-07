@@ -1,6 +1,27 @@
-# ignore folders that are notu source code
-/artifacts
-/output
+# Ignore generated artifacts except the reference scenario files needed for Figs 6-7 and NONMEM .mod files
+/artifacts/*
+!/artifacts/varcov/
+/artifacts/varcov/*
+!/artifacts/varcov/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_varcov_bundle.rds
+!/artifacts/NONMEM/
+/artifacts/NONMEM/*
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_0_FREM.tab
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_0_FEM.tab
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_1_FREM.tab
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_1_FEM.tab
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_all_sim.mod
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_0_FREM.mod
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_0_FEM.mod
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_1_FREM.mod
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_1_FEM.mod
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_2_FREM.mod
+!/artifacts/NONMEM/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_2_FEM.mod
+
+# Ignore generated output except the master summary table needed for Figs 3-5 & S1-S8
+/output/*
+!/output/tables/
+/output/tables/*
+!/output/tables/summary_scenario_results.csv
 
 # Ignore all files and subdirectories inside true_mod_params folders
 /config/true_mod_params*/**
