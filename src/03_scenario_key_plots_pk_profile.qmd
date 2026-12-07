@@ -541,7 +541,7 @@ generate_pk_profile_plot <- function(patient_row) {
         scale_color_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
         scale_fill_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
         theme_bw() +
-        xlim(c(0, 24)) +
+        scale_x_continuous(limits = c(0, 24), breaks = seq(0, 24, by = 6)) +
         ylim(c(0, NA)) +
         facet_wrap(~type, ncol = 2) +
         geom_ribbon(
@@ -636,7 +636,10 @@ generate_pk_profile_plot <- function(patient_row) {
         ) +
         scale_color_manual(values = c("FREM" = col_frem, "FFEM" = col_fem)) +
         theme_bw() +
-        xlim(c(0, next_pred_time)) +
+        scale_x_continuous(
+            limits = c(0, next_pred_time),
+            breaks = seq(0, next_pred_time, by = 12)
+        ) +
         ylim(c(0, NA)) +
         facet_wrap(~type, ncol = 2) +
         geom_line(linewidth = 1) +

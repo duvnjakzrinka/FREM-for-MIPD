@@ -47,7 +47,11 @@ combined_results <- read.csv(here(
             pad = "0"
         ),
         # Calculate true simulated missing covariate value based on assumed distribution parameters
-        COV2_true = COV2_center + COV2_missing_val * COV2_spread
+        COV2_true = ifelse(
+            COV2_dist == "lognorm",
+            COV2_center * exp(COV2_missing_val * sqrt(log((COV2_spread / 100)^2 + 1))),
+            COV2_center + COV2_missing_val * COV2_spread
+        )
     )
 
 # Determine target base model (to prevent mix-and-match between base scenarios)
@@ -149,7 +153,7 @@ fig5_labels <- list(
     x = label_COV2_missing_val,
     fill = "% of IDs with true IPRED within the 90% prediction interval",
     title_col1 = "0 TDM samples provided",
-    title_col2 = "FEM"
+    title_col2 = "FFEM"
 )
 
 # Figure 5 (Recovery fraction of the missing covariate)
@@ -643,13 +647,13 @@ make_ev_column_panel <- function(
     return(p)
 }
 
-# Helper function to generate split-tile legend key for Figure 4 (FREM vs FEM)
+# Helper function to generate split-tile legend key for Figure 4 (FREM vs FFEM)
 make_diagonal_legend <- function() {
     legend_df <- data.frame(
         x = c(0.5, 0.5, 1.5, 0.5, 1.5, 1.5),
         y = c(0.5, 1.5, 1.5, 0.5, 0.5, 1.5),
         group = c(1, 1, 1, 2, 2, 2),
-        model = c("FREM", "FREM", "FREM", "FEM", "FEM", "FEM")
+        model = c("FREM", "FREM", "FREM", "FFEM", "FFEM", "FFEM")
     )
 
     p <- ggplot() +
@@ -665,7 +669,7 @@ make_diagonal_legend <- function() {
             linewidth = 0.8
         ) +
         scale_fill_manual(
-            values = c("FREM" = "#4A4A4A", "FEM" = "#D3D3D3"),
+            values = c("FREM" = "#4A4A4A", "FFEM" = "#D3D3D3"),
             guide = "none"
         ) +
         annotate(
@@ -681,7 +685,7 @@ make_diagonal_legend <- function() {
             "text",
             x = 1.2,
             y = 0.8,
-            label = "FEM",
+            label = "FFEM",
             color = "black",
             size = 3,
             fontface = "bold"
@@ -1111,7 +1115,7 @@ make_dual_x_heatmap_panel <- function(
 
 # Figure 3: Global results: Difference in absolute bias
 
-Impact of different model variables (rows) and their values (y-axis) on the difference in absolute bias (FFEM - FREM), grouped by the number of TDM samples provided (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent whole-population values (bias weighted by the probability of observing a covariate, assuming a normal distribution). The black rectangle in the 0 TDM panels marks the reference scenario, and the outlined tile in the adjacent whole-population column marks the reference population (same row as the reference scenario).
+Impact of different model variables (rows) and their values (y-axis) on the difference in absolute bias (FFEM - FREM), grouped by the number of TDM samples provided (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent whole-population values (probability-weighted mean of scenario medians, assuming a normal distribution of the missing covariate). The black rectangle in the 0 TDM panels marks the reference scenario, and the outlined tile in the adjacent whole-population column marks the reference population (same row as the reference scenario).
 
 ```{r fig3-data, include=FALSE}
 # Columns represent available_conc (0, 1, 2)
@@ -1641,7 +1645,7 @@ fig3_labeled_refpop
 
 # Figure 4: Global results: coverage with 5%-95% prediction interval
 
-Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in a single diagonally split panel per model scenario for different values of missing covariate and a priori predictions, paired with adjacent whole-population values (coverage weighted by the probability of observing a covariate, assuming a normal distribution). The black rectangle marks the reference scenario, and the outlined tile in the adjacent whole-population column marks the reference population (same row as the reference scenario).
+Prediction interval coverage comparing FREM (top-left) and FFEM (bottom-right) in a single diagonally split panel per model scenario for different values of missing covariate and a priori predictions, paired with adjacent whole-population values (coverage weighted by the probability of observing a covariate, assuming a normal distribution). The black rectangle marks the reference scenario, and the outlined tile in the adjacent whole-population column marks the reference population (same row as the reference scenario).
 
 ```{r fig4-data, include=FALSE}
 # A Priori data (available_conc == 0)
@@ -2740,60 +2744,3 @@ new_bias_plots_0_1_combined_5rows
 # ggsave(here("output/figures/figure_S1.svg"), figS1, device = grDevices::svg, width = 11, height = 12)
 # ggsave(here("output/figures/figure_S1.png"), figS1, width = 11, height = 12)
 ```
-
-<!--
-# [COMMENTED OUT] Former Figure 5: Global results: % of patients with FREM better
-
-Impact of different model variables (rows) and their values (y-axis) on the % of patients with FREM better, grouped by the number of TDM samples provided (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent whole-population values (bias weighted by the probability of observing a covariate, assuming a normal distribution)
-
-```{r old-fig5-data, eval=FALSE, include=FALSE}
-# Columns represent available_conc (0, 1, 2)
-old_fig5_r1_data <- combined_results |>
-    filter(task_code %in% c("00000", "01000", "10000", "11000"))
-old_fig5_r2_data <- combined_results |>
-    filter(task_code %in% c("00000", "00100", "10000", "10100"))
-old_fig5_r3_data <- combined_results |>
-    filter(
-        task_code %in% c("00000", "00010", "10000", "10010"),
-        CL_spread %in% seq(20, 100, by = 10)
-    )
-old_fig5_r4_data <- combined_results |>
-    filter(
-        task_code %in% c("00000", "00001", "10000", "10001"),
-        RUV_PK_cv %in% seq(5, 50, by = 5)
-    )
-
-old_fig5_all_vals <- c(
-    old_fig5_r1_data$prop_pos_abs_bias,
-    old_fig5_r2_data$prop_pos_abs_bias,
-    old_fig5_r3_data$prop_pos_abs_bias,
-    old_fig5_r4_data$prop_pos_abs_bias
-)
-limits_old_fig5 <- range(old_fig5_all_vals, na.rm = TRUE)
-
-exp_old_fig5_r1 <- calc_row_expected_summary(
-    old_fig5_r1_data,
-    "COV1_COV2_corr",
-    "prop_pos_abs_bias",
-    digits = 1
-)
-exp_old_fig5_r2 <- calc_row_expected_summary(
-    old_fig5_r2_data,
-    "COV2_CL_corr",
-    "prop_pos_abs_bias",
-    digits = 1
-)
-exp_old_fig5_r3 <- calc_row_expected_summary(
-    old_fig5_r3_data,
-    "CL_spread",
-    "prop_pos_abs_bias",
-    digits = 1
-)
-exp_old_fig5_r4 <- calc_row_expected_summary(
-    old_fig5_r4_data,
-    "RUV_PK_cv",
-    "prop_pos_abs_bias",
-    digits = 1
-)
-```
--->

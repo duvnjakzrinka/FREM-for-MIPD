@@ -33,7 +33,7 @@ label_improvement_abs_bias <- "Difference in absolute prediction error \n(FFEM -
 label_improvement_rel_bias <- "Difference in relative prediction error \n(FFEM - FREM) [% points]"
 label_true_value           <- "True minimum concentration [mg/L]"
 label_TRUECL               <- "True clearance [L/h]"
-label_CONDETA1             <- "True random deviation in CL [mg/L]"
+label_CONDETA1             <- "True random deviation in CL (log scale)"
 label_TRUECOV1             <- "Observed covariate 1 value"
 label_COV2_est             <- "FREM estimated missing covariate"
 label_FEM_rel_bias         <- "FEM relative bias [%]"
