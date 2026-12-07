@@ -144,58 +144,21 @@ fig3_labels <- list(
     title_col3 = "2 TDM samples provided"
 )
 
-# Figure 4 (formerly Figure 9: FREM estimated vs True missing covariate value)
-fig4_labels <- list(
+# Figure 4 (formerly Figure 6: Prediction interval coverage)
+fig5_labels <- list(
     x = label_COV2_missing_val,
-    fill = "Missing covariate value",
+    fill = "% of IDs with true IPRED within the 90% prediction interval",
     title_col1 = "0 TDM samples provided",
-    title_col2 = "1 TDM sample provided",
-    title_col3 = "2 TDM samples provided"
+    title_col2 = "FEM"
 )
 
-# Figure 4b (FREM estimated missing covariate value only, dual x-axis labels)
-fig4b_labels <- list(
-    x = "True missing covariate value\n[absolute value | SD from mean]",
-    fill = "FREM estimated missing covariate value (median)",
-    title_col1 = "0 TDM samples provided",
-    title_col2 = "1 TDM sample provided",
-    title_col3 = "2 TDM samples provided"
-)
-
-# Figure 4c (Recovery fraction of the missing covariate)
+# Figure 5 (Recovery fraction of the missing covariate)
 fig4c_labels <- list(
     x = label_COV2_missing_val,
     fill = "Median recovery fraction of the missing covariate by FREM",
     title_col1 = "0 TDM samples provided",
     title_col2 = "1 TDM sample provided",
     title_col3 = "2 TDM samples provided"
-)
-
-# Figure 4d (FREM estimated / true missing covariate value [%])
-fig4d_labels <- list(
-    x = label_COV2_missing_val,
-    fill = "FREM estimated / true missing covariate value [%] (log scale)",
-    title_col1 = "0 TDM samples provided",
-    title_col2 = "1 TDM sample provided",
-    title_col3 = "2 TDM samples provided"
-)
-
-# Figure 4e (FREM estimation error of the missing covariate in SD units)
-fig4e_labels <- list(
-    x = label_COV2_missing_val,
-    fill = "FREM estimation error (FREM - true) / SD",
-    fill_ev = paste(label_ev_column, "absolute error |FREM - true| / SD"),
-    title_col1 = "0 TDM samples provided",
-    title_col2 = "1 TDM sample provided",
-    title_col3 = "2 TDM samples provided"
-)
-
-# Figure 5 (formerly Figure 6: Prediction interval coverage)
-fig5_labels <- list(
-    x = label_COV2_missing_val,
-    fill = "% of IDs with true IPRED within the 90% prediction interval",
-    title_col1 = "0 TDM samples provided",
-    title_col2 = "FEM"
 )
 ```
 
@@ -318,7 +281,7 @@ make_heatmap_panel <- function(
     return(p)
 }
 
-# Helper function to generate diagonally split tile plot panels (e.g. for Figure 5 or Figure 4)
+# Helper function to generate diagonally split tile plot panels (e.g. for Figure 4)
 # val_FREM_col: plotted in the top-left triangle
 # val_FEM_col: plotted in the bottom-right triangle
 make_diagonal_heatmap_panel <- function(
@@ -680,7 +643,7 @@ make_ev_column_panel <- function(
     return(p)
 }
 
-# Helper function to generate split-tile legend key for Figure 5 (FREM vs FEM)
+# Helper function to generate split-tile legend key for Figure 4 (FREM vs FEM)
 make_diagonal_legend <- function() {
     legend_df <- data.frame(
         x = c(0.5, 0.5, 1.5, 0.5, 1.5, 1.5),
@@ -734,67 +697,7 @@ make_diagonal_legend <- function() {
     return(p)
 }
 
-# Helper function to generate split-tile legend key for Figure 4 (FREM vs True)
-make_cov2_diagonal_legend <- function() {
-    legend_df <- data.frame(
-        x = c(0.5, 0.5, 1.5, 0.5, 1.5, 1.5),
-        y = c(0.5, 1.5, 1.5, 0.5, 0.5, 1.5),
-        group = c(1, 1, 1, 2, 2, 2),
-        model = c("FREM", "FREM", "FREM", "True", "True", "True")
-    )
-
-    p <- ggplot() +
-        geom_polygon(
-            data = legend_df,
-            aes(x = x, y = y, group = group, fill = model),
-            color = "white",
-            linewidth = 0.9
-        ) +
-        geom_segment(
-            aes(x = 0.5, y = 0.5, xend = 1.5, yend = 1.5),
-            color = "black",
-            linewidth = 0.9
-        ) +
-        scale_fill_manual(
-            values = c("FREM" = "#4A4A4A", "True" = "#D3D3D3"),
-            guide = "none"
-        ) +
-        annotate(
-            "text",
-            x = 0.8,
-            y = 1.22,
-            label = "FREM",
-            color = "white",
-            size = 6,
-            fontface = "bold"
-        ) +
-        annotate(
-            "text",
-            x = 1.2,
-            y = 0.78,
-            label = "True",
-            color = "black",
-            size = 6,
-            fontface = "bold"
-        ) +
-        theme_void() +
-        theme(
-            plot.title = element_text(
-                size = 13,
-                face = "bold",
-                hjust = 0.5,
-                margin = margin(b = 4)
-            ),
-            legend.position = "none",
-            plot.margin = margin(t = 2, b = 6, l = 0, r = 0)
-        ) +
-        labs(title = "Tile Split Key") +
-        coord_fixed()
-
-    return(p)
-}
-
-# Helper function to generate integrated whole-population values table for Figure 5 (FREM vs FEM interval coverage)
+# Helper function to generate integrated whole-population values table for Figure 4 (FREM vs FEM interval coverage)
 calc_fig5_row_expected_summary <- function(row_data, param_var, digits = 1) {
     if (is.null(row_data) || nrow(row_data) == 0) {
         return(data.frame(
@@ -842,55 +745,7 @@ calc_fig5_row_expected_summary <- function(row_data, param_var, digits = 1) {
     return(do.call(rbind, res_list))
 }
 
-# Helper function to generate integrated whole-population values table for Figure 4
-calc_cov2_row_expected_summary <- function(row_data, param_var, digits = 1) {
-    if (is.null(row_data) || nrow(row_data) == 0) {
-        return(data.frame(
-            param_var = character(0),
-            param_val = numeric(0),
-            available_conc = numeric(0),
-            exp_val_true = numeric(0),
-            exp_val_frem = numeric(0),
-            label_true = character(0),
-            label_frem = character(0),
-            stringsAsFactors = FALSE
-        ))
-    }
-
-    param_levels <- sort(unique(as.numeric(row_data[[param_var]])))
-    conc_levels <- c(0, 1, 2)
-
-    res_list <- list()
-    idx <- 1
-
-    for (p_val in param_levels) {
-        for (c_val in conc_levels) {
-            sub_df <- row_data |>
-                filter(
-                    abs(as.numeric(.data[[param_var]]) - p_val) < 1e-6,
-                    available_conc == c_val
-                )
-            exp_val_true <- calc_expected_metric(sub_df, "COV2_true")
-            exp_val_frem <- calc_expected_metric(sub_df, "COV2_est_median")
-
-            res_list[[idx]] <- data.frame(
-                param_var = param_var,
-                param_val = p_val,
-                available_conc = c_val,
-                exp_val_true = exp_val_true,
-                exp_val_frem = exp_val_frem,
-                label_true = sprintf(paste0("%.", digits, "f"), exp_val_true),
-                label_frem = sprintf(paste0("%.", digits, "f"), exp_val_frem),
-                stringsAsFactors = FALSE
-            )
-            idx <- idx + 1
-        }
-    }
-
-    return(do.call(rbind, res_list))
-}
-
-# Helper function to generate diagonally split single-column whole-population tile panels for Figure 4 & Figure 5
+# Helper function to generate diagonally split single-column whole-population tile panels (e.g. for Figure 4)
 # column_label: x-axis label of the column (default label_ev_column, set in config/ggplot_theme_FU.R)
 make_diagonal_ev_column_panel <- function(
     data,
@@ -1084,7 +939,7 @@ add_ev_ref_highlight <- function(
         coord_cartesian(clip = "off")
 }
 
-# Helper function to generate full-tile panels with two-line x-axis labels (e.g. for Figure 4b)
+# Helper function to generate full-tile panels with two-line x-axis labels (used for Figure 5)
 # x_abs_var: absolute value shown on the first line (closest to the panel), x_var on the second line
 # (x_abs_var = NULL shows x_var only)
 # na_fill / na_label: fill colour and text for tiles without a value (e.g. "n.d." = not defined)
@@ -1256,7 +1111,7 @@ make_dual_x_heatmap_panel <- function(
 
 # Figure 3: Global results: Difference in absolute bias
 
-Impact of different model variables (rows) and their values (y-axis) on the difference in absolute bias (FFEM - FREM), grouped by the number of TDM samples provided (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent whole-population values (bias weighted by the probability of observing a covariate, assuming a normal distribution).
+Impact of different model variables (rows) and their values (y-axis) on the difference in absolute bias (FFEM - FREM), grouped by the number of TDM samples provided (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent whole-population values (bias weighted by the probability of observing a covariate, assuming a normal distribution). The black rectangle in the 0 TDM panels marks the reference scenario, and the outlined tile in the adjacent whole-population column marks the reference population (same row as the reference scenario).
 
 ```{r fig3-data, include=FALSE}
 # Columns represent available_conc (0, 1, 2)
@@ -1716,51 +1571,7 @@ p_fig3_r4_c3_ev <- make_ev_column_panel(
     fill_breaks = fig3_breaks,
     fill_label = fig3_labels$fill
 )
-
-# Assemble each row with main panels + whole-population columns
-row1_fig3 <- (p_fig3_r1_c1 +
-    p_fig3_r1_c1_ev +
-    p_fig3_r1_c2 +
-    p_fig3_r1_c2_ev +
-    p_fig3_r1_c3 +
-    p_fig3_r1_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row2_fig3 <- (p_fig3_r2_c1 +
-    p_fig3_r2_c1_ev +
-    p_fig3_r2_c2 +
-    p_fig3_r2_c2_ev +
-    p_fig3_r2_c3 +
-    p_fig3_r2_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row3_fig3 <- (p_fig3_r3_c1 +
-    p_fig3_r3_c1_ev +
-    p_fig3_r3_c2 +
-    p_fig3_r3_c2_ev +
-    p_fig3_r3_c3 +
-    p_fig3_r3_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row4_fig3 <- (p_fig3_r4_c1 +
-    p_fig3_r4_c1_ev +
-    p_fig3_r4_c2 +
-    p_fig3_r4_c2_ev +
-    p_fig3_r4_c3 +
-    p_fig3_r4_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-
-fig3_labeled <- (row1_fig3 / row2_fig3 / row3_fig3 / row4_fig3) +
-    plot_layout(guides = "collect") &
-    theme(legend.position = "bottom")
 ```
-
-```{r display-fig3-labeled, echo=FALSE, fig.width=15, fig.height=12}
-fig3_labeled
-```
-
----
-
-# Figure 3 (with reference population): Difference in absolute bias
-
-Same as Figure 3, with an additional gray rectangle in the whole-population column of the 0 TDM panels marking the reference population (same row as the reference scenario, black rectangle).
 
 ```{r fig3-refpop, include=FALSE}
 # Reuses the Figure 3 panels; only the 0 TDM whole-population columns get the gray outline
@@ -1828,2032 +1639,11 @@ fig3_labeled_refpop
 
 ---
 
-# Figure 3.1: Absolute bias comparison between FREM and FFEM
+# Figure 4: Global results: coverage with 5%-95% prediction interval
 
-Absolute bias for FREM and FFEM when mCOV value is -2 for 0, 1, and 2 TDM observations.
-
-```{r fig3-1-panels, include=FALSE}
-# Helper function to create line plots with optional standardized y-axis limits and titles
-make_bias_line_plot <- function(
-    data,
-    x_var,
-    x_label,
-    y_limits = NULL,
-    title = NULL
-) {
-    # Guard against empty dataset
-    if (nrow(data) == 0) {
-        p <- ggplot() +
-            theme_FU() +
-            labs(title = title, x = x_label, y = label_median_abs_pred_error)
-        if (!is.null(title)) {
-            p <- p +
-                theme(
-                    plot.title = element_text(
-                        size = 11,
-                        face = "bold",
-                        hjust = 0.5
-                    )
-                )
-        }
-        if (!is.null(y_limits)) {
-            p <- p + scale_y_continuous(limits = y_limits)
-        }
-        return(p)
-    }
-
-    # Pivot data to long format for easier plotting with ggplot
-    plot_data <- data |>
-        select(all_of(x_var), median_FREM_abs_bias, median_FEM_abs_bias) |>
-        pivot_longer(
-            cols = c(median_FREM_abs_bias, median_FEM_abs_bias),
-            names_to = "model",
-            values_to = "median_abs_bias"
-        ) |>
-        mutate(
-            model = ifelse(model == "median_FREM_abs_bias", "FREM", "FFEM")
-        )
-
-    # Ensure x is numeric if it isn't already
-    plot_data[[x_var]] <- as.numeric(as.character(plot_data[[x_var]]))
-
-    breaks_val <- sort(unique(plot_data[[x_var]]))
-    breaks_val <- breaks_val[!is.na(breaks_val)]
-
-    p <- ggplot(
-        plot_data,
-        aes(
-            x = .data[[x_var]],
-            y = median_abs_bias,
-            color = model,
-            group = model
-        )
-    ) +
-        geom_point() +
-        geom_line() +
-        scale_color_manual(values = c("FREM" = col_FREM, "FFEM" = col_FFEM)) +
-        scale_x_continuous(breaks = breaks_val) +
-        theme_FU() +
-        labs(
-            title = title,
-            x = x_label,
-            y = label_median_abs_pred_error,
-            color = "Model"
-        )
-
-    if (!is.null(title)) {
-        p <- p +
-            theme(
-                plot.title = element_text(size = 11, face = "bold", hjust = 0.5)
-            )
-    }
-
-    # Enforce common y-axis limits within the composite figure
-    if (!is.null(y_limits)) {
-        p <- p + scale_y_continuous(limits = y_limits)
-    }
-
-    return(p)
-}
-
-# Generate 2x2 line plot grid for a single concentration
-make_new_bias_plots <- function(conc) {
-    base_data <- combined_results |>
-        filter(COV2_missing_val == -2, available_conc == conc)
-
-    r1_data <- base_data |>
-        filter(task_code %in% c("00000", "01000", "10000", "11000"))
-    r2_data <- base_data |>
-        filter(task_code %in% c("00000", "00100", "10000", "10100"))
-    r3_data <- base_data |>
-        filter(
-            task_code %in% c("00000", "00010", "10000", "10010"),
-            CL_spread %in% seq(20, 100, by = 10)
-        )
-    r4_data <- base_data |>
-        filter(
-            task_code %in% c("00000", "00001", "10000", "10001"),
-            RUV_PK_cv %in% seq(5, 50, by = 5)
-        )
-
-    # Determine common y-axis limits across all 4 panels within this concentration composite figure
-    all_y_vals <- c(
-        r1_data$median_FREM_abs_bias,
-        r1_data$median_FEM_abs_bias,
-        r2_data$median_FREM_abs_bias,
-        r2_data$median_FEM_abs_bias,
-        r3_data$median_FREM_abs_bias,
-        r3_data$median_FEM_abs_bias,
-        r4_data$median_FREM_abs_bias,
-        r4_data$median_FEM_abs_bias
-    )
-    finite_y_vals <- all_y_vals[!is.na(all_y_vals) & is.finite(all_y_vals)]
-    common_y_limits <- if (length(finite_y_vals) > 0) {
-        range(finite_y_vals)
-    } else {
-        NULL
-    }
-
-    # Generate line plots sharing the common y-axis limits
-    p_r1 <- make_bias_line_plot(
-        r1_data,
-        "COV1_COV2_corr",
-        label_COV1_COV2_corr,
-        y_limits = common_y_limits
-    )
-    p_r2 <- make_bias_line_plot(
-        r2_data,
-        "COV2_CL_corr",
-        label_COV2_CL_corr,
-        y_limits = common_y_limits
-    )
-    p_r3 <- make_bias_line_plot(
-        r3_data,
-        "CL_spread",
-        label_CL_spread,
-        y_limits = common_y_limits
-    )
-    p_r4 <- make_bias_line_plot(
-        r4_data,
-        "RUV_PK_cv",
-        label_RUV_PK_cv,
-        y_limits = common_y_limits
-    )
-
-    (p_r1 | p_r2) /
-        (p_r3 | p_r4) +
-        plot_layout(guides = "collect") &
-        theme(legend.position = "bottom")
-}
-
-# --- Merged 4x2 plot: 4 variables (rows) x 0 & 1 TDM (columns) with shared y-axis limits ---
-make_merged_bias_plot_0_1 <- function() {
-    # Filter data for COV2_missing_val == -2 for conc 0 and conc 1
-    data_c0 <- combined_results |>
-        filter(COV2_missing_val == -2, available_conc == 0)
-    data_c1 <- combined_results |>
-        filter(COV2_missing_val == -2, available_conc == 1)
-
-    # 0 TDM data by variable
-    r1_c0 <- data_c0 |>
-        filter(task_code %in% c("00000", "01000", "10000", "11000"))
-    r2_c0 <- data_c0 |>
-        filter(task_code %in% c("00000", "00100", "10000", "10100"))
-    r3_c0 <- data_c0 |>
-        filter(
-            task_code %in% c("00000", "00010", "10000", "10010"),
-            CL_spread %in% seq(20, 100, by = 10)
-        )
-    r4_c0 <- data_c0 |>
-        filter(
-            task_code %in% c("00000", "00001", "10000", "10001"),
-            RUV_PK_cv %in% seq(5, 50, by = 5)
-        )
-
-    # 1 TDM data by variable
-    r1_c1 <- data_c1 |>
-        filter(task_code %in% c("00000", "01000", "10000", "11000"))
-    r2_c1 <- data_c1 |>
-        filter(task_code %in% c("00000", "00100", "10000", "10100"))
-    r3_c1 <- data_c1 |>
-        filter(
-            task_code %in% c("00000", "00010", "10000", "10010"),
-            CL_spread %in% seq(20, 100, by = 10)
-        )
-    r4_c1 <- data_c1 |>
-        filter(
-            task_code %in% c("00000", "00001", "10000", "10001"),
-            RUV_PK_cv %in% seq(5, 50, by = 5)
-        )
-
-    # Pool y-values across all 8 panels to compute common y-axis limits
-    all_y_01 <- c(
-        r1_c0$median_FREM_abs_bias,
-        r1_c0$median_FEM_abs_bias,
-        r2_c0$median_FREM_abs_bias,
-        r2_c0$median_FEM_abs_bias,
-        r3_c0$median_FREM_abs_bias,
-        r3_c0$median_FEM_abs_bias,
-        r4_c0$median_FREM_abs_bias,
-        r4_c0$median_FEM_abs_bias,
-        r1_c1$median_FREM_abs_bias,
-        r1_c1$median_FEM_abs_bias,
-        r2_c1$median_FREM_abs_bias,
-        r2_c1$median_FEM_abs_bias,
-        r3_c1$median_FREM_abs_bias,
-        r3_c1$median_FEM_abs_bias,
-        r4_c1$median_FREM_abs_bias,
-        r4_c1$median_FEM_abs_bias
-    )
-    finite_y_01 <- all_y_01[!is.na(all_y_01) & is.finite(all_y_01)]
-    common_y_limits_01 <- if (length(finite_y_01) > 0) {
-        range(finite_y_01)
-    } else {
-        NULL
-    }
-
-    # Create the 8 individual line plots sharing the common y-axis limits
-    # Row 1: COV1_COV2_corr (with column header titles)
-    p_r1_c0 <- make_bias_line_plot(
-        r1_c0,
-        "COV1_COV2_corr",
-        label_COV1_COV2_corr,
-        y_limits = common_y_limits_01,
-        title = "0 TDM samples provided"
-    )
-    p_r1_c1 <- make_bias_line_plot(
-        r1_c1,
-        "COV1_COV2_corr",
-        label_COV1_COV2_corr,
-        y_limits = common_y_limits_01,
-        title = "1 TDM sample provided"
-    )
-
-    # Row 2: COV2_CL_corr
-    p_r2_c0 <- make_bias_line_plot(
-        r2_c0,
-        "COV2_CL_corr",
-        label_COV2_CL_corr,
-        y_limits = common_y_limits_01
-    )
-    p_r2_c1 <- make_bias_line_plot(
-        r2_c1,
-        "COV2_CL_corr",
-        label_COV2_CL_corr,
-        y_limits = common_y_limits_01
-    )
-
-    # Row 3: CL_spread
-    p_r3_c0 <- make_bias_line_plot(
-        r3_c0,
-        "CL_spread",
-        label_CL_spread,
-        y_limits = common_y_limits_01
-    )
-    p_r3_c1 <- make_bias_line_plot(
-        r3_c1,
-        "CL_spread",
-        label_CL_spread,
-        y_limits = common_y_limits_01
-    )
-
-    # Row 4: RUV_PK_cv
-    p_r4_c0 <- make_bias_line_plot(
-        r4_c0,
-        "RUV_PK_cv",
-        label_RUV_PK_cv,
-        y_limits = common_y_limits_01
-    )
-    p_r4_c1 <- make_bias_line_plot(
-        r4_c1,
-        "RUV_PK_cv",
-        label_RUV_PK_cv,
-        y_limits = common_y_limits_01
-    )
-
-    # Combine into 4 rows x 2 columns layout using patchwork
-    (p_r1_c0 | p_r1_c1) /
-        (p_r2_c0 | p_r2_c1) /
-        (p_r3_c0 | p_r3_c1) /
-        (p_r4_c0 | p_r4_c1) +
-        plot_layout(guides = "collect") &
-        theme(legend.position = "bottom")
-}
-
-# --- Merged 5x2 plot: 5 variables (rows, with varying COV2 row first) x 0 & 1 TDM (columns) with shared y-axis limits ---
-make_merged_bias_plot_0_1_with_cov2 <- function() {
-    # Row 0: Varying COV2_missing_val with all other parameters at reference value (tasks 00000 and 10000)
-    r0_c0 <- combined_results |>
-        filter(available_conc == 0, task_code %in% c("00000", "10000")) |>
-        arrange(as.numeric(COV2_missing_val))
-    r0_c1 <- combined_results |>
-        filter(available_conc == 1, task_code %in% c("00000", "10000")) |>
-        arrange(as.numeric(COV2_missing_val))
-
-    # Rows 1-4: Filter data for COV2_missing_val == -2 for conc 0 and conc 1
-    data_c0 <- combined_results |>
-        filter(COV2_missing_val == -2, available_conc == 0)
-    data_c1 <- combined_results |>
-        filter(COV2_missing_val == -2, available_conc == 1)
-
-    # 0 TDM data by variable
-    r1_c0 <- data_c0 |>
-        filter(task_code %in% c("00000", "01000", "10000", "11000"))
-    r2_c0 <- data_c0 |>
-        filter(task_code %in% c("00000", "00100", "10000", "10100"))
-    r3_c0 <- data_c0 |>
-        filter(
-            task_code %in% c("00000", "00010", "10000", "10010"),
-            CL_spread %in% seq(20, 100, by = 10)
-        )
-    r4_c0 <- data_c0 |>
-        filter(
-            task_code %in% c("00000", "00001", "10000", "10001"),
-            RUV_PK_cv %in% seq(5, 50, by = 5)
-        )
-
-    # 1 TDM data by variable
-    r1_c1 <- data_c1 |>
-        filter(task_code %in% c("00000", "01000", "10000", "11000"))
-    r2_c1 <- data_c1 |>
-        filter(task_code %in% c("00000", "00100", "10000", "10100"))
-    r3_c1 <- data_c1 |>
-        filter(
-            task_code %in% c("00000", "00010", "10000", "10010"),
-            CL_spread %in% seq(20, 100, by = 10)
-        )
-    r4_c1 <- data_c1 |>
-        filter(
-            task_code %in% c("00000", "00001", "10000", "10001"),
-            RUV_PK_cv %in% seq(5, 50, by = 5)
-        )
-
-    # Pool y-values across all 10 panels to compute common y-axis limits
-    all_y_01 <- c(
-        r0_c0$median_FREM_abs_bias,
-        r0_c0$median_FEM_abs_bias,
-        r1_c0$median_FREM_abs_bias,
-        r1_c0$median_FEM_abs_bias,
-        r2_c0$median_FREM_abs_bias,
-        r2_c0$median_FEM_abs_bias,
-        r3_c0$median_FREM_abs_bias,
-        r3_c0$median_FEM_abs_bias,
-        r4_c0$median_FREM_abs_bias,
-        r4_c0$median_FEM_abs_bias,
-        r0_c1$median_FREM_abs_bias,
-        r0_c1$median_FEM_abs_bias,
-        r1_c1$median_FREM_abs_bias,
-        r1_c1$median_FEM_abs_bias,
-        r2_c1$median_FREM_abs_bias,
-        r2_c1$median_FEM_abs_bias,
-        r3_c1$median_FREM_abs_bias,
-        r3_c1$median_FEM_abs_bias,
-        r4_c1$median_FREM_abs_bias,
-        r4_c1$median_FEM_abs_bias
-    )
-    finite_y_01 <- all_y_01[!is.na(all_y_01) & is.finite(all_y_01)]
-    common_y_limits_01 <- if (length(finite_y_01) > 0) {
-        range(finite_y_01)
-    } else {
-        NULL
-    }
-
-    # Create the 10 individual line plots sharing the common y-axis limits
-    # Row 0: COV2_missing_val (with column header titles)
-    p_r0_c0 <- make_bias_line_plot(
-        r0_c0,
-        "COV2_missing_val",
-        label_COV2_missing_val,
-        y_limits = common_y_limits_01,
-        title = "0 TDM samples provided"
-    )
-    p_r0_c1 <- make_bias_line_plot(
-        r0_c1,
-        "COV2_missing_val",
-        label_COV2_missing_val,
-        y_limits = common_y_limits_01,
-        title = "1 TDM sample provided"
-    )
-
-    # Row 1: COV1_COV2_corr
-    p_r1_c0 <- make_bias_line_plot(
-        r1_c0,
-        "COV1_COV2_corr",
-        label_COV1_COV2_corr,
-        y_limits = common_y_limits_01
-    )
-    p_r1_c1 <- make_bias_line_plot(
-        r1_c1,
-        "COV1_COV2_corr",
-        label_COV1_COV2_corr,
-        y_limits = common_y_limits_01
-    )
-
-    # Row 2: COV2_CL_corr
-    p_r2_c0 <- make_bias_line_plot(
-        r2_c0,
-        "COV2_CL_corr",
-        label_COV2_CL_corr,
-        y_limits = common_y_limits_01
-    )
-    p_r2_c1 <- make_bias_line_plot(
-        r2_c1,
-        "COV2_CL_corr",
-        label_COV2_CL_corr,
-        y_limits = common_y_limits_01
-    )
-
-    # Row 3: CL_spread
-    p_r3_c0 <- make_bias_line_plot(
-        r3_c0,
-        "CL_spread",
-        label_CL_spread,
-        y_limits = common_y_limits_01
-    )
-    p_r3_c1 <- make_bias_line_plot(
-        r3_c1,
-        "CL_spread",
-        label_CL_spread,
-        y_limits = common_y_limits_01
-    )
-
-    # Row 4: RUV_PK_cv
-    p_r4_c0 <- make_bias_line_plot(
-        r4_c0,
-        "RUV_PK_cv",
-        label_RUV_PK_cv,
-        y_limits = common_y_limits_01
-    )
-    p_r4_c1 <- make_bias_line_plot(
-        r4_c1,
-        "RUV_PK_cv",
-        label_RUV_PK_cv,
-        y_limits = common_y_limits_01
-    )
-
-    # Combine into 5 rows x 2 columns layout using patchwork
-    (p_r0_c0 | p_r0_c1) /
-        (p_r1_c0 | p_r1_c1) /
-        (p_r2_c0 | p_r2_c1) /
-        (p_r3_c0 | p_r3_c1) /
-        (p_r4_c0 | p_r4_c1) +
-        plot_layout(guides = "collect") &
-        theme(legend.position = "bottom")
-}
-
-new_bias_plots_0 <- make_new_bias_plots(0)
-new_bias_plots_1 <- make_new_bias_plots(1)
-new_bias_plots_2 <- make_new_bias_plots(2)
-new_bias_plots_0_1_combined <- make_merged_bias_plot_0_1()
-new_bias_plots_0_1_combined_5rows <- make_merged_bias_plot_0_1_with_cov2()
-```
-
-### 0 vs 1 TDM Samples (Merged 5 Rows × 2 Columns)
-
-Comparison of FREM and FFEM absolute bias across 5 variables (rows: varying mCOV value [code 10000], correlation aCOV-mCOV, correlation mCOV-CL, total IIV in CL, and RUV) for 0 TDM (left column) and 1 TDM (right column) on an identical y-axis scale.
-
-```{r display-new-bias-plots-0-1-combined-5rows, echo=FALSE, fig.width=11, fig.height=17.5}
-new_bias_plots_0_1_combined_5rows
-```
-
-### 0 vs 1 TDM Samples (Merged 4 Rows × 2 Columns)
-
-Comparison of FREM and FFEM absolute bias across all 4 variables (rows) for 0 TDM (left column) and 1 TDM (right column) on an identical y-axis scale.
-
-```{r display-new-bias-plots-0-1-combined, echo=FALSE, fig.width=11, fig.height=14}
-new_bias_plots_0_1_combined
-```
-
-### 0 TDM Samples
-
-```{r display-new-bias-plots-0, echo=FALSE, fig.width=10, fig.height=8}
-new_bias_plots_0
-```
-
-### 1 TDM Sample
-
-```{r display-new-bias-plots-1, echo=FALSE, fig.width=10, fig.height=8}
-new_bias_plots_1
-```
-
-### 2 TDM Samples
-
-```{r display-new-bias-plots-2, echo=FALSE, fig.width=10, fig.height=8}
-new_bias_plots_2
-```
-
----
-
-# Figure 4: Global results: FREM estimated vs True missing covariate value
-
-Comparison between the FREM estimated median value (top-left triangle) and the true simulated missing covariate value (bottom-right triangle) across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples provided (0, 1, or 2) for different missing covariate values (x-axis), paired with adjacent whole-population values (weighted by the probability of observing a covariate, assuming a normal distribution).
+Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in a single diagonally split panel per model scenario for different values of missing covariate and a priori predictions, paired with adjacent whole-population values (coverage weighted by the probability of observing a covariate, assuming a normal distribution). The black rectangle marks the reference scenario, and the outlined tile in the adjacent whole-population column marks the reference population (same row as the reference scenario).
 
 ```{r fig4-data, include=FALSE}
-# Columns represent available_conc (0, 1, 2)
-fig4_r1_data <- combined_results |>
-    filter(task_code %in% c("00000", "01000", "10000", "11000"))
-fig4_r2_data <- combined_results |>
-    filter(task_code %in% c("00000", "00100", "10000", "10100"))
-fig4_r3_data <- combined_results |>
-    filter(
-        task_code %in% c("00000", "00010", "10000", "10010"),
-        CL_spread %in% seq(20, 100, by = 10)
-    )
-fig4_r4_data <- combined_results |>
-    filter(
-        task_code %in% c("00000", "00001", "10000", "10001"),
-        RUV_PK_cv %in% seq(5, 50, by = 5)
-    )
-
-# Determine common scale limits across true and FREM estimated values
-fig4_all_vals <- c(
-    fig4_r1_data$COV2_true,
-    fig4_r1_data$COV2_est_median,
-    fig4_r2_data$COV2_true,
-    fig4_r2_data$COV2_est_median,
-    fig4_r3_data$COV2_true,
-    fig4_r3_data$COV2_est_median,
-    fig4_r4_data$COV2_true,
-    fig4_r4_data$COV2_est_median
-)
-fig4_finite_vals <- fig4_all_vals[
-    !is.na(fig4_all_vals) & is.finite(fig4_all_vals)
-]
-limits_fig4 <- if (length(fig4_finite_vals) > 0) {
-    range(fig4_finite_vals)
-} else {
-    c(0, 100)
-}
-if (limits_fig4[1] == limits_fig4[2]) {
-    limits_fig4 <- c(limits_fig4[1] - 1, limits_fig4[2] + 1)
-}
-
-# Calculate whole-population values for True vs FREM in Figure 4
-exp_fig4_r1 <- calc_cov2_row_expected_summary(
-    fig4_r1_data,
-    "COV1_COV2_corr",
-    digits = 1
-)
-exp_fig4_r2 <- calc_cov2_row_expected_summary(
-    fig4_r2_data,
-    "COV2_CL_corr",
-    digits = 1
-)
-exp_fig4_r3 <- calc_cov2_row_expected_summary(
-    fig4_r3_data,
-    "CL_spread",
-    digits = 1
-)
-exp_fig4_r4 <- calc_cov2_row_expected_summary(
-    fig4_r4_data,
-    "RUV_PK_cv",
-    digits = 1
-)
-```
-
-```{r fig4-panels, include=FALSE}
-# --- Row 1: COV1_COV2_corr ---
-p_fig4_r1_c1 <- make_diagonal_heatmap_panel(
-    data = fig4_r1_data |> filter(available_conc == 0),
-    x_var = "COV2_missing_val",
-    y_var = "COV1_COV2_corr",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_COV1_COV2_corr,
-    fill_label = fig4_labels$fill,
-    title = fig4_labels$title_col1,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2,
-    highlight_x = ref_highlight_x,
-    highlight_y = ref_highlight_y_r1
-)
-p_fig4_r1_c1_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r1 |> filter(available_conc == 0),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-p_fig4_r1_c2 <- make_diagonal_heatmap_panel(
-    data = fig4_r1_data |> filter(available_conc == 1),
-    x_var = "COV2_missing_val",
-    y_var = "COV1_COV2_corr",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_COV1_COV2_corr,
-    fill_label = fig4_labels$fill,
-    title = fig4_labels$title_col2,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2
-)
-p_fig4_r1_c2_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r1 |> filter(available_conc == 1),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-p_fig4_r1_c3 <- make_diagonal_heatmap_panel(
-    data = fig4_r1_data |> filter(available_conc == 2),
-    x_var = "COV2_missing_val",
-    y_var = "COV1_COV2_corr",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_COV1_COV2_corr,
-    fill_label = fig4_labels$fill,
-    title = fig4_labels$title_col3,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2
-)
-p_fig4_r1_c3_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r1 |> filter(available_conc == 2),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-# --- Row 2: COV2_CL_corr ---
-p_fig4_r2_c1 <- make_diagonal_heatmap_panel(
-    data = fig4_r2_data |> filter(available_conc == 0),
-    x_var = "COV2_missing_val",
-    y_var = "COV2_CL_corr",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_COV2_CL_corr,
-    fill_label = fig4_labels$fill,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2,
-    highlight_x = ref_highlight_x,
-    highlight_y = ref_highlight_y_r2
-)
-p_fig4_r2_c1_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r2 |> filter(available_conc == 0),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-p_fig4_r2_c2 <- make_diagonal_heatmap_panel(
-    data = fig4_r2_data |> filter(available_conc == 1),
-    x_var = "COV2_missing_val",
-    y_var = "COV2_CL_corr",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_COV2_CL_corr,
-    fill_label = fig4_labels$fill,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2
-)
-p_fig4_r2_c2_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r2 |> filter(available_conc == 1),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-p_fig4_r2_c3 <- make_diagonal_heatmap_panel(
-    data = fig4_r2_data |> filter(available_conc == 2),
-    x_var = "COV2_missing_val",
-    y_var = "COV2_CL_corr",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_COV2_CL_corr,
-    fill_label = fig4_labels$fill,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2
-)
-p_fig4_r2_c3_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r2 |> filter(available_conc == 2),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-# --- Row 3: CL_spread ---
-p_fig4_r3_c1 <- make_diagonal_heatmap_panel(
-    data = fig4_r3_data |> filter(available_conc == 0),
-    x_var = "COV2_missing_val",
-    y_var = "CL_spread",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_CL_spread,
-    fill_label = fig4_labels$fill,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2,
-    highlight_x = ref_highlight_x,
-    highlight_y = ref_highlight_y_r3
-)
-p_fig4_r3_c1_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r3 |> filter(available_conc == 0),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-p_fig4_r3_c2 <- make_diagonal_heatmap_panel(
-    data = fig4_r3_data |> filter(available_conc == 1),
-    x_var = "COV2_missing_val",
-    y_var = "CL_spread",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_CL_spread,
-    fill_label = fig4_labels$fill,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2
-)
-p_fig4_r3_c2_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r3 |> filter(available_conc == 1),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-p_fig4_r3_c3 <- make_diagonal_heatmap_panel(
-    data = fig4_r3_data |> filter(available_conc == 2),
-    x_var = "COV2_missing_val",
-    y_var = "CL_spread",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_CL_spread,
-    fill_label = fig4_labels$fill,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2
-)
-p_fig4_r3_c3_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r3 |> filter(available_conc == 2),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-# --- Row 4: RUV_PK_cv ---
-p_fig4_r4_c1 <- make_diagonal_heatmap_panel(
-    data = fig4_r4_data |> filter(available_conc == 0),
-    x_var = "COV2_missing_val",
-    y_var = "RUV_PK_cv",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_RUV_PK_cv,
-    fill_label = fig4_labels$fill,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2,
-    highlight_x = ref_highlight_x,
-    highlight_y = ref_highlight_y_r4
-)
-p_fig4_r4_c1_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r4 |> filter(available_conc == 0),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-p_fig4_r4_c2 <- make_diagonal_heatmap_panel(
-    data = fig4_r4_data |> filter(available_conc == 1),
-    x_var = "COV2_missing_val",
-    y_var = "RUV_PK_cv",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_RUV_PK_cv,
-    fill_label = fig4_labels$fill,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2
-)
-p_fig4_r4_c2_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r4 |> filter(available_conc == 1),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-p_fig4_r4_c3 <- make_diagonal_heatmap_panel(
-    data = fig4_r4_data |> filter(available_conc == 2),
-    x_var = "COV2_missing_val",
-    y_var = "RUV_PK_cv",
-    val_FREM_col = "COV2_est_median",
-    val_FEM_col = "COV2_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    x_label = fig4_labels$x,
-    y_label = label_RUV_PK_cv,
-    fill_label = fig4_labels$fill,
-    show_numbers = TRUE,
-    digits = 1,
-    text_size = 2.2
-)
-p_fig4_r4_c3_ev <- make_diagonal_ev_column_panel(
-    data = exp_fig4_r4 |> filter(available_conc == 2),
-    y_var = "param_val",
-    val_true_col = "exp_val_frem",
-    val_frem_col = "exp_val_true",
-    label_true_col = "label_frem",
-    label_frem_col = "label_true",
-    limits = limits_fig4,
-    fill_low = fig4_fill_low,
-    fill_mid = fig4_fill_mid,
-    fill_high = fig4_fill_high,
-    midpoint = fig4_midpoint,
-    fill_label = fig4_labels$fill
-)
-
-# Assemble rows with 6 panels per row (heatmap + EV for 3 conc levels)
-row1_fig4 <- (p_fig4_r1_c1 +
-    p_fig4_r1_c1_ev +
-    p_fig4_r1_c2 +
-    p_fig4_r1_c2_ev +
-    p_fig4_r1_c3 +
-    p_fig4_r1_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row2_fig4 <- (p_fig4_r2_c1 +
-    p_fig4_r2_c1_ev +
-    p_fig4_r2_c2 +
-    p_fig4_r2_c2_ev +
-    p_fig4_r2_c3 +
-    p_fig4_r2_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row3_fig4 <- (p_fig4_r3_c1 +
-    p_fig4_r3_c1_ev +
-    p_fig4_r3_c2 +
-    p_fig4_r3_c2_ev +
-    p_fig4_r3_c3 +
-    p_fig4_r3_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row4_fig4 <- (p_fig4_r4_c1 +
-    p_fig4_r4_c1_ev +
-    p_fig4_r4_c2 +
-    p_fig4_r4_c2_ev +
-    p_fig4_r4_c3 +
-    p_fig4_r4_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-
-# Generate diagonal tile split legend
-p_cov2_diag_legend <- make_cov2_diagonal_legend()
-
-# Combine all 4 rows plus bottom colorbar and split key positioned directly below it
-fig4_labeled <- (row1_fig4 /
-    row2_fig4 /
-    row3_fig4 /
-    row4_fig4 /
-    guide_area() /
-    p_cov2_diag_legend) +
-    plot_layout(heights = c(1, 1, 1, 1, 0.25, 0.7), guides = "collect") &
-    theme(
-        legend.position = "bottom",
-        legend.title = element_text(size = 11, face = "bold"),
-        legend.text = element_text(size = 10)
-    )
-```
-
-```{r display-fig4-labeled, echo=FALSE, fig.width=16, fig.height=15.5}
-fig4_labeled
-```
-
----
-
-# Figure 4 (with reference population): FREM estimated vs True missing covariate value
-
-Same as Figure 4, with an additional gray rectangle in the whole-population column of the 0 TDM panels marking the reference population (same row as the reference scenario, black rectangle).
-
-```{r fig4-refpop, include=FALSE}
-# Reuses the Figure 4 panels; only the 0 TDM whole-population columns get the gray outline
-p_fig4_r1_c1_ev_ref <- add_ev_ref_highlight(
-    p_fig4_r1_c1_ev,
-    exp_fig4_r1 |> filter(available_conc == 0),
-    ref_highlight_y_r1,
-    highlight_color = fig4_refpop_col,
-    highlight_linewidth = refpop_linewidth
-)
-p_fig4_r2_c1_ev_ref <- add_ev_ref_highlight(
-    p_fig4_r2_c1_ev,
-    exp_fig4_r2 |> filter(available_conc == 0),
-    ref_highlight_y_r2,
-    highlight_color = fig4_refpop_col,
-    highlight_linewidth = refpop_linewidth
-)
-p_fig4_r3_c1_ev_ref <- add_ev_ref_highlight(
-    p_fig4_r3_c1_ev,
-    exp_fig4_r3 |> filter(available_conc == 0),
-    ref_highlight_y_r3,
-    highlight_color = fig4_refpop_col,
-    highlight_linewidth = refpop_linewidth
-)
-p_fig4_r4_c1_ev_ref <- add_ev_ref_highlight(
-    p_fig4_r4_c1_ev,
-    exp_fig4_r4 |> filter(available_conc == 0),
-    ref_highlight_y_r4,
-    highlight_color = fig4_refpop_col,
-    highlight_linewidth = refpop_linewidth
-)
-
-row1_fig4_ref <- (p_fig4_r1_c1 +
-    p_fig4_r1_c1_ev_ref +
-    p_fig4_r1_c2 +
-    p_fig4_r1_c2_ev +
-    p_fig4_r1_c3 +
-    p_fig4_r1_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row2_fig4_ref <- (p_fig4_r2_c1 +
-    p_fig4_r2_c1_ev_ref +
-    p_fig4_r2_c2 +
-    p_fig4_r2_c2_ev +
-    p_fig4_r2_c3 +
-    p_fig4_r2_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row3_fig4_ref <- (p_fig4_r3_c1 +
-    p_fig4_r3_c1_ev_ref +
-    p_fig4_r3_c2 +
-    p_fig4_r3_c2_ev +
-    p_fig4_r3_c3 +
-    p_fig4_r3_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-row4_fig4_ref <- (p_fig4_r4_c1 +
-    p_fig4_r4_c1_ev_ref +
-    p_fig4_r4_c2 +
-    p_fig4_r4_c2_ev +
-    p_fig4_r4_c3 +
-    p_fig4_r4_c3_ev) +
-    plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-
-fig4_labeled_refpop <- (row1_fig4_ref /
-    row2_fig4_ref /
-    row3_fig4_ref /
-    row4_fig4_ref /
-    guide_area() /
-    p_cov2_diag_legend) +
-    plot_layout(heights = c(1, 1, 1, 1, 0.25, 0.7), guides = "collect") &
-    theme(
-        legend.position = "bottom",
-        legend.title = element_text(size = 11, face = "bold"),
-        legend.text = element_text(size = 10)
-    )
-```
-
-```{r display-fig4-refpop, echo=FALSE, fig.width=16, fig.height=15.5}
-fig4_labeled_refpop
-```
-
----
-
-# Figure 4b: Global results: FREM estimated missing covariate value
-
-FREM estimated median value of the missing covariate across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples provided (0, 1, or 2) for different true missing covariate values (x-axis; absolute value on the first line, SD from mean on the second line), paired with adjacent whole-population FREM values (weighted by the probability of observing a covariate, assuming a normal distribution).
-
-```{r fig4b-panels, include=FALSE}
-# Reuses fig4_r*_data, exp_fig4_r* and limits_fig4 from the Figure 4 chunks
-# so that the color scale is directly comparable to Figure 4
-fig4b_titles <- c(
-    fig4b_labels$title_col1,
-    fig4b_labels$title_col2,
-    fig4b_labels$title_col3
-)
-
-# Helper to build one row (heatmap + EV for 3 conc levels); highlight only in 0 TDM column
-make_fig4b_row <- function(row_data, row_exp, y_var, y_label, highlight_y, show_titles = FALSE) {
-    panels <- list()
-    for (c_val in c(0, 1, 2)) {
-        panels[[length(panels) + 1]] <- make_dual_x_heatmap_panel(
-            data = row_data |> filter(available_conc == c_val),
-            x_var = "COV2_missing_val",
-            x_abs_var = "COV2_true",
-            y_var = y_var,
-            fill_var = "COV2_est_median",
-            limits = limits_fig4,
-            fill_low = fig4_fill_low,
-            fill_mid = fig4_fill_mid,
-            fill_high = fig4_fill_high,
-            midpoint = fig4_midpoint,
-            x_label = fig4b_labels$x,
-            y_label = y_label,
-            fill_label = fig4b_labels$fill,
-            title = if (show_titles) fig4b_titles[c_val + 1] else NULL,
-            show_numbers = TRUE,
-            digits = 1,
-            text_size = 2.2,
-            highlight_x = if (c_val == 0) ref_highlight_x else NULL,
-            highlight_y = if (c_val == 0) highlight_y else NULL
-        )
-        ev_data <- row_exp |> filter(available_conc == c_val)
-        p_ev <- make_ev_column_panel(
-            data = ev_data,
-            y_var = "param_val",
-            fill_var = "exp_val_frem",
-            label_var = "label_frem",
-            limits = limits_fig4,
-            fill_low = fig4_fill_low,
-            fill_mid = fig4_fill_mid,
-            fill_high = fig4_fill_high,
-            midpoint = fig4_midpoint,
-            fill_label = fig4b_labels$fill,
-            text_size = 2.2
-        )
-        # Reference population outline in the 0 TDM "Whole population" column
-        if (c_val == 0) {
-            p_ev <- add_ev_ref_highlight(
-                p_ev,
-                ev_data,
-                highlight_y,
-                highlight_color = fig4b_refpop_col,
-                highlight_linewidth = refpop_linewidth
-            )
-        }
-        panels[[length(panels) + 1]] <- p_ev
-    }
-    wrap_plots(panels) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-}
-
-row1_fig4b <- make_fig4b_row(
-    fig4_r1_data,
-    exp_fig4_r1,
-    "COV1_COV2_corr",
-    label_COV1_COV2_corr,
-    ref_highlight_y_r1,
-    show_titles = TRUE
-)
-row2_fig4b <- make_fig4b_row(
-    fig4_r2_data,
-    exp_fig4_r2,
-    "COV2_CL_corr",
-    label_COV2_CL_corr,
-    ref_highlight_y_r2
-)
-row3_fig4b <- make_fig4b_row(
-    fig4_r3_data,
-    exp_fig4_r3,
-    "CL_spread",
-    label_CL_spread,
-    ref_highlight_y_r3
-)
-row4_fig4b <- make_fig4b_row(
-    fig4_r4_data,
-    exp_fig4_r4,
-    "RUV_PK_cv",
-    label_RUV_PK_cv,
-    ref_highlight_y_r4
-)
-
-# Combine all 4 rows plus bottom colorbar (no split key needed)
-fig4b_labeled <- (row1_fig4b /
-    row2_fig4b /
-    row3_fig4b /
-    row4_fig4b /
-    guide_area()) +
-    plot_layout(heights = c(1, 1, 1, 1, 0.25), guides = "collect") &
-    theme(
-        legend.position = "bottom",
-        legend.title = element_text(size = 11, face = "bold"),
-        legend.text = element_text(size = 10)
-    )
-```
-
-```{r display-fig4b-labeled, echo=FALSE, fig.width=16, fig.height=15}
-fig4b_labeled
-```
-
----
-
-# Figure 4c: Global results: recovery fraction of the missing covariate value
-
-Recovery fraction of the missing covariate, (FREM estimated median - population mean) / (true value - population mean), across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples provided (0, 1, or 2) for different true missing covariate values (x-axis). A value of 0 means FREM returned the population mean (full shrinkage), 1 means FREM recovered the true value, values > 1 indicate overshoot and values < 0 an estimate on the wrong side of the mean. The recovery fraction is not defined when the true value equals the population mean (0 SD; light grey tiles, n.d. = not defined). Adjacent whole-population values show the recovery fraction for a normally distributed patient population, i.e. the share of the between-patient variability in the missing covariate recovered by FREM from the available data.
-
-```{r fig4c-data, include=FALSE}
-# Recovery fraction per scenario; undefined (NA) when true value equals the population mean
-add_cov2_recovery <- function(row_data) {
-    row_data |>
-        mutate(
-            COV2_recovery = ifelse(
-                abs(COV2_true - COV2_center) < 1e-8,
-                NA_real_,
-                (COV2_est_median - COV2_center) / (COV2_true - COV2_center)
-            )
-        )
-}
-fig4c_r1_data <- add_cov2_recovery(fig4_r1_data)
-fig4c_r2_data <- add_cov2_recovery(fig4_r2_data)
-fig4c_r3_data <- add_cov2_recovery(fig4_r3_data)
-fig4c_r4_data <- add_cov2_recovery(fig4_r4_data)
-
-# ------------------------------------------------------------------------------------------------
-# Whole-population recovery fraction: one value per row of tiles (one y-axis value x one TDM level)
-# ------------------------------------------------------------------------------------------------
-# WHAT is calculated:
-#   The slope of a weighted linear regression through the origin, fitted to the 11 scenarios of a
-#   row of tiles (true missing covariate value -2.5 ... +2.5 SD), regressing
-#     y = FREM estimated median - population mean   (how far FREM places the patient from the mean)
-#   on
-#     x = true value - population mean               (how far the patient truly is from the mean)
-#   Both are in the same units, so the slope is unitless: 0 = FREM always returns the population
-#   mean (FFEM behaviour), 1 = FREM recovers the full deviation from the mean.
-#
-# HOW it is calculated:
-#   slope = sum(w * x * y) / sum(w * x^2)
-#   with w = dnorm(true value in SD), i.e. each scenario is weighted by how common its true value is
-#   in a normally distributed patient population (same weights as for the other figures).
-#   This is the closed-form solution of lm(y ~ 0 + x, weights = w); "0 +" fits through the origin.
-#   On the symmetric grid of true values an intercept would not change the slope, so fitting through
-#   the origin gives the same slope as an ordinary weighted regression.
-#
-# WHY a regression instead of a weighted mean of the tile values:
-#   - Each tile is the ratio r = y / x (the slope of the line from the origin to that one scenario).
-#     Substituting y = r * x gives slope = sum((w * x^2) * r) / sum(w * x^2): a weighted mean of the
-#     same tile values, but with weights w * x^2 instead of w, i.e. a ratio of totals (total
-#     recovered deviation / total deviation) instead of a mean of ratios.
-#   - The 0 SD scenario (x = 0, tile undefined as 0/0) contributes zero to numerator and denominator,
-#     so it needs no exclusion and no renormalisation of the weights; the evenly spaced grid of true
-#     values is kept intact.
-#   - Tiles close to the mean (small x, noisiest ratios) receive little weight.
-#   - Population interpretation: slope = Cov(FREM, true) / Var(true), the share of the
-#     between-patient variability in the missing covariate that FREM recovers from the available
-#     data (exactly rho^2 = COV1-COV2 correlation squared without TDM samples).
-#
-# Output has the same structure as calc_row_expected_summary() so the panel code is unchanged.
-calc_row_recovery_slope <- function(row_data, param_var, digits = 2) {
-    if (is.null(row_data) || nrow(row_data) == 0) {
-        return(data.frame(
-            param_var = character(0),
-            param_val = numeric(0),
-            available_conc = numeric(0),
-            expected_val = numeric(0),
-            label = character(0),
-            stringsAsFactors = FALSE
-        ))
-    }
-
-    param_levels <- sort(unique(as.numeric(row_data[[param_var]])))
-    conc_levels <- sort(unique(row_data$available_conc))
-
-    res_list <- list()
-    idx <- 1
-
-    for (p_val in param_levels) {
-        for (c_val in conc_levels) {
-            # The 11 scenarios of one row of tiles (all true values for this y-axis value and TDM level)
-            sub_df <- row_data |>
-                filter(
-                    abs(as.numeric(.data[[param_var]]) - p_val) < 1e-6,
-                    available_conc == c_val
-                )
-
-            # Population weight of each true value (standard normal density at its SD distance)
-            w <- dnorm(sub_df$COV2_missing_val)
-            # True deviation from the population mean (x-axis of the regression)
-            x <- sub_df$COV2_true - sub_df$COV2_center
-            # FREM-estimated deviation from the population mean (y-axis of the regression)
-            y <- sub_df$COV2_est_median - sub_df$COV2_center
-
-            # Keep scenarios with both values available (the 0 SD scenario stays in: x = 0)
-            ok <- !is.na(w) & !is.na(x) & !is.na(y)
-
-            # Weighted least-squares slope through the origin; undefined if there is no deviation
-            denom <- sum(w[ok] * x[ok]^2)
-            slope <- if (denom > 0) sum(w[ok] * x[ok] * y[ok]) / denom else NA_real_
-
-            res_list[[idx]] <- data.frame(
-                param_var = param_var,
-                param_val = p_val,
-                available_conc = c_val,
-                expected_val = slope,
-                label = sprintf(paste0("%.", digits, "f"), slope),
-                stringsAsFactors = FALSE
-            )
-            idx <- idx + 1
-        }
-    }
-
-    return(do.call(rbind, res_list))
-}
-
-# Whole-population recovery fraction for each row of the figure
-exp_fig4c_r1 <- calc_row_recovery_slope(fig4c_r1_data, "COV1_COV2_corr", digits = 2)
-exp_fig4c_r2 <- calc_row_recovery_slope(fig4c_r2_data, "COV2_CL_corr", digits = 2)
-exp_fig4c_r3 <- calc_row_recovery_slope(fig4c_r3_data, "CL_spread", digits = 2)
-exp_fig4c_r4 <- calc_row_recovery_slope(fig4c_r4_data, "RUV_PK_cv", digits = 2)
-
-# Scale spans at least 0 (no recovery) to 1 (full recovery), extended if overshoot / wrong side occurs
-fig4c_all_vals <- c(
-    fig4c_r1_data$COV2_recovery,
-    fig4c_r2_data$COV2_recovery,
-    fig4c_r3_data$COV2_recovery,
-    fig4c_r4_data$COV2_recovery,
-    exp_fig4c_r1$expected_val,
-    exp_fig4c_r2$expected_val,
-    exp_fig4c_r3$expected_val,
-    exp_fig4c_r4$expected_val
-)
-fig4c_finite_vals <- fig4c_all_vals[
-    !is.na(fig4c_all_vals) & is.finite(fig4c_all_vals)
-]
-limits_fig4c <- range(c(0, 1, fig4c_finite_vals))
-```
-
-```{r fig4c-panels, include=FALSE}
-fig4c_titles <- c(
-    fig4c_labels$title_col1,
-    fig4c_labels$title_col2,
-    fig4c_labels$title_col3
-)
-
-# Helper to build one row (heatmap + EV for 3 conc levels); highlight only in 0 TDM column
-make_fig4c_row <- function(row_data, row_exp, y_var, y_label, highlight_y, show_titles = FALSE) {
-    panels <- list()
-    for (c_val in c(0, 1, 2)) {
-        panels[[length(panels) + 1]] <- make_dual_x_heatmap_panel(
-            data = row_data |> filter(available_conc == c_val),
-            x_var = "COV2_missing_val",
-            y_var = y_var,
-            fill_var = "COV2_recovery",
-            limits = limits_fig4c,
-            fill_low = fig4c_fill_low,
-            fill_mid = fig4c_fill_mid,
-            fill_high = fig4c_fill_high,
-            midpoint = fig4c_midpoint,
-            x_label = fig4c_labels$x,
-            y_label = y_label,
-            fill_label = fig4c_labels$fill,
-            title = if (show_titles) fig4c_titles[c_val + 1] else NULL,
-            show_numbers = TRUE,
-            digits = 2,
-            text_size = 2.2,
-            highlight_x = if (c_val == 0) ref_highlight_x else NULL,
-            highlight_y = if (c_val == 0) highlight_y else NULL,
-            # 0 SD scenario: recovery fraction not defined (0/0) -> light grey tile labelled "n.d."
-            na_fill = fig4c_na_fill,
-            na_label = "n.d.",
-            fill_breaks = fig4c_breaks
-        )
-        ev_data <- row_exp |> filter(available_conc == c_val)
-        p_ev <- make_ev_column_panel(
-            data = ev_data,
-            y_var = "param_val",
-            fill_var = "expected_val",
-            label_var = "label",
-            limits = limits_fig4c,
-            fill_low = fig4c_fill_low,
-            fill_mid = fig4c_fill_mid,
-            fill_high = fig4c_fill_high,
-            midpoint = fig4c_midpoint,
-            fill_label = fig4c_labels$fill,
-            text_size = 2.2,
-            fill_breaks = fig4c_breaks
-        )
-        # Reference population outline in the 0 TDM "Whole population" column
-        if (c_val == 0) {
-            p_ev <- add_ev_ref_highlight(
-                p_ev,
-                ev_data,
-                highlight_y,
-                highlight_color = fig4c_refpop_col,
-                highlight_linewidth = refpop_linewidth
-            )
-        }
-        panels[[length(panels) + 1]] <- p_ev
-    }
-    wrap_plots(panels) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-}
-
-row1_fig4c <- make_fig4c_row(
-    fig4c_r1_data,
-    exp_fig4c_r1,
-    "COV1_COV2_corr",
-    label_COV1_COV2_corr,
-    ref_highlight_y_r1,
-    show_titles = TRUE
-)
-row2_fig4c <- make_fig4c_row(
-    fig4c_r2_data,
-    exp_fig4c_r2,
-    "COV2_CL_corr",
-    label_COV2_CL_corr,
-    ref_highlight_y_r2
-)
-row3_fig4c <- make_fig4c_row(
-    fig4c_r3_data,
-    exp_fig4c_r3,
-    "CL_spread",
-    label_CL_spread,
-    ref_highlight_y_r3
-)
-row4_fig4c <- make_fig4c_row(
-    fig4c_r4_data,
-    exp_fig4c_r4,
-    "RUV_PK_cv",
-    label_RUV_PK_cv,
-    ref_highlight_y_r4
-)
-
-fig4c_labeled <- (row1_fig4c /
-    row2_fig4c /
-    row3_fig4c /
-    row4_fig4c /
-    guide_area()) +
-    plot_layout(heights = c(1, 1, 1, 1, 0.25), guides = "collect") &
-    theme(
-        legend.position = "bottom",
-        # right margin keeps the long legend title clear of the first tick label ("0.0")
-        legend.title = element_text(size = 11, face = "bold", margin = margin(r = 15)),
-        legend.text = element_text(size = 10)
-    )
-```
-
-```{r display-fig4c-labeled, echo=FALSE, fig.width=16, fig.height=15}
-fig4c_labeled
-```
-
-## Interpretation: recovery fraction with 0 TDM samples
-
-**Why does only the COV1-COV2 correlation matter with 0 TDM samples?**
-Without concentrations, the observed COV1 is FREM's only source of information on the missing COV2. FREM uses the true joint covariance matrix (`MAXEVAL=0`), so the individual COV2 estimate is its conditional mean given COV1:
-
-$$\widehat{COV2} = \mu_2 + \rho \, \frac{\sigma_2}{\sigma_1} \, (COV1 - \mu_1)$$
-
-where $\rho$ is the COV1-COV2 correlation and $\mu$, $\sigma$ are the covariate means and SDs. No other scenario variable enters this expression.
-
-**How can the recovery fraction be predicted from the correlation?**
-All individuals in a scenario share the same true COV2, and their COV1 is simulated conditional on it, with median $\mu_1 + \rho \, \frac{\sigma_1}{\sigma_2} (COV2_{true} - \mu_2)$. Substituting this into the equation above gives a median FREM estimate of $\mu_2 + \rho^2 (COV2_{true} - \mu_2)$, i.e. a recovery fraction of $\rho^2$. It is therefore constant along the x-axis and independent of the sign of $\rho$: $\rho = -0.7 \rightarrow 0.49$, $\rho = -0.5 \rightarrow 0.25$, $\rho = \pm 0.3 \rightarrow 0.09$, $\rho = \pm 0.1 \rightarrow 0.01$. Small deviations ($\pm$ 0.03) arise from taking the median over a finite number of simulated individuals.
-
-**Why do the COV2-CL correlation, IIV in CL and RUV have no impact?**
-These variables only describe how COV2 relates to the concentrations (via CL) and how precisely the concentrations are measured. Without TDM samples there are no concentrations, so CL is not informed by data and the COV1-COV2 relationship remains the only information on COV2. In rows 2-4 the COV1-COV2 correlation is fixed at the base model value (-0.5 for 01_short_opposite), so all tiles show approximately $(-0.5)^2 = 0.25$. Once TDM samples are available, the concentrations inform CL, this information propagates to COV2 through the COV2-CL correlation, and its strength depends on the IIV in CL and the RUV.
-
-## Whole-population recovery fraction as a weighted regression slope
-
-This figure shows how the whole-population values in Figure 4c are obtained. The top row is the reference scenario; the bottom row is the highest RUV, with all other variables as in the reference scenario. Each point is one tile of Figure 4c: the true deviation of the missing covariate from the population mean (x-axis) against the FREM-estimated deviation (y-axis), both in SD of the missing covariate. Point colour is the recovery fraction of the tile (colour scale of Figure 4c; light grey = 0 SD, not defined) and point size is the population weight (normal density of the true value). The solid line is the weighted regression through the origin, and its slope is the whole-population value printed in each panel. The dashed line is full recovery (FREM = true value), and the dotted line is no recovery (FREM returns the population mean, as the FFEM does).
-
-```{r fig4c-regression, include=FALSE}
-# ------------------------------------------------------------------------------------------------
-# Whole-population recovery fraction shown as the slope of a weighted regression
-# ------------------------------------------------------------------------------------------------
-# Each point = one tile of Figure 4c (one true value of the missing covariate in a row of tiles):
-#   x = (true value - population mean) / SD            true deviation from the mean
-#   y = (FREM estimated median - population mean) / SD FREM-estimated deviation from the mean
-# Dividing x and y by the same SD does not change the slope, so the fitted slope is identical to
-# the whole-population value from calc_row_recovery_slope() (which uses the unscaled deviations).
-# Two rows of tiles are shown, both from row 4 of Figure 4c (only RUV varies):
-#   - the reference scenario (RUV of the base model)
-#   - the highest RUV, where the tile values vary most along the x-axis
-
-# RUV of the reference scenario (task codes 00000/10000 = base model) and the highest RUV
-fig4c_reg_ruv_base <- unique(fig4c_r4_data$RUV_PK_cv[fig4c_r4_data$task_code %in% c("00000", "10000")])
-fig4c_reg_ruv_high <- max(fig4c_r4_data$RUV_PK_cv)
-fig4c_reg_rows <- c(fig4c_reg_ruv_base, fig4c_reg_ruv_high)
-names(fig4c_reg_rows) <- c(
-    sprintf("Reference scenario (RUV %g%%)", fig4c_reg_ruv_base),
-    sprintf("RUV %g%%, other variables as reference", fig4c_reg_ruv_high)
-)
-
-# SD of the missing covariate (true deviation from the mean / SD distance of the scenario)
-fig4c_reg_sd <- with(
-    fig4c_r4_data[fig4c_r4_data$COV2_missing_val != 0, ],
-    median((COV2_true - COV2_center) / COV2_missing_val)
-)
-
-# One point per tile: deviations in SD units and population weight w (same weight as in the slope)
-fig4c_reg_points <- fig4c_r4_data |>
-    filter(RUV_PK_cv %in% fig4c_reg_rows) |>
-    mutate(
-        row_label = factor(
-            names(fig4c_reg_rows)[match(RUV_PK_cv, fig4c_reg_rows)],
-            levels = names(fig4c_reg_rows)
-        ),
-        tdm_label = factor(fig4c_titles[available_conc + 1], levels = fig4c_titles),
-        x = (COV2_true - COV2_center) / fig4c_reg_sd,
-        y = (COV2_est_median - COV2_center) / fig4c_reg_sd,
-        w = dnorm(COV2_missing_val)
-    )
-
-# Slope per panel: weighted least squares through the origin, slope = sum(w*x*y) / sum(w*x^2).
-# lm(y ~ 0 + x, weights = w) fits the same line ("0 +" = no intercept) and is computed as a check,
-# together with the whole-population value shown in Figure 4c.
-fig4c_reg_slopes <- fig4c_reg_points |>
-    group_by(row_label, tdm_label, RUV_PK_cv, available_conc) |>
-    summarise(
-        slope = sum(w * x * y) / sum(w * x^2),
-        slope_lm = unname(coef(lm(y ~ 0 + x, weights = w))[1]),
-        .groups = "drop"
-    ) |>
-    left_join(
-        exp_fig4c_r4 |> select(RUV_PK_cv = param_val, available_conc, expected_val),
-        by = c("RUV_PK_cv", "available_conc")
-    )
-stopifnot(
-    isTRUE(all.equal(fig4c_reg_slopes$slope, fig4c_reg_slopes$slope_lm)),
-    isTRUE(all.equal(fig4c_reg_slopes$slope, fig4c_reg_slopes$expected_val))
-)
-
-# Lines drawn in every panel: fitted regression line and the two reference lines (slope 1 and 0)
-fig4c_reg_line_levels <- c(
-    paste0("Weighted regression through the origin (slope = ", tolower(label_ev_column), " value)"),
-    "Full recovery: FREM = true value (slope = 1)",
-    "No recovery: FREM = population mean, as in the FFEM (slope = 0)"
-)
-fig4c_reg_lines <- bind_rows(
-    fig4c_reg_slopes |> transmute(row_label, tdm_label, slope, line = fig4c_reg_line_levels[1]),
-    fig4c_reg_slopes |> transmute(row_label, tdm_label, slope = 1, line = fig4c_reg_line_levels[2]),
-    fig4c_reg_slopes |> transmute(row_label, tdm_label, slope = 0, line = fig4c_reg_line_levels[3])
-) |>
-    mutate(line = factor(line, levels = fig4c_reg_line_levels))
-
-# Same range on both axes with equal aspect ratio, so a slope of 1 is drawn at 45 degrees
-fig4c_reg_lim <- c(-2.75, 2.75)
-fig4c_reg_line_guide <- guide_legend(ncol = 1, order = 1)
-
-fig4c_regression <- ggplot(fig4c_reg_points, aes(x = x, y = y)) +
-    # Grey rays from the origin: the slope of each ray is the recovery fraction of that tile
-    geom_segment(aes(x = 0, y = 0, xend = x, yend = y), colour = "grey75", linewidth = 0.3) +
-    geom_abline(
-        data = fig4c_reg_lines,
-        aes(slope = slope, intercept = 0, linetype = line, colour = line, linewidth = line)
-    ) +
-    geom_point(aes(size = w, fill = COV2_recovery), shape = 21, colour = "grey30", stroke = 0.4) +
-    geom_text(
-        data = fig4c_reg_slopes,
-        aes(x = fig4c_reg_lim[1] + 0.15, y = fig4c_reg_lim[2] - 0.15,
-            label = sprintf("%s: %.2f", label_ev_column, slope)),
-        hjust = 0, vjust = 1, size = 3.4, fontface = "bold", colour = fu_col$dark_blue,
-        inherit.aes = FALSE
-    ) +
-    facet_grid(row_label ~ tdm_label) +
-    scale_linetype_manual(values = c("solid", "dashed", "dotted"), name = NULL) +
-    scale_colour_manual(values = c(fu_col$dark_blue, "grey40", "grey40"), name = NULL) +
-    scale_linewidth_manual(values = c(0.9, 0.5, 0.6), name = NULL) +
-    scale_fill_gradient2(
-        low = fig4c_fill_low, mid = fig4c_fill_mid, high = fig4c_fill_high,
-        midpoint = fig4c_midpoint, limits = limits_fig4c, breaks = fig4c_breaks,
-        na.value = fig4c_na_fill,
-        name = "Tile recovery fraction\n(slope of the grey ray)"
-    ) +
-    scale_size_area(
-        max_size = 5,
-        breaks = dnorm(c(0, 1, 2)),
-        labels = c("0 SD", "±1 SD", "±2 SD"),
-        name = "Population weight\n(normal density)"
-    ) +
-    scale_x_continuous(breaks = -2:2) +
-    scale_y_continuous(breaks = -2:2) +
-    coord_equal(xlim = fig4c_reg_lim, ylim = fig4c_reg_lim, expand = FALSE) +
-    guides(
-        linetype = fig4c_reg_line_guide,
-        colour = fig4c_reg_line_guide,
-        linewidth = fig4c_reg_line_guide,
-        size = guide_legend(order = 2, override.aes = list(fill = "grey80")),
-        fill = guide_colourbar(order = 3, theme = theme(legend.key.width = unit(5, "cm")))
-    ) +
-    labs(
-        x = "True deviation from the population mean [SD]",
-        y = "FREM estimated deviation from the population mean [SD]"
-    ) +
-    theme_FU() +
-    theme(
-        legend.position = "bottom",
-        legend.box = "vertical",
-        legend.title.position = "top",
-        strip.text = element_text(face = "bold"),
-        panel.grid.minor = element_blank()
-    )
-```
-
-```{r display-fig4c-regression, echo=FALSE, fig.width=12, fig.height=10.5}
-fig4c_regression
-```
-
-**How to read the plot**
-
-- *Tile value = slope of a grey ray.* The recovery fraction of a tile, (FREM − mean) / (true − mean) = y / x, is the slope of the line from the origin to its point (where the points lie on the regression line, the rays are hidden behind it). Points on the dashed line have a recovery fraction of 1, and points on the dotted line 0. At 0 SD the point lies on the vertical axis (x = 0), so no slope exists: this is the n.d. tile.
-- *Whole-population value = slope of the solid line.* The solid line is the weighted least-squares line through the origin, fitted to all points of a row with weights $w$ = normal density of the true value: slope $= \sum w x y / \sum w x^2$, the same as `lm(y ~ 0 + x, weights = w)`. Dividing both axes by the SD does not change the slope, so it equals the value in the whole-population column of Figure 4c.
-- *What the slope means.* For a population in which the missing covariate is normally distributed, the slope equals Cov(FREM estimate, true value) / Var(true value). This is the share of the between-patient spread of the missing covariate that FREM reproduces from the available data. 0 means every patient is assigned the population mean (as in the FFEM), and 1 means FREM spreads the patients out exactly as they truly are.
-- *How the tiles are weighted.* Substituting $y = r \cdot x$ turns the slope into $\sum (w x^2) \, r / \sum w x^2$, a weighted mean of the tile values $r$ with weights $w x^2$. The 0 SD tile has weight zero, so the undefined tile drops out without special treatment. The weight is largest at ±1.5 SD. It is smaller at ±0.5 SD, where the deviation from the mean is small, and at ±2.5 SD, where patients are rare.
-
-**What the two rows show (01_short_opposite)**
-
-- *Reference scenario.* Without TDM samples all points lie on one straight line with slope $\rho^2 = (-0.5)^2 = 0.25$ (see the interpretation above), so every tile and the whole-population value are the same. With 1 or 2 TDM samples the line is steeper (0.55): the concentrations add information on CL and, through the mCOV-CL correlation, on the missing covariate. The points still lie close to one line, and the tile values vary only between 0.50 and 0.59.
-- *Highest RUV.* With 1 TDM sample the tile values range from 0.31 to 0.71, which in the heatmap looks like inconsistent recovery. The plot shows that the points still lie close to a straight line, but one shifted slightly upwards: the FREM estimate is about 0.1 SD above the population mean when the true value equals the mean. Divided by the small deviation of the tiles at ±0.5 SD, this shift gives the extreme tile values 0.31 and 0.71; further from the mean it matters less (0.44 and 0.57 at ±2.5 SD). The regression is insensitive to this shift. The tiles close to the mean receive little weight, and on the symmetric grid of true values ($\sum w x = 0$) a constant shift cancels between the negative and positive side, giving a whole-population value of 0.51. For the same reason, a regression with an intercept would absorb the shift and give the same slope.
-
----
-
-# Figure 4d: Global results: FREM estimated / true missing covariate value [%]
-
-FREM estimated median of the missing covariate relative to its true value, (FREM estimated median / true value) × 100, across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples provided (0, 1, or 2) for different true missing covariate values (x-axis; first line absolute value, second line SD from mean). 100% means FREM recovered the true value; values < 100% (blue) indicate underestimation and values > 100% (orange) overestimation. The colour scale is logarithmic, so that e.g. 50% and 200% (a 2-fold under- and overestimation) are equally intense. Adjacent whole-population values are the ratios weighted by the probability of observing a covariate (assuming a normal distribution).
-
-```{r fig4d-data, include=FALSE}
-# FREM / true ratio [%] per scenario (true value > 0 for all simulated scenarios)
-add_cov2_ratio <- function(row_data) {
-    row_data |>
-        mutate(
-            COV2_ratio_pct = ifelse(
-                COV2_true > 0,
-                100 * COV2_est_median / COV2_true,
-                NA_real_
-            )
-        )
-}
-fig4d_r1_data <- add_cov2_ratio(fig4_r1_data)
-fig4d_r2_data <- add_cov2_ratio(fig4_r2_data)
-fig4d_r3_data <- add_cov2_ratio(fig4_r3_data)
-fig4d_r4_data <- add_cov2_ratio(fig4_r4_data)
-
-exp_fig4d_r1 <- calc_row_expected_summary(
-    fig4d_r1_data,
-    "COV1_COV2_corr",
-    "COV2_ratio_pct",
-    digits = 0
-)
-exp_fig4d_r2 <- calc_row_expected_summary(
-    fig4d_r2_data,
-    "COV2_CL_corr",
-    "COV2_ratio_pct",
-    digits = 0
-)
-exp_fig4d_r3 <- calc_row_expected_summary(
-    fig4d_r3_data,
-    "CL_spread",
-    "COV2_ratio_pct",
-    digits = 0
-)
-exp_fig4d_r4 <- calc_row_expected_summary(
-    fig4d_r4_data,
-    "RUV_PK_cv",
-    "COV2_ratio_pct",
-    digits = 0
-)
-
-# Scale always includes 100% (true value); colour intensity is symmetric around 100% on the log scale
-fig4d_all_vals <- c(
-    fig4d_r1_data$COV2_ratio_pct,
-    fig4d_r2_data$COV2_ratio_pct,
-    fig4d_r3_data$COV2_ratio_pct,
-    fig4d_r4_data$COV2_ratio_pct,
-    exp_fig4d_r1$expected_val,
-    exp_fig4d_r2$expected_val,
-    exp_fig4d_r3$expected_val,
-    exp_fig4d_r4$expected_val
-)
-fig4d_finite_vals <- fig4d_all_vals[
-    !is.na(fig4d_all_vals) & is.finite(fig4d_all_vals) & fig4d_all_vals > 0
-]
-limits_fig4d <- range(c(fig4d_midpoint, fig4d_finite_vals))
-```
-
-```{r fig4d-panels, include=FALSE}
-fig4d_titles <- c(
-    fig4d_labels$title_col1,
-    fig4d_labels$title_col2,
-    fig4d_labels$title_col3
-)
-
-# Helper to build one row (heatmap + EV for 3 conc levels); highlight only in 0 TDM column
-make_fig4d_row <- function(row_data, row_exp, y_var, y_label, highlight_y, show_titles = FALSE) {
-    panels <- list()
-    for (c_val in c(0, 1, 2)) {
-        panels[[length(panels) + 1]] <- make_dual_x_heatmap_panel(
-            data = row_data |> filter(available_conc == c_val),
-            x_var = "COV2_missing_val",
-            x_abs_var = "COV2_true",
-            y_var = y_var,
-            fill_var = "COV2_ratio_pct",
-            limits = limits_fig4d,
-            fill_low = fig4d_fill_low,
-            fill_mid = fig4d_fill_mid,
-            fill_high = fig4d_fill_high,
-            midpoint = fig4d_midpoint,
-            x_label = fig4b_labels$x,
-            y_label = y_label,
-            fill_label = fig4d_labels$fill,
-            title = if (show_titles) fig4d_titles[c_val + 1] else NULL,
-            show_numbers = TRUE,
-            digits = 0,
-            text_size = 2.2,
-            highlight_x = if (c_val == 0) ref_highlight_x else NULL,
-            highlight_y = if (c_val == 0) highlight_y else NULL,
-            fill_transform = "log10",
-            fill_breaks = fig4d_breaks
-        )
-        ev_data <- row_exp |> filter(available_conc == c_val)
-        p_ev <- make_ev_column_panel(
-            data = ev_data,
-            y_var = "param_val",
-            fill_var = "expected_val",
-            label_var = "label",
-            limits = limits_fig4d,
-            fill_low = fig4d_fill_low,
-            fill_mid = fig4d_fill_mid,
-            fill_high = fig4d_fill_high,
-            midpoint = fig4d_midpoint,
-            fill_label = fig4d_labels$fill,
-            text_size = 2.2,
-            fill_transform = "log10",
-            fill_breaks = fig4d_breaks
-        )
-        # Reference population outline in the 0 TDM "Whole population" column
-        if (c_val == 0) {
-            p_ev <- add_ev_ref_highlight(
-                p_ev,
-                ev_data,
-                highlight_y,
-                highlight_color = fig4d_refpop_col,
-                highlight_linewidth = refpop_linewidth
-            )
-        }
-        panels[[length(panels) + 1]] <- p_ev
-    }
-    wrap_plots(panels) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-}
-
-row1_fig4d <- make_fig4d_row(
-    fig4d_r1_data,
-    exp_fig4d_r1,
-    "COV1_COV2_corr",
-    label_COV1_COV2_corr,
-    ref_highlight_y_r1,
-    show_titles = TRUE
-)
-row2_fig4d <- make_fig4d_row(
-    fig4d_r2_data,
-    exp_fig4d_r2,
-    "COV2_CL_corr",
-    label_COV2_CL_corr,
-    ref_highlight_y_r2
-)
-row3_fig4d <- make_fig4d_row(
-    fig4d_r3_data,
-    exp_fig4d_r3,
-    "CL_spread",
-    label_CL_spread,
-    ref_highlight_y_r3
-)
-row4_fig4d <- make_fig4d_row(
-    fig4d_r4_data,
-    exp_fig4d_r4,
-    "RUV_PK_cv",
-    label_RUV_PK_cv,
-    ref_highlight_y_r4
-)
-
-fig4d_labeled <- (row1_fig4d /
-    row2_fig4d /
-    row3_fig4d /
-    row4_fig4d /
-    guide_area()) +
-    plot_layout(heights = c(1, 1, 1, 1, 0.25), guides = "collect") &
-    theme(
-        legend.position = "bottom",
-        legend.title = element_text(size = 11, face = "bold"),
-        legend.text = element_text(size = 10),
-        legend.key.width = unit(2.5, "cm")
-    )
-```
-
-```{r display-fig4d-labeled, echo=FALSE, fig.width=16, fig.height=15}
-fig4d_labeled
-```
-
-## Interpretation: FREM / true ratio vs recovery fraction
-
-The ratio is fully determined by the recovery fraction $r$ (Figure 4c) and the position of the true value $T$ relative to the population mean $\mu$:
-
-$$\frac{\widehat{COV2}}{T} = \frac{\mu + r\,(T - \mu)}{T} = r + (1 - r)\,\frac{\mu}{T}$$
-
-With full recovery ($r = 1$) the ratio is 100% everywhere; with no recovery ($r = 0$) it equals $\mu / T$. Consequently, for the same recovery fraction the ratio grows steeply towards low true values and shrinks only slowly towards high true values. E.g. for the reference scenario with 0 TDM samples ($r \approx 0.25$) the ratio is $0.25 + 0.75 \cdot 70/7.5 \approx 725\%$ at -2.5 SD, but $0.25 + 0.75 \cdot 70/132.5 \approx 65\%$ at +2.5 SD, although the absolute error is identical (46.9) in both cases. At 0 SD the ratio is ~100% irrespective of how informative the data are.
-
----
-
-# Figure 4e: Global results: FREM estimation error of the missing covariate in SD units
-
-FREM estimation error of the missing covariate, (FREM estimated median - true value) / SD, across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples provided (0, 1, or 2) for different true missing covariate values (x-axis; first line absolute value, second line SD from mean). 0 means FREM recovered the true value; negative values (blue) indicate underestimation and positive values (orange) overestimation. Multiply by the SD (`r unique(combined_results$COV2_spread)[1]`) to obtain the error in covariate units. Because the signed errors of low and high true values cancel when averaged over the population, the adjacent whole-population values (grey) show the *absolute* error, |FREM - true| / SD, weighted by the probability of observing a covariate (assuming a normal distribution).
-
-```{r fig4e-data, include=FALSE}
-# Signed and absolute estimation error in SD units (defined for all scenarios, incl. 0 SD)
-add_cov2_sd_error <- function(row_data) {
-    row_data |>
-        mutate(
-            COV2_err_sd = (COV2_est_median - COV2_true) / COV2_spread,
-            COV2_abs_err_sd = abs(COV2_err_sd)
-        )
-}
-fig4e_r1_data <- add_cov2_sd_error(fig4_r1_data)
-fig4e_r2_data <- add_cov2_sd_error(fig4_r2_data)
-fig4e_r3_data <- add_cov2_sd_error(fig4_r3_data)
-fig4e_r4_data <- add_cov2_sd_error(fig4_r4_data)
-
-# Whole-population values of the absolute error (the signed error averages to ~0 by symmetry)
-exp_fig4e_r1 <- calc_row_expected_summary(
-    fig4e_r1_data,
-    "COV1_COV2_corr",
-    "COV2_abs_err_sd",
-    digits = 2
-)
-exp_fig4e_r2 <- calc_row_expected_summary(
-    fig4e_r2_data,
-    "COV2_CL_corr",
-    "COV2_abs_err_sd",
-    digits = 2
-)
-exp_fig4e_r3 <- calc_row_expected_summary(
-    fig4e_r3_data,
-    "CL_spread",
-    "COV2_abs_err_sd",
-    digits = 2
-)
-exp_fig4e_r4 <- calc_row_expected_summary(
-    fig4e_r4_data,
-    "RUV_PK_cv",
-    "COV2_abs_err_sd",
-    digits = 2
-)
-
-# Symmetric scale around 0 for the signed tiles
-fig4e_tile_vals <- c(
-    fig4e_r1_data$COV2_err_sd,
-    fig4e_r2_data$COV2_err_sd,
-    fig4e_r3_data$COV2_err_sd,
-    fig4e_r4_data$COV2_err_sd
-)
-fig4e_tile_vals <- fig4e_tile_vals[!is.na(fig4e_tile_vals) & is.finite(fig4e_tile_vals)]
-fig4e_max_abs <- if (length(fig4e_tile_vals) > 0) max(abs(fig4e_tile_vals)) else 1
-limits_fig4e <- c(-fig4e_max_abs, fig4e_max_abs)
-
-# Separate scale (0 to max) for the whole-population absolute error column
-fig4e_ev_vals <- c(
-    exp_fig4e_r1$expected_val,
-    exp_fig4e_r2$expected_val,
-    exp_fig4e_r3$expected_val,
-    exp_fig4e_r4$expected_val
-)
-fig4e_ev_vals <- fig4e_ev_vals[!is.na(fig4e_ev_vals) & is.finite(fig4e_ev_vals)]
-limits_fig4e_ev <- c(0, if (length(fig4e_ev_vals) > 0) max(fig4e_ev_vals) else 1)
-```
-
-```{r fig4e-panels, include=FALSE}
-fig4e_titles <- c(
-    fig4e_labels$title_col1,
-    fig4e_labels$title_col2,
-    fig4e_labels$title_col3
-)
-
-# Helper to build one row (heatmap + EV for 3 conc levels); highlight only in 0 TDM column
-make_fig4e_row <- function(row_data, row_exp, y_var, y_label, highlight_y, show_titles = FALSE) {
-    panels <- list()
-    for (c_val in c(0, 1, 2)) {
-        panels[[length(panels) + 1]] <- make_dual_x_heatmap_panel(
-            data = row_data |> filter(available_conc == c_val),
-            x_var = "COV2_missing_val",
-            x_abs_var = "COV2_true",
-            y_var = y_var,
-            fill_var = "COV2_err_sd",
-            limits = limits_fig4e,
-            fill_low = fig4e_fill_low,
-            fill_mid = fig4e_fill_mid,
-            fill_high = fig4e_fill_high,
-            midpoint = fig4e_midpoint,
-            x_label = fig4b_labels$x,
-            y_label = y_label,
-            fill_label = fig4e_labels$fill,
-            title = if (show_titles) fig4e_titles[c_val + 1] else NULL,
-            show_numbers = TRUE,
-            digits = 2,
-            text_size = 2.2,
-            highlight_x = if (c_val == 0) ref_highlight_x else NULL,
-            highlight_y = if (c_val == 0) highlight_y else NULL
-        )
-        ev_data <- row_exp |> filter(available_conc == c_val)
-        p_ev <- make_ev_column_panel(
-            data = ev_data,
-            y_var = "param_val",
-            fill_var = "expected_val",
-            label_var = "label",
-            limits = limits_fig4e_ev,
-            fill_low = fig4e_ev_fill_low,
-            fill_mid = fig4e_ev_fill_mid,
-            fill_high = fig4e_ev_fill_high,
-            midpoint = mean(limits_fig4e_ev),
-            fill_label = fig4e_labels$fill_ev,
-            text_size = 2.2
-        )
-        # Reference population outline in the 0 TDM "Whole population" column
-        if (c_val == 0) {
-            p_ev <- add_ev_ref_highlight(
-                p_ev,
-                ev_data,
-                highlight_y,
-                highlight_color = fig4e_refpop_col,
-                highlight_linewidth = refpop_linewidth
-            )
-        }
-        panels[[length(panels) + 1]] <- p_ev
-    }
-    wrap_plots(panels) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
-}
-
-row1_fig4e <- make_fig4e_row(
-    fig4e_r1_data,
-    exp_fig4e_r1,
-    "COV1_COV2_corr",
-    label_COV1_COV2_corr,
-    ref_highlight_y_r1,
-    show_titles = TRUE
-)
-row2_fig4e <- make_fig4e_row(
-    fig4e_r2_data,
-    exp_fig4e_r2,
-    "COV2_CL_corr",
-    label_COV2_CL_corr,
-    ref_highlight_y_r2
-)
-row3_fig4e <- make_fig4e_row(
-    fig4e_r3_data,
-    exp_fig4e_r3,
-    "CL_spread",
-    label_CL_spread,
-    ref_highlight_y_r3
-)
-row4_fig4e <- make_fig4e_row(
-    fig4e_r4_data,
-    exp_fig4e_r4,
-    "RUV_PK_cv",
-    label_RUV_PK_cv,
-    ref_highlight_y_r4
-)
-
-fig4e_labeled <- (row1_fig4e /
-    row2_fig4e /
-    row3_fig4e /
-    row4_fig4e /
-    guide_area()) +
-    plot_layout(heights = c(1, 1, 1, 1, 0.25), guides = "collect") &
-    theme(
-        legend.position = "bottom",
-        # right margin keeps the long legend titles clear of the first tick labels
-        legend.title = element_text(size = 11, face = "bold", margin = margin(r = 15)),
-        legend.text = element_text(size = 10),
-        legend.key.width = unit(2, "cm")
-    )
-```
-
-```{r display-fig4e-labeled, echo=FALSE, fig.width=16, fig.height=15}
-fig4e_labeled
-```
-
-## Interpretation: estimation error in SD units vs recovery fraction
-
-**Why SD units match the scale on which the error affects the PK.** In the FREM, the log-transformed PK parameters and the normally distributed covariates are jointly normal, so the implied covariate model (FFEM) is linear on the log-CL scale: $\log CL = \log TVCL + \beta_1 (COV1 - \mu_1) + \beta_2 (COV2 - \mu_2)$. With 0 TDM samples, FREM's individual CL prediction equals exactly this FFEM with the FREM-estimated COV2 plugged in (law of iterated expectations), so relative to the prediction using the true COV2:
-
-$$\log\frac{CL_{FREM}}{CL_{true\ COV2}} = \beta_2\,(\widehat{COV2} - COV2_{true}) = (\beta_2\,\sigma_2) \cdot \frac{\widehat{COV2} - COV2_{true}}{\sigma_2}$$
-
-The PK consequence therefore depends on the *absolute* error, not on where the true value lies: an error of +1.875 SD (reference scenario, true value -2.5 SD) and -1.875 SD (true value +2.5 SD) shift the predicted CL by the same factor in opposite directions, whereas FREM / true reports 725% vs 65% for the same two cases. With TDM samples the relationship holds approximately. Note that the size of the CL error per SD of covariate error ($\beta_2 \sigma_2$) differs between scenarios (it grows with the mCOV-CL correlation and the IIV in CL); the resulting concentration prediction errors are shown in Figure 3.
-
-**Relationship to the recovery fraction.** If FREM recovers a fraction $r$ of the deviation from the mean, the error is $(\widehat{COV2} - COV2_{true}) / \sigma_2 = -(1 - r) \cdot z_{true}$, where $z_{true}$ is the x-axis value in SD. The error thus grows linearly with the distance from the mean and is ~0 at 0 SD, while $r$ is (approximately) constant along the x-axis. The whole-population absolute error is $\approx 0.77\,(1 - r)$ (0.77 = population-weighted mean of $|z|$ on the simulated grid), so the whole-population columns of Figure 4c and Figure 4e carry essentially the same information on different scales.
-
----
-
-# Figure 5: Global results: coverage with 5%-95% prediction interval
-
-Prediction interval coverage comparing FREM (top-left) and FEM (bottom-right) in a single diagonally split panel per model scenario for different values of missing covariate and a priori predictions, paired with adjacent whole-population values (coverage weighted by the probability of observing a covariate, assuming a normal distribution).
-
-```{r fig5-data, include=FALSE}
 # A Priori data (available_conc == 0)
 fig5_r1_data <- combined_results |>
     filter(
@@ -3878,7 +1668,7 @@ fig5_r4_data <- combined_results |>
         RUV_PK_cv %in% seq(5, 50, by = 5)
     )
 
-# Calculate whole-population values for FREM vs FEM in Figure 5
+# Calculate whole-population values for FREM vs FEM in Figure 4
 exp_fig5_r1 <- calc_fig5_row_expected_summary(
     fig5_r1_data,
     "COV1_COV2_corr",
@@ -3928,7 +1718,7 @@ if (limits_fig5[1] == limits_fig5[2]) {
 }
 ```
 
-```{r fig5-panels, include=FALSE}
+```{r fig4-panels, include=FALSE}
 # Create the diagonal legend key
 p_diag_legend <- make_diagonal_legend()
 
@@ -4084,35 +1874,10 @@ p_fig5_r4_ev <- make_diagonal_ev_column_panel(
     fill_breaks = fig5_breaks,
     fill_label = fig5_labels$fill
 )
-
-# Assemble each row with main panel + whole-population column
-row1_fig5 <- (p_fig5_r1 + p_fig5_r1_ev) + plot_layout(widths = c(1, 0.14))
-row2_fig5 <- (p_fig5_r2 + p_fig5_r2_ev) + plot_layout(widths = c(1, 0.14))
-row3_fig5 <- (p_fig5_r3 + p_fig5_r3_ev) + plot_layout(widths = c(1, 0.14))
-row4_fig5 <- (p_fig5_r4 + p_fig5_r4_ev) + plot_layout(widths = c(1, 0.14))
-
-fig5_labeled <- (row1_fig5 /
-    row2_fig5 /
-    row3_fig5 /
-    row4_fig5 /
-    guide_area() /
-    p_diag_legend) +
-    plot_layout(heights = c(1, 1, 1, 1, 0.4, 0.6), guides = "collect") &
-    theme(legend.position = "bottom")
 ```
 
-```{r display-fig5-labeled, echo=FALSE, fig.width=6.8, fig.height=14, out.width="50%", fig.align="center"}
-fig5_labeled
-```
-
----
-
-# Figure 5 (with reference population): coverage with 5%-95% prediction interval
-
-Same as Figure 5, with an additional gray rectangle in the whole-population column marking the reference population (same row as the reference scenario, black rectangle).
-
-```{r fig5-refpop, include=FALSE}
-# Figure 5 shows 0 TDM only, so every whole-population column gets the gray outline
+```{r fig4-refpop, include=FALSE}
+# Figure 4 shows 0 TDM only, so every whole-population column gets the gray outline
 p_fig5_r1_ev_ref <- add_ev_ref_highlight(p_fig5_r1_ev, exp_fig5_r1, ref_highlight_y_r1,
     highlight_color = fig5_refpop_col, highlight_linewidth = refpop_linewidth)
 p_fig5_r2_ev_ref <- add_ev_ref_highlight(p_fig5_r2_ev, exp_fig5_r2, ref_highlight_y_r2,
@@ -4137,8 +1902,273 @@ fig5_labeled_refpop <- (row1_fig5_ref /
     theme(legend.position = "bottom")
 ```
 
-```{r display-fig5-refpop, echo=FALSE, fig.width=6.8, fig.height=14, out.width="50%", fig.align="center"}
+```{r display-fig4-refpop, echo=FALSE, fig.width=6.8, fig.height=14, out.width="50%", fig.align="center"}
 fig5_labeled_refpop
+```
+
+---
+
+# Figure 5: Global results: recovery fraction of the missing covariate value
+
+Recovery fraction of the missing covariate, (FREM estimated median - population mean) / (true value - population mean), across different model variables (rows) and their values (y-axis), grouped by the number of TDM samples provided (0, 1, or 2) for different true missing covariate values (x-axis). A value of 0 means FREM returned the population mean (full shrinkage), 1 means FREM recovered the true value, values > 1 indicate overshoot and values < 0 an estimate on the wrong side of the mean. The recovery fraction is not defined when the true value equals the population mean (0 SD; light grey tiles, n.d. = not defined). Adjacent whole-population values show the recovery fraction for a normally distributed patient population, i.e. the share of the between-patient variability in the missing covariate recovered by FREM from the available data. The black rectangle in the 0 TDM panels marks the reference scenario, and the outlined tile in the adjacent whole-population column marks the reference population (same row as the reference scenario).
+
+```{r fig5-data, include=FALSE}
+# Columns represent available_conc (0, 1, 2)
+fig4_r1_data <- combined_results |>
+    filter(task_code %in% c("00000", "01000", "10000", "11000"))
+fig4_r2_data <- combined_results |>
+    filter(task_code %in% c("00000", "00100", "10000", "10100"))
+fig4_r3_data <- combined_results |>
+    filter(
+        task_code %in% c("00000", "00010", "10000", "10010"),
+        CL_spread %in% seq(20, 100, by = 10)
+    )
+fig4_r4_data <- combined_results |>
+    filter(
+        task_code %in% c("00000", "00001", "10000", "10001"),
+        RUV_PK_cv %in% seq(5, 50, by = 5)
+    )
+
+# Recovery fraction per scenario; undefined (NA) when true value equals the population mean
+add_cov2_recovery <- function(row_data) {
+    row_data |>
+        mutate(
+            COV2_recovery = ifelse(
+                abs(COV2_true - COV2_center) < 1e-8,
+                NA_real_,
+                (COV2_est_median - COV2_center) / (COV2_true - COV2_center)
+            )
+        )
+}
+fig4c_r1_data <- add_cov2_recovery(fig4_r1_data)
+fig4c_r2_data <- add_cov2_recovery(fig4_r2_data)
+fig4c_r3_data <- add_cov2_recovery(fig4_r3_data)
+fig4c_r4_data <- add_cov2_recovery(fig4_r4_data)
+
+# ------------------------------------------------------------------------------------------------
+# Whole-population recovery fraction: one value per row of tiles (one y-axis value x one TDM level)
+# ------------------------------------------------------------------------------------------------
+# WHAT is calculated:
+#   The slope of a weighted linear regression through the origin, fitted to the 11 scenarios of a
+#   row of tiles (true missing covariate value -2.5 ... +2.5 SD), regressing
+#     y = FREM estimated median - population mean   (how far FREM places the patient from the mean)
+#   on
+#     x = true value - population mean               (how far the patient truly is from the mean)
+#   Both are in the same units, so the slope is unitless: 0 = FREM always returns the population
+#   mean (FFEM behaviour), 1 = FREM recovers the full deviation from the mean.
+#
+# HOW it is calculated:
+#   slope = sum(w * x * y) / sum(w * x^2)
+#   with w = dnorm(true value in SD), i.e. each scenario is weighted by how common its true value is
+#   in a normally distributed patient population (same weights as for the other figures).
+#   This is the closed-form solution of lm(y ~ 0 + x, weights = w); "0 +" fits through the origin.
+#   On the symmetric grid of true values an intercept would not change the slope, so fitting through
+#   the origin gives the same slope as an ordinary weighted regression.
+#
+# WHY a regression instead of a weighted mean of the tile values:
+#   - Each tile is the ratio r = y / x (the slope of the line from the origin to that one scenario).
+#     Substituting y = r * x gives slope = sum((w * x^2) * r) / sum(w * x^2): a weighted mean of the
+#     same tile values, but with weights w * x^2 instead of w, i.e. a ratio of totals (total
+#     recovered deviation / total deviation) instead of a mean of ratios.
+#   - The 0 SD scenario (x = 0, tile undefined as 0/0) contributes zero to numerator and denominator,
+#     so it needs no exclusion and no renormalisation of the weights; the evenly spaced grid of true
+#     values is kept intact.
+#   - Tiles close to the mean (small x, noisiest ratios) receive little weight.
+#   - Population interpretation: slope = Cov(FREM, true) / Var(true), the share of the
+#     between-patient variability in the missing covariate that FREM recovers from the available
+#     data (exactly rho^2 = COV1-COV2 correlation squared without TDM samples).
+#
+# Output has the same structure as calc_row_expected_summary() so the panel code is unchanged.
+calc_row_recovery_slope <- function(row_data, param_var, digits = 2) {
+    if (is.null(row_data) || nrow(row_data) == 0) {
+        return(data.frame(
+            param_var = character(0),
+            param_val = numeric(0),
+            available_conc = numeric(0),
+            expected_val = numeric(0),
+            label = character(0),
+            stringsAsFactors = FALSE
+        ))
+    }
+
+    param_levels <- sort(unique(as.numeric(row_data[[param_var]])))
+    conc_levels <- sort(unique(row_data$available_conc))
+
+    res_list <- list()
+    idx <- 1
+
+    for (p_val in param_levels) {
+        for (c_val in conc_levels) {
+            # The 11 scenarios of one row of tiles (all true values for this y-axis value and TDM level)
+            sub_df <- row_data |>
+                filter(
+                    abs(as.numeric(.data[[param_var]]) - p_val) < 1e-6,
+                    available_conc == c_val
+                )
+
+            # Population weight of each true value (standard normal density at its SD distance)
+            w <- dnorm(sub_df$COV2_missing_val)
+            # True deviation from the population mean (x-axis of the regression)
+            x <- sub_df$COV2_true - sub_df$COV2_center
+            # FREM-estimated deviation from the population mean (y-axis of the regression)
+            y <- sub_df$COV2_est_median - sub_df$COV2_center
+
+            # Keep scenarios with both values available (the 0 SD scenario stays in: x = 0)
+            ok <- !is.na(w) & !is.na(x) & !is.na(y)
+
+            # Weighted least-squares slope through the origin; undefined if there is no deviation
+            denom <- sum(w[ok] * x[ok]^2)
+            slope <- if (denom > 0) sum(w[ok] * x[ok] * y[ok]) / denom else NA_real_
+
+            res_list[[idx]] <- data.frame(
+                param_var = param_var,
+                param_val = p_val,
+                available_conc = c_val,
+                expected_val = slope,
+                label = sprintf(paste0("%.", digits, "f"), slope),
+                stringsAsFactors = FALSE
+            )
+            idx <- idx + 1
+        }
+    }
+
+    return(do.call(rbind, res_list))
+}
+
+# Whole-population recovery fraction for each row of the figure
+exp_fig4c_r1 <- calc_row_recovery_slope(fig4c_r1_data, "COV1_COV2_corr", digits = 2)
+exp_fig4c_r2 <- calc_row_recovery_slope(fig4c_r2_data, "COV2_CL_corr", digits = 2)
+exp_fig4c_r3 <- calc_row_recovery_slope(fig4c_r3_data, "CL_spread", digits = 2)
+exp_fig4c_r4 <- calc_row_recovery_slope(fig4c_r4_data, "RUV_PK_cv", digits = 2)
+
+# Scale spans at least 0 (no recovery) to 1 (full recovery), extended if overshoot / wrong side occurs
+fig4c_all_vals <- c(
+    fig4c_r1_data$COV2_recovery,
+    fig4c_r2_data$COV2_recovery,
+    fig4c_r3_data$COV2_recovery,
+    fig4c_r4_data$COV2_recovery,
+    exp_fig4c_r1$expected_val,
+    exp_fig4c_r2$expected_val,
+    exp_fig4c_r3$expected_val,
+    exp_fig4c_r4$expected_val
+)
+fig4c_finite_vals <- fig4c_all_vals[
+    !is.na(fig4c_all_vals) & is.finite(fig4c_all_vals)
+]
+limits_fig4c <- range(c(0, 1, fig4c_finite_vals))
+```
+
+```{r fig5-panels, include=FALSE}
+fig4c_titles <- c(
+    fig4c_labels$title_col1,
+    fig4c_labels$title_col2,
+    fig4c_labels$title_col3
+)
+
+# Helper to build one row (heatmap + EV for 3 conc levels); highlight only in 0 TDM column
+make_fig4c_row <- function(row_data, row_exp, y_var, y_label, highlight_y, show_titles = FALSE) {
+    panels <- list()
+    for (c_val in c(0, 1, 2)) {
+        panels[[length(panels) + 1]] <- make_dual_x_heatmap_panel(
+            data = row_data |> filter(available_conc == c_val),
+            x_var = "COV2_missing_val",
+            y_var = y_var,
+            fill_var = "COV2_recovery",
+            limits = limits_fig4c,
+            fill_low = fig4c_fill_low,
+            fill_mid = fig4c_fill_mid,
+            fill_high = fig4c_fill_high,
+            midpoint = fig4c_midpoint,
+            x_label = fig4c_labels$x,
+            y_label = y_label,
+            fill_label = fig4c_labels$fill,
+            title = if (show_titles) fig4c_titles[c_val + 1] else NULL,
+            show_numbers = TRUE,
+            digits = 2,
+            text_size = 2.2,
+            highlight_x = if (c_val == 0) ref_highlight_x else NULL,
+            highlight_y = if (c_val == 0) highlight_y else NULL,
+            # 0 SD scenario: recovery fraction not defined (0/0) -> light grey tile labelled "n.d."
+            na_fill = fig4c_na_fill,
+            na_label = "n.d.",
+            fill_breaks = fig4c_breaks
+        )
+        ev_data <- row_exp |> filter(available_conc == c_val)
+        p_ev <- make_ev_column_panel(
+            data = ev_data,
+            y_var = "param_val",
+            fill_var = "expected_val",
+            label_var = "label",
+            limits = limits_fig4c,
+            fill_low = fig4c_fill_low,
+            fill_mid = fig4c_fill_mid,
+            fill_high = fig4c_fill_high,
+            midpoint = fig4c_midpoint,
+            fill_label = fig4c_labels$fill,
+            text_size = 2.2,
+            fill_breaks = fig4c_breaks
+        )
+        # Reference population outline in the 0 TDM "Whole population" column
+        if (c_val == 0) {
+            p_ev <- add_ev_ref_highlight(
+                p_ev,
+                ev_data,
+                highlight_y,
+                highlight_color = fig4c_refpop_col,
+                highlight_linewidth = refpop_linewidth
+            )
+        }
+        panels[[length(panels) + 1]] <- p_ev
+    }
+    wrap_plots(panels) + plot_layout(widths = c(1, 0.25, 1, 0.25, 1, 0.25))
+}
+
+row1_fig4c <- make_fig4c_row(
+    fig4c_r1_data,
+    exp_fig4c_r1,
+    "COV1_COV2_corr",
+    label_COV1_COV2_corr,
+    ref_highlight_y_r1,
+    show_titles = TRUE
+)
+row2_fig4c <- make_fig4c_row(
+    fig4c_r2_data,
+    exp_fig4c_r2,
+    "COV2_CL_corr",
+    label_COV2_CL_corr,
+    ref_highlight_y_r2
+)
+row3_fig4c <- make_fig4c_row(
+    fig4c_r3_data,
+    exp_fig4c_r3,
+    "CL_spread",
+    label_CL_spread,
+    ref_highlight_y_r3
+)
+row4_fig4c <- make_fig4c_row(
+    fig4c_r4_data,
+    exp_fig4c_r4,
+    "RUV_PK_cv",
+    label_RUV_PK_cv,
+    ref_highlight_y_r4
+)
+
+fig4c_labeled <- (row1_fig4c /
+    row2_fig4c /
+    row3_fig4c /
+    row4_fig4c /
+    guide_area()) +
+    plot_layout(heights = c(1, 1, 1, 1, 0.25), guides = "collect") &
+    theme(
+        legend.position = "bottom",
+        # right margin keeps the long legend title clear of the first tick label ("0.0")
+        legend.title = element_text(size = 11, face = "bold", margin = margin(r = 15)),
+        legend.text = element_text(size = 10)
+    )
+```
+
+```{r display-fig5-labeled, echo=FALSE, fig.width=16, fig.height=15}
+fig4c_labeled
 ```
 
 ---
@@ -4431,42 +2461,280 @@ figS1 <- (p_figS1_p1 / p_figS1_p2 / p_figS1_p3 / p_legends) +
 figS1
 ```
 
+---
+
+# Figure S2: Absolute bias comparison between FREM and FFEM
+
+Absolute bias of FREM and FFEM with 0 TDM samples (left column) and 1 TDM sample (right column), on an identical y-axis scale. The first row varies the mCOV value with all other variables at their reference values; the other rows vary the aCOV-mCOV correlation, the mCOV-CL correlation, the total IIV in CL and the RUV at an mCOV value of -2 SD.
+
+```{r figS2-panels, include=FALSE}
+# Helper function to create line plots with optional standardized y-axis limits and titles
+make_bias_line_plot <- function(
+    data,
+    x_var,
+    x_label,
+    y_limits = NULL,
+    title = NULL
+) {
+    # Guard against empty dataset
+    if (nrow(data) == 0) {
+        p <- ggplot() +
+            theme_FU() +
+            labs(title = title, x = x_label, y = label_median_abs_pred_error)
+        if (!is.null(title)) {
+            p <- p +
+                theme(
+                    plot.title = element_text(
+                        size = 11,
+                        face = "bold",
+                        hjust = 0.5
+                    )
+                )
+        }
+        if (!is.null(y_limits)) {
+            p <- p + scale_y_continuous(limits = y_limits)
+        }
+        return(p)
+    }
+
+    # Pivot data to long format for easier plotting with ggplot
+    plot_data <- data |>
+        select(all_of(x_var), median_FREM_abs_bias, median_FEM_abs_bias) |>
+        pivot_longer(
+            cols = c(median_FREM_abs_bias, median_FEM_abs_bias),
+            names_to = "model",
+            values_to = "median_abs_bias"
+        ) |>
+        mutate(
+            model = ifelse(model == "median_FREM_abs_bias", "FREM", "FFEM")
+        )
+
+    # Ensure x is numeric if it isn't already
+    plot_data[[x_var]] <- as.numeric(as.character(plot_data[[x_var]]))
+
+    breaks_val <- sort(unique(plot_data[[x_var]]))
+    breaks_val <- breaks_val[!is.na(breaks_val)]
+
+    p <- ggplot(
+        plot_data,
+        aes(
+            x = .data[[x_var]],
+            y = median_abs_bias,
+            color = model,
+            group = model
+        )
+    ) +
+        geom_point() +
+        geom_line() +
+        scale_color_manual(values = c("FREM" = col_FREM, "FFEM" = col_FFEM)) +
+        scale_x_continuous(breaks = breaks_val) +
+        theme_FU() +
+        labs(
+            title = title,
+            x = x_label,
+            y = label_median_abs_pred_error,
+            color = "Model"
+        )
+
+    if (!is.null(title)) {
+        p <- p +
+            theme(
+                plot.title = element_text(size = 11, face = "bold", hjust = 0.5)
+            )
+    }
+
+    # Enforce common y-axis limits within the composite figure
+    if (!is.null(y_limits)) {
+        p <- p + scale_y_continuous(limits = y_limits)
+    }
+
+    return(p)
+}
+
+# --- Merged 5x2 plot: 5 variables (rows, with varying COV2 row first) x 0 & 1 TDM (columns) with shared y-axis limits ---
+make_merged_bias_plot_0_1_with_cov2 <- function() {
+    # Row 0: Varying COV2_missing_val with all other parameters at reference value (tasks 00000 and 10000)
+    r0_c0 <- combined_results |>
+        filter(available_conc == 0, task_code %in% c("00000", "10000")) |>
+        arrange(as.numeric(COV2_missing_val))
+    r0_c1 <- combined_results |>
+        filter(available_conc == 1, task_code %in% c("00000", "10000")) |>
+        arrange(as.numeric(COV2_missing_val))
+
+    # Rows 1-4: Filter data for COV2_missing_val == -2 for conc 0 and conc 1
+    data_c0 <- combined_results |>
+        filter(COV2_missing_val == -2, available_conc == 0)
+    data_c1 <- combined_results |>
+        filter(COV2_missing_val == -2, available_conc == 1)
+
+    # 0 TDM data by variable
+    r1_c0 <- data_c0 |>
+        filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_c0 <- data_c0 |>
+        filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_c0 <- data_c0 |>
+        filter(
+            task_code %in% c("00000", "00010", "10000", "10010"),
+            CL_spread %in% seq(20, 100, by = 10)
+        )
+    r4_c0 <- data_c0 |>
+        filter(
+            task_code %in% c("00000", "00001", "10000", "10001"),
+            RUV_PK_cv %in% seq(5, 50, by = 5)
+        )
+
+    # 1 TDM data by variable
+    r1_c1 <- data_c1 |>
+        filter(task_code %in% c("00000", "01000", "10000", "11000"))
+    r2_c1 <- data_c1 |>
+        filter(task_code %in% c("00000", "00100", "10000", "10100"))
+    r3_c1 <- data_c1 |>
+        filter(
+            task_code %in% c("00000", "00010", "10000", "10010"),
+            CL_spread %in% seq(20, 100, by = 10)
+        )
+    r4_c1 <- data_c1 |>
+        filter(
+            task_code %in% c("00000", "00001", "10000", "10001"),
+            RUV_PK_cv %in% seq(5, 50, by = 5)
+        )
+
+    # Pool y-values across all 10 panels to compute common y-axis limits
+    all_y_01 <- c(
+        r0_c0$median_FREM_abs_bias,
+        r0_c0$median_FEM_abs_bias,
+        r1_c0$median_FREM_abs_bias,
+        r1_c0$median_FEM_abs_bias,
+        r2_c0$median_FREM_abs_bias,
+        r2_c0$median_FEM_abs_bias,
+        r3_c0$median_FREM_abs_bias,
+        r3_c0$median_FEM_abs_bias,
+        r4_c0$median_FREM_abs_bias,
+        r4_c0$median_FEM_abs_bias,
+        r0_c1$median_FREM_abs_bias,
+        r0_c1$median_FEM_abs_bias,
+        r1_c1$median_FREM_abs_bias,
+        r1_c1$median_FEM_abs_bias,
+        r2_c1$median_FREM_abs_bias,
+        r2_c1$median_FEM_abs_bias,
+        r3_c1$median_FREM_abs_bias,
+        r3_c1$median_FEM_abs_bias,
+        r4_c1$median_FREM_abs_bias,
+        r4_c1$median_FEM_abs_bias
+    )
+    finite_y_01 <- all_y_01[!is.na(all_y_01) & is.finite(all_y_01)]
+    common_y_limits_01 <- if (length(finite_y_01) > 0) {
+        range(finite_y_01)
+    } else {
+        NULL
+    }
+
+    # Create the 10 individual line plots sharing the common y-axis limits
+    # Row 0: COV2_missing_val (with column header titles)
+    p_r0_c0 <- make_bias_line_plot(
+        r0_c0,
+        "COV2_missing_val",
+        label_COV2_missing_val,
+        y_limits = common_y_limits_01,
+        title = "0 TDM samples provided"
+    )
+    p_r0_c1 <- make_bias_line_plot(
+        r0_c1,
+        "COV2_missing_val",
+        label_COV2_missing_val,
+        y_limits = common_y_limits_01,
+        title = "1 TDM sample provided"
+    )
+
+    # Row 1: COV1_COV2_corr
+    p_r1_c0 <- make_bias_line_plot(
+        r1_c0,
+        "COV1_COV2_corr",
+        label_COV1_COV2_corr,
+        y_limits = common_y_limits_01
+    )
+    p_r1_c1 <- make_bias_line_plot(
+        r1_c1,
+        "COV1_COV2_corr",
+        label_COV1_COV2_corr,
+        y_limits = common_y_limits_01
+    )
+
+    # Row 2: COV2_CL_corr
+    p_r2_c0 <- make_bias_line_plot(
+        r2_c0,
+        "COV2_CL_corr",
+        label_COV2_CL_corr,
+        y_limits = common_y_limits_01
+    )
+    p_r2_c1 <- make_bias_line_plot(
+        r2_c1,
+        "COV2_CL_corr",
+        label_COV2_CL_corr,
+        y_limits = common_y_limits_01
+    )
+
+    # Row 3: CL_spread
+    p_r3_c0 <- make_bias_line_plot(
+        r3_c0,
+        "CL_spread",
+        label_CL_spread,
+        y_limits = common_y_limits_01
+    )
+    p_r3_c1 <- make_bias_line_plot(
+        r3_c1,
+        "CL_spread",
+        label_CL_spread,
+        y_limits = common_y_limits_01
+    )
+
+    # Row 4: RUV_PK_cv
+    p_r4_c0 <- make_bias_line_plot(
+        r4_c0,
+        "RUV_PK_cv",
+        label_RUV_PK_cv,
+        y_limits = common_y_limits_01
+    )
+    p_r4_c1 <- make_bias_line_plot(
+        r4_c1,
+        "RUV_PK_cv",
+        label_RUV_PK_cv,
+        y_limits = common_y_limits_01
+    )
+
+    # Combine into 5 rows x 2 columns layout using patchwork
+    (p_r0_c0 | p_r0_c1) /
+        (p_r1_c0 | p_r1_c1) /
+        (p_r2_c0 | p_r2_c1) /
+        (p_r3_c0 | p_r3_c1) /
+        (p_r4_c0 | p_r4_c1) +
+        plot_layout(guides = "collect") &
+        theme(legend.position = "bottom")
+}
+
+new_bias_plots_0_1_combined_5rows <- make_merged_bias_plot_0_1_with_cov2()
+```
+
+```{r display-figS2, echo=FALSE, fig.width=11, fig.height=17.5}
+new_bias_plots_0_1_combined_5rows
+```
+
 ```{r export-figures, eval=FALSE, include=FALSE}
 # ==============================================================================
 # Export figures to publication folder (commented out for now)
 # ==============================================================================
 
 # --- Figure 3 ---
-# ggsave(here("output/figures/figure_3_labeled.svg"), fig3_labeled, device = grDevices::svg, width = 15, height = 12)
-# ggsave(here("output/figures/figure_3_labeled.png"), fig3_labeled, width = 15, height = 12)
 # ggsave(here("output/figures/figure_3_labeled_refpop.svg"), fig3_labeled_refpop, device = grDevices::svg, width = 15, height = 12)
 # ggsave(here("output/figures/figure_3_labeled_refpop.png"), fig3_labeled_refpop, width = 15, height = 12)
 
 # --- Figure 4 ---
-# ggsave(here("output/figures/figure_4_labeled.svg"), fig4_labeled, device = grDevices::svg, width = 16, height = 15.5)
-# ggsave(here("output/figures/figure_4_labeled.png"), fig4_labeled, width = 16, height = 15.5)
-# ggsave(here("output/figures/figure_4_labeled_refpop.svg"), fig4_labeled_refpop, device = grDevices::svg, width = 16, height = 15.5)
-# ggsave(here("output/figures/figure_4_labeled_refpop.png"), fig4_labeled_refpop, width = 16, height = 15.5)
-
-# --- Figure 4b ---
-# ggsave(here("output/figures/figure_4b_labeled.svg"), fig4b_labeled, device = grDevices::svg, width = 16, height = 15)
-# ggsave(here("output/figures/figure_4b_labeled.png"), fig4b_labeled, width = 16, height = 15)
-
-# --- Figure 4c ---
-# ggsave(here("output/figures/figure_4c_labeled.svg"), fig4c_labeled, device = grDevices::svg, width = 16, height = 15)
-# ggsave(here("output/figures/figure_4c_labeled.png"), fig4c_labeled, width = 16, height = 15)
-# ggsave(here("output/figures/figure_4c_regression.svg"), fig4c_regression, device = grDevices::svg, width = 12, height = 10.5)
-# ggsave(here("output/figures/figure_4c_regression.png"), fig4c_regression, width = 12, height = 10.5)
-# ggsave(here("output/figures/figure_4d_labeled.svg"), fig4d_labeled, device = grDevices::svg, width = 16, height = 15)
-# ggsave(here("output/figures/figure_4d_labeled.png"), fig4d_labeled, width = 16, height = 15)
-# ggsave(here("output/figures/figure_4e_labeled.svg"), fig4e_labeled, device = grDevices::svg, width = 16, height = 15)
-# ggsave(here("output/figures/figure_4e_labeled.png"), fig4e_labeled, width = 16, height = 15)
+# ggsave(here("output/figures/figure_4_labeled_refpop.svg"), fig5_labeled_refpop, device = grDevices::svg, width = 6.8, height = 14)
+# ggsave(here("output/figures/figure_4_labeled_refpop.png"), fig5_labeled_refpop, width = 6.8, height = 14)
 
 # --- Figure 5 ---
-# ggsave(here("output/figures/figure_5_labeled.svg"), fig5_labeled, device = grDevices::svg, width = 6.8, height = 14)
-# ggsave(here("output/figures/figure_5_labeled.png"), fig5_labeled, width = 6.8, height = 14)
-# ggsave(here("output/figures/figure_5_labeled_refpop.svg"), fig5_labeled_refpop, device = grDevices::svg, width = 6.8, height = 14)
-# ggsave(here("output/figures/figure_5_labeled_refpop.png"), fig5_labeled_refpop, width = 6.8, height = 14)
+# ggsave(here("output/figures/figure_5_labeled.svg"), fig4c_labeled, device = grDevices::svg, width = 16, height = 15)
+# ggsave(here("output/figures/figure_5_labeled.png"), fig4c_labeled, width = 16, height = 15)
 
 # --- Figure S1 ---
 # ggsave(here("output/figures/figure_S1.svg"), figS1, device = grDevices::svg, width = 11, height = 12)
