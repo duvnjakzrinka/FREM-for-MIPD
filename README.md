@@ -1,214 +1,153 @@
-# Simulation Study: Full Random-Effects Models (FREM) vs Full Fixed-Effects Models (FFEM) for Model-Informed Precision Dosing (MIPD) with Missing Covariates
+# FREM vs. FFEM for MIPD with Missing Covariates
 
-## 📖 Project Overview
+This repository contains the simulation pipeline, NONMEM templates, and analysis scripts for conducting research described in "Full random-effects models (FREM) for model-informed precision dosing (MIPD): theoretical foundation and benefits when covariate data is missing"
 
-### Background
-In clinical practice, missing covariate data (e.g., genetic tests, biomarkers) often limits the application of Model-Informed Precision Dosing (MIPD). Traditionally, when a covariate in a fixed-effects model is missing, its typical (population median) value is assumed. This assumption can lead to biased *a priori* predictions (since other covariate effects are conditioned on the missing covariate) and biased *a posteriori* predictions (due to unaccounted inter-individual variability). 
+## Study overview
 
-**Full Random-Effects Models (FREM)** model covariates as random effects alongside pharmacokinetic (PK) parameters, treating them as observations. This implicit handling of missing data, along with the ability to handle correlated covariates, makes FREM a promising approach for MIPD.
+The study starts from a 4-dimensional multivariate normal (MVN) joint distribution of two pharmacokinetic parameters (`CL`, `Vc`) and two correlated covariates (`COV1`, `COV2`). From this joint distribution:
 
-### Objectives
-This simulation study investigates whether, and under what conditions, utilizing FREM provides predictive advantages over Full Fixed-Effects Models (FFEM) within an MIPD workflow when a covariate is missing for an individual.
+1. A 3D conditional MVN distribution (conditioned on a fixed true value of `COV2`) is used in NONMEM to simulate virtual patients whose `COV2` value is subsequently treated as missing.
+2. FREM uses the full 4D joint distribution, so observed covariates and drug concentrations jointly inform the missing covariate and individual PK parameters.
+3. FFEM uses the 2D conditional distribution (conditioned on both covariates) and imputes the missing `COV2` with the population center.
+4. Predictive performance (trough concentration bias, clearance estimates, estimated `COV2`, and 90% prediction interval coverage) is evaluated with 0, 1, and 2 available trough Therapeutic Drug Monitoring (TDM) samples.
 
----
+## Precomputed files included
 
-## 🔬 Methodology Pipeline
+All simulation outputs can be generated from scratch using the pipeline described below. However, so that readers can reproduce the publication figures and inspect the reference models without installing or running NONMEM, the repository already includes:
 
-The project evaluates predictive performance by manipulating multivariate normal (MVN) distributions of PK parameters and covariates:
+- The overall results table across all evaluated scenarios: `output/tables/summary_scenario_results.csv` (covering base models `01_short_opposite`, `03_short_same`, and `04_long_opposite`).
+- The reference scenario files (`01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20`, study design `01`):
+  - Scenario parameters: `config/true_mod_params/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R`
+  - Variance-covariance bundle: `artifacts/varcov/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_varcov_bundle.rds`
+  - NONMEM control streams (`.mod`) for data simulation (`all_sim`) and FREM/FFEM runs with 0, 1, and 2 TDM samples in `artifacts/NONMEM/`
+  - NONMEM output tables (`.tab`) for FREM and FFEM with 0 and 1 TDM samples in `artifacts/NONMEM/`
 
-1. **Base Joint Distribution:** A 4-dimensional joint MVN distribution of covariates (COV1, COV2) and PK parameters (CL, Vc) describing the typical population (**FREM**).
-2. **Data Simulation:** The 4D MVN is mathematically converted into a 3D conditional MVN distribution conditioned on one covariate (COV2). This is used to simulate a test population of patients in NONMEM where the conditioned covariate is set to "missing".
-3. **Model Derivation:** The 4D MVN is also converted into a 2D conditional MVN distribution (conditioned on *all* covariates) to represent the **FFEM**.
-4. **Predictive Evaluation:**
-   - **FFEM Evaluation:** Missing covariates are imputed with the typical population center (median).
-   - **FREM Evaluation:** Missing covariates are implicitly estimated from other observed covariates and PK data.
-5. **Evaluation Metrics:** Absolute and relative prediction errors for drug concentrations (at trough), individual clearance (CL) estimates, and covariate estimations across 0, 1, and 2 available Therapeutic Drug Monitoring (TDM) samples.
+## Requirements and setup
 
----
+- R (developed with R 4.4.3; exact package versions are recorded in `renv.lock`)
+- Quarto (for rendering `.qmd` reports to HTML)
+- NONMEM and PsN (`execute` on system `PATH`), required only if re-running simulations from scratch. Note that `src/utils_execute_NONMEM.R` invokes PsN via R's `shell()` function (Windows). On Linux or macOS, replace `shell()` with `system()` in that file.
 
-## 📂 Project Architecture
+After cloning the repository, open R in the project root directory (where `.Rprofile` activates `renv`) and restore the package library:
 
-The project is organized into four main directories:
+```r
+renv::restore()
+```
 
-- `config/`: Contains run control settings, study designs, model templates, and scenario parameter files.
-- `src/`: Contains all R scripts and Quarto documents orchestrating the simulation, NONMEM executions, analysis, and reporting.
-- `artifacts/`: Intermediate storage for generated NONMEM model files (`.mod`), simulation/prediction tables (`.tab`), dataset CSVs, and variance-covariance bundles (`.rds`).
-- `output/`: Final user-facing results, including per-scenario summary CSVs (`output/tables/per_scenario/`), merged cross-scenario tables (`output/tables/`), figures (`output/figures/per_scenario/`), reports (`output/src/`), and execution logs (`output/logs/`).
+## Reproducing the publication figures (without NONMEM)
 
----
+Run all commands from the repository root directory. Rendered HTML reports (with embedded plots) are saved under `output/src/` (as configured in `_quarto.yml`).
 
-## 🛠️ How to Execute Scenarios
+### 1. Global results across scenarios (Figures 3, 4, 5, and S1 to S8)
 
-There are two primary ways to run simulations in this repository:
-1. **Running a Custom Scenario on Your Own (Single or Manual Selection)**
-2. **Generating and Running Scenarios in Batches (Grid Search)**
-
----
-
-### Workflow 1: Creating and Running a Custom Scenario on Your Own
-
-If you want to test a specific parameter combination (e.g., custom clearance, correlation, or covariate missingness level):
-
-#### Step 1: Create your scenario file
-All custom scenario parameter files must be placed in the `config/true_mod_params/` folder with a `.R` extension.
-
-The easiest way is to copy an existing scenario file or base template (e.g., from `config/base_models/`):
+Render `src/05_results_global.qmd`, which reads `output/tables/summary_scenario_results.csv`:
 
 ```bash
-# Example: copy a base model to create a new custom scenario
-cp config/base_models/01_short_opposite.R config/true_mod_params/my_custom_scenario.R
+quarto render src/05_results_global.qmd -P base_model:01_short_opposite --output 05_results_global_01_short_opposite.html
 ```
 
-#### Step 2: Edit parameters inside your scenario file
-Open your newly created file (`config/true_mod_params/my_custom_scenario.R`) and set your parameters:
+To generate the supplementary sensitivity reports for the other base models without overwriting the first HTML file, pass `03_short_same` or `04_long_opposite` with separate output names:
 
-```R
-# Identifier and description
-scenario_no <- 'my_custom_scenario'
-scenario_description <- 'Custom Scenario: High IIV and Strong Correlation'
-
-# True PK parameters (1-compartment IV model)
-CL_median <- 4    # Median clearance (L/h)
-VC_median <- 40   # Median volume of distribution (L)
-PK_dist <- "lognorm" # "lognorm" or "norm"
-
-# Inter-individual variability (IIV) in PK parameters
-CL_spread <- 80   # CV% for lognorm (or SD for norm)
-VC_spread <- 20   # CV% for lognorm (or SD for norm)
-CL_VC_corr <- 0.4 # Correlation between CL and Vc
-
-# Missing Covariate (COV2)
-COV2_dist <- "norm"
-COV2_center <- 70   # Population mean/center
-COV2_spread <- 25   # Standard deviation
-COV2_missing_val <- -2 # Missing value expressed as number of SDs from mean (e.g. -2, 0, 1.5)
-
-# Observed Covariate (COV1)
-COV1_dist <- "norm"
-COV1_center <- 50
-COV1_spread <- 10
-
-# Correlation structure
-COV1_COV2_corr <- -0.5 # Correlation between COV1 and COV2
-COV2_CL_corr   <- 0.7  # Correlation between missing COV2 and CL
-COV2_VC_corr   <- 0.4  # Correlation between missing COV2 and Vc
-COV1_CL_corr   <- -0.3 # Correlation between observed COV1 and CL
-COV1_VC_corr   <- -0.4 # Correlation between observed COV1 and Vc
-
-# Residual unexplained variability (RUV)
-RUV_PK_cv <- 20 # Proportional residual error (%)
-RUV_COV2_sigma <- "0.0000001 FIX" # Additive residual variance for missing covariate
+```bash
+quarto render src/05_results_global.qmd -P base_model:03_short_same --output 05_results_global_03_short_same.html
+quarto render src/05_results_global.qmd -P base_model:04_long_opposite --output 05_results_global_04_long_opposite.html
 ```
 
-#### Step 3: Configure `config/run_control.yml`
-Open `config/run_control.yml` and adjust the settings:
+(Optional standalone `ggsave()` calls for exporting SVG/PNG files to `output/figures/` are included at the end of `src/05_results_global.qmd`.)
 
-1. **Turn off grid generation**: Set `generate_scenarios: FALSE`.
-2. **Specify your scenario**: Add your scenario name (with or without `.R`) under `scenario_to_run_no`:
-   ```yaml
-   generate_scenarios: FALSE
-   
-   scenario_to_run_no:
-     - "my_custom_scenario"
-   ```
-   *(Note: You can list multiple scenario names to run them sequentially, or specify `"all"` to run all scenario files found in `config/true_mod_params/`).*
+### 2. Reference scenario PK profiles and 90% prediction intervals (Figure 6)
 
-3. **Select workflow parts to run**:
-   ```yaml
-   parts_to_run:
-     - "all" # Options: "all", "results_production", "results_analysis", "across_scenarios"
-   ```
-4. **Choose concentration availability (TDM samples)**:
-   ```yaml
-   conc_av:
-     - 0 # A priori (0 samples)
-     - 1 # 1 sample available at 24h
-     - 2 # 2 samples available at 24h & 48h
-   ```
-5. **Choose study design**:
-   ```yaml
-   design_to_run_no:
-     - "01" # References config/study_design/01_q1d.R
-   ```
-6. **Set prediction interval coverage calculation**:
-   ```yaml
-   prediction_interval: TRUE # Set TRUE to derive 5th-95th percentile coverage via rxode2
-   ```
+Render `src/03_scenario_key_plots_pk_profile.qmd`, which uses the included reference scenario `.tab` files and `_varcov_bundle.rds`:
 
-#### Step 4: Run the main controller
-In R or RStudio, run:
-```R
+```bash
+quarto render src/03_scenario_key_plots_pk_profile.qmd
+```
+
+### 3. Within-scenario 6-panel analysis for the reference scenario (Figure 7)
+
+Run `src/03_scenario_results.R` in R with `conc_av = 0`:
+
+```r
+params <- list(
+  scenario_source_file = "config/true_mod_params/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
+  design_source_file = "config/study_design/01_q1d.R",
+  conc_av = 0
+)
+source("src/03_scenario_results.R")
+```
+
+This writes the 6-panel figure to `output/figures/per_scenario/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20_01_0.png` and the single-scenario summary table to `output/tables/per_scenario/`.
+
+### 4. Step-by-step R reproduction of NONMEM EBE/MAP estimation
+
+Render `src/06_reproduce_EBE_in_R.qmd` to reproduce NONMEM's FREM and FFEM empirical Bayes estimates directly in R for the representative patient of Figure 6 (ID 284):
+
+```bash
+quarto render src/06_reproduce_EBE_in_R.qmd
+```
+
+By default `run_nonmem` is set to `false`, so the report runs entirely in R and compares the results against the reference NONMEM values. Pass `-P run_nonmem:true` (and set `nm_version` if needed) to re-run NONMEM locally.
+
+## Running the simulation pipeline from scratch (requires NONMEM)
+
+The full pipeline is controlled by `config/run_control.yml` and launched from R in the repository root:
+
+```r
 source("src/00_main_controller.R")
 ```
 
----
+### Key settings in `config/run_control.yml`
 
-### Workflow 2: Generating and Running Scenarios in Batches
+- `parts_to_run`:
+  - `"all"`: run every step from model creation to merging and global reporting.
+  - `"results_production"`: create models/data, run NONMEM, and evaluate per-scenario results.
+  - `"results_analysis"`: run `03_scenario_results.R` (and prediction intervals if enabled) on existing NONMEM `.tab` files.
+  - `"across_scenarios"`: merge `output/tables/per_scenario/summary_*.csv` into `output/tables/summary_scenario_results.csv` and render `src/05_results_global.qmd`.
+- `conc_av`: list of TDM settings to evaluate (`0`, `1`, `2` available trough concentrations).
+- `design_to_run_no`: study design ID matching a file in `config/study_design/` (for example, `"01"` for `01_q1d.R`).
+- `prediction_interval`: `TRUE` or `FALSE`. Enables parallel `rxode2` simulations (`future.apply`) for 90% prediction interval coverage (computationally intensive).
+- `generate_pk_profile_plots`: `TRUE` or `FALSE`. Controls whether `src/03_scenario_key_plots_pk_profile.qmd` is rendered for each scenario.
 
-When evaluating trends across a grid of parameter values, scenarios can be automatically generated and executed in batches.
+### Running a single or custom scenario
 
-#### Method A: Automated Single Grid Search via `config/run_control.yml`
+1. Create a scenario `.R` file in `config/true_mod_params/` (for example, copy a template from `config/base_models/` or copy the included reference scenario file and edit its parameters).
+2. In `config/run_control.yml`, set `generate_scenarios: FALSE` and list the scenario filename (with or without `.R`) under `scenario_to_run_no`. Setting `scenario_to_run_no` to `"all"` runs all scenario files currently in `config/true_mod_params/`.
+3. Run `source("src/00_main_controller.R")`.
 
-1. Open `config/run_control.yml`.
-2. Enable scenario generation:
-   ```yaml
-   generate_scenarios: TRUE
-   ```
-3. Configure the `scenario_grid` block:
-   - `base_file`: The template scenario file located in `config/base_models/`.
-   - `variables`: Define the parameter range using `min`, `max`, and `length_out` for each variable:
-   ```yaml
-   scenario_grid:
-     base_file: "01_short_opposite.R"
-     variables:
-       COV2_missing_val: { min: -2.5, max: 2.5, length_out: 11 } # Varies from -2.5 to +2.5 SD
-       COV1_COV2_corr:   { min: -0.5, max: -0.5, length_out: 1 }  # Kept constant
-       COV2_CL_corr:     { min: 0.1,  max: 0.9, length_out: 9 }  # Varies from 0.1 to 0.9
-       CL_spread:        { min: 80,   max: 80,  length_out: 1 }  # Kept constant
-       RUV_PK_cv:        { min: 20,   max: 20,  length_out: 1 }  # Kept constant
-   ```
-4. Run the main controller:
-   ```R
-   source("src/00_main_controller.R")
-   ```
-   **What happens automatically**:
-   - `src/utils_generate_scenarios.R` interpolates the grid and creates corresponding `.R` files in `config/true_mod_params/`.
-   - Files are named using the base model ID and a 5-digit binary code prefix (e.g. `01_10100___...`) indicating which of the 5 parameters deviate from the base template.
-   - The controller executes all generated scenarios sequentially, creates summary files in `output/tables/per_scenario/`, merges them into `output/tables/summary_scenario_results.csv`, and renders the global report `05_results_global.html`.
-   - **Smart Caching**: Scenarios that already have completed output tables are automatically skipped.
+Scenarios that already have all requested per-scenario summary CSVs in `output/tables/per_scenario/` are skipped automatically when `generate_scenarios: FALSE`.
 
----
+### Running an automated parameter sweep
 
-#### Method B: Automated Scenario Sweep via `config/run_control.yml`
+1. In `config/run_control.yml`, set `generate_scenarios: TRUE`.
+2. Under `scenario_grid`, select `base_file` (from `config/base_models/`), set the range for the primary variable `COV2_missing_val` (`min`, `max`, `by`), and define ranges for each secondary variable under `variables:` (`COV1_COV2_corr`, `COV2_CL_corr`, `CL_spread`, `RUV_PK_cv`).
+3. Run `source("src/00_main_controller.R")`.
 
-To evaluate parameter variations across multiple dimensions (e.g. correlation, IIV, and RUV vs. missing covariate value):
+`src/utils_generate_scenarios.R` crosses each secondary variable one at a time against `COV2_missing_val` while holding the remaining variables at the base model defaults, and writes the resulting `.R` parameter files to `config/true_mod_params/`. Scenarios whose required NONMEM `.tab` files already exist in `artifacts/NONMEM/` are skipped. Once scenario runs finish, the controller merges all per-scenario CSVs into `output/tables/summary_scenario_results.csv` and renders `src/05_results_global.qmd` for each base model present in the table.
 
-1. Configure `scenario_grid` in `config/run_control.yml` with `COV2_missing_val` as the primary sweep variable and each secondary variable under `variables:` with step size (`by:`).
-2. Run the pipeline directly:
-   ```R
-   source("src/00_main_controller.R")
-   ```
-   **What happens**:
-   - `src/utils_generate_scenarios.R` crosses each secondary variable with `COV2_missing_val` (while holding other variables at template defaults), avoiding a 5D Cartesian explosion.
-   - The controller executes any new or updated scenarios, merges results, and renders the synthesis reports.
+## Repository layout
 
----
+- `config/`: Run control (`run_control.yml`), base model templates (`base_models/`), scenario parameter files (`true_mod_params/`), study designs (`study_design/`), NONMEM control stream templates (`NONMEM_templates/`), `nlmixr2`/`rxode2` model definition (`nlmixr/1-cmt.R`), and shared `ggplot2` theme (`ggplot_theme_FU.R`).
+- `src/`: Pipeline scripts, Quarto reports, and utility functions.
+- `artifacts/`: Generated datasets (`data/`), variance-covariance bundles (`varcov/`), and NONMEM models/tables (`NONMEM/`). Ignored by Git except for the reference scenario files listed above.
+- `output/`: Per-scenario and merged summary tables (`tables/`), figures (`figures/`), rendered Quarto reports (`src/`), and error logs (`logs/`). Ignored by Git except for `output/tables/summary_scenario_results.csv`.
+- `LaTeX_reports/`: Mathematical derivations of EBEs and FREM in LaTeX.
 
-## 📜 Description of Core Scripts in `src/`
+### Scripts in `src/`
 
-- **[00_main_controller.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/00_main_controller.R)**: Master pipeline orchestrator. Reads `config/run_control.yml`, manages logging, calls NONMEM, runs data processing, and compiles final outputs.
-- **[01_scenario.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/01_scenario.R)**: Computes multivariate normal parameters, sets up conditional covariance matrices, generates scaffold datasets, and produces NONMEM model files (`.mod`).
-- **[02_scenario_data.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/02_scenario_data.R)**: Post-processes simulated NONMEM tables into scenario datasets corresponding to 0, 1, or 2 available concentration measurements.
-- **[03_scenario_results.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/03_scenario_results.R)**: Evaluates prediction bias (FEM vs FREM), exports single-scenario CSV summaries to `output/tables/per_scenario/`, and creates 6-panel diagnostic figures (`output/figures/per_scenario/`).
-- **[03_scenario_results_prediction_interval.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/03_scenario_results_prediction_interval.R)**: Calculates 5th–95th percentile prediction interval coverage for FREM and FEM via parallelized ODE simulations (`rxode2` / `nlmixr2`).
-- **[03_scenario_key_plots_pk_profile.qmd](file:///c:/Users/duvnj/repos/KP-FREM02/src/03_scenario_key_plots_pk_profile.qmd)**: Diagnostic report illustrating individual PK curves and prediction intervals for 5 representative patients.
-- **[04_merge_results_across_scenarios.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/04_merge_results_across_scenarios.R)**: Consolidates all individual `summary_*.csv` files from `output/tables/per_scenario/` into a single master table: `output/tables/summary_scenario_results.csv`.
-- **[05_results_global.qmd](file:///c:/Users/duvnj/repos/KP-FREM02/src/05_results_global.qmd)**: Comprehensive synthesis report producing publication heatmaps (difference in absolute bias, FREM-estimated vs true missing covariate, interval coverages, and sensitivity slopes).
-- **[run_batch_scenarios.R](file:///c:/Users/duvnj/repos/KP-FREM02/src/run_batch_scenarios.R)**: Convenience wrapper to trigger `src/00_main_controller.R`.
-- **Utility scripts (`utils_*.R`)**:
-  - `utils_execute_NONMEM.R`: Executes NONMEM runs via PsN's `execute`.
-  - `utils_generate_scenarios.R`: Grid expansion logic for automated batch generation.
-  - `utils_conversions.R`: Matrix math for conditional multivariate normal distributions.
-  - `utils_logging.R`: Timestamped console and lazy file logger.
-  - `utils_replace_tokens.R`: Template engine for parameterizing NONMEM `.mod` files.
-  - `utils_setup.R`: Validates and creates required workspace directories.
+- `00_main_controller.R`: Main entry point. Reads `config/run_control.yml` and runs scenario generation, NONMEM execution, per-scenario analysis, table merging, and report rendering.
+- `01_scenario.R`: Derives conditional MVN parameters, saves the variance-covariance bundle, builds the simulation scaffold dataset, and writes NONMEM `.mod` files from templates.
+- `02_scenario_data.R`: Processes the simulated NONMEM table into 0-, 1-, and 2-TDM datasets for FREM and FFEM evaluation.
+- `03_scenario_results.R`: Computes prediction bias metrics (FREM vs. FFEM), writes per-scenario summary CSVs, and saves the 6-panel scenario figure.
+- `03_scenario_results_prediction_interval.R`: Computes 5th to 95th percentile prediction interval coverage in parallel using `rxode2` and `future.apply`.
+- `03_scenario_key_plots_pk_profile.qmd`: Quarto report generating individual PK profiles and 90% prediction intervals for representative patients.
+- `04_merge_results_across_scenarios.R`: Combines `output/tables/per_scenario/summary_*.csv` into `output/tables/summary_scenario_results.csv`.
+- `05_results_global.qmd`: Quarto report generating the cross-scenario heatmaps and summary plots.
+- `06_reproduce_EBE_in_R.qmd`: Standalone Quarto report reproducing NONMEM's FREM and FFEM MAP/EBE calculations in R.
+- `utils_conversions.R`: Matrix algebra helpers for converting between parameter scales and deriving conditional MVN distributions.
+- `utils_execute_NONMEM.R`: Wrapper calling PsN `execute` inside `artifacts/NONMEM/`.
+- `utils_generate_scenarios.R`: Generates scenario parameter files in `config/true_mod_params/` from `scenario_grid`.
+- `utils_icons.R`: Standalone helper script for generating schematic SVG icons.
+- `utils_logging.R`: Console and file logging helper used by the controller.
+- `utils_matrix_check.R`: Diagnostic checks for covariance matrix symmetry, definiteness, and correlation bounds.
+- `utils_replace_tokens.R`: Token substitution helper for filling NONMEM `.mod` templates.
+- `utils_setup.R`: Creates required subdirectories under `artifacts/` and `output/`.
