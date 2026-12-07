@@ -5,7 +5,7 @@ params:
   scenario_source_file: "config/true_mod_params/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R"
   design_source_file: "config/study_design/01_q1d.R"
   run_nonmem: false
-  nm_version: "default" # PsN -nm_version label (psn.conf); the reference values were produced with NONMEM 7.5.1
+  nm_version: "nm75" # PsN -nm_version label (psn.conf) of NONMEM 7.5.1, which produced the reference values
 ---
 
 ::: {.callout-note appearance="simple"}
@@ -21,7 +21,7 @@ Klose, Marian. 2025. “Reproducing NONMEM’s MAP Estimation in R.” March 31,
 #   scenario_source_file = "config/true_mod_params/01_00000___cov2_-2__corr_-0p5__eff_0p7__iiv_80__ruv_20.R",
 #   design_source_file = "config/study_design/01_q1d.R",
 #   run_nonmem = FALSE,
-#   nm_version = "default"
+#   nm_version = "nm75"
 # )
 ```
 
@@ -176,10 +176,11 @@ kable(FFEM$conditional_cov, digits = 6, caption = "FFEM variance-covariance matr
 
 ## NONMEM model code
 
-These are the NONMEM models of the simulation study, generated from the same templates and with
-the same token values as in the pipeline (Supplementary Material, sections 1.1 and 1.2). They show
-that the R code below uses exactly NONMEM's numbers. As in the Supplementary Material, the models
-for the 0-TDM dataset are shown. The 1-TDM models differ only in the data and table file names.
+These are the NONMEM models of the simulation study, generated from the templates in
+`config/NONMEM_templates/` with the same token values as in the pipeline (reference scenario
+parameters in Supplementary Material, Table S1). They show that the R code below uses exactly
+NONMEM's numbers. The models for the 0-TDM dataset are shown below; the 1-TDM models differ only
+in the data and table file names.
 
 ```{r}
 # Template tokens (same definitions as in src/01_scenario.R)
@@ -1074,8 +1075,8 @@ $$
 
 **Non-influential ETAs.** An ETA is non-influential if no observation depends on it. In FREM,
 these are $\eta_{CL}$ and $\eta_V$ without TDM, and $\eta_{mCOV}$ when mCOV is missing. Its column
-of $A$ is zero, so in the Laplace approximation it integrates out exactly. NONMEM's default
-(`NONINFETA=0`) handles such ETAs differently:
+of $A$ is zero, so in the Laplace approximation it integrates out exactly. The default of NONMEM
+7.5.1 (`NONINFETA=0`) handles such ETAs differently (NONMEM 7.6.0 does not, see the note below):
 
 - NONMEM's OFV equals the value obtained when, in the whitened space $\eta = L z$, the components
   $z_k$ of the non-influential ETAs are dropped from the log-determinant, i.e. when $L$ is used
@@ -1095,13 +1096,39 @@ NONMEM 7.5.1:
 - NONMEM also reports the textbook value when the covariate ETAs are placed first in `$OMEGA`.
   This was checked for cases 1 and 3a with reordered models, which are not part of @sec-rerun.
 
+::: {.callout-note}
+## NONMEM 7.6.0: the OFV does not depend on the ETA order
+
+The order dependence is specific to NONMEM 7.5.1. NONMEM 7.6.0 reports the textbook value, also
+with the default `NONINFETA=0`. OFV of case 1, FREM:
+
+| Model | NONMEM 7.5.1 | NONMEM 7.6.0 |
+|-------|-------------:|-------------:|
+| ETA order CL, V, aCOV, mCOV (study template) | 5.380766922 | 5.583291186 |
+| ETA order aCOV, mCOV, CL, V | 5.583291186 | 5.583291186 |
+| ETA order CL, V, aCOV, mCOV, `NONINFETA=1` | 5.583291186 | 5.583291186 |
+
+- The table output is identical in both versions. In the `.phi` file, both versions report the
+  non-influential ETAs as 0 when `NONINFETA=0`.
+- The NONMEM guides of both versions state that the individual objective function changes very
+  little, if at all, between `NONINFETA=0` and `NONINFETA=1`, because NONMEM applies a corrective
+  algorithm. NONMEM 7.6.0 behaves as described. NONMEM 7.5.1 does not when non-influential ETAs
+  precede influential ones in `$OMEGA`. The NONMEM 7.6.0 guide does not list this change among
+  the changes from 7.5.1 (section I.1).
+- Only case 1 was compared between the two versions.
+- The reference values below and the R function `focei_ofv(noninfeta = 0)` reproduce NONMEM 7.5.1,
+  which the simulation study used. For case 1, NONMEM 7.6.0 equals the R textbook value
+  (`noninfeta = 1`).
+:::
+
 The reference values are the `OBJ` values of the one-patient runs of @sec-rerun (NONMEM 7.5.1,
 default `NONINFETA=0`, as in the study's models). The simulation-study runs did not keep them.
 
 ```{r}
 # NONMEM's OFV for one patient: FOCE-I (Laplace approximation with the expected Hessian) at the EBE
-#   noninfeta = 0: NONMEM default, the whitened components of non-influential ETAs are dropped
-#   noninfeta = 1: textbook FOCE-I, non-influential ETAs are integrated out
+#   noninfeta = 0: NONMEM 7.5.1 default (NONINFETA=0), the whitened components of non-influential ETAs are dropped
+#   noninfeta = 1: textbook FOCE-I, non-influential ETAs are integrated out (NONMEM with NONINFETA=1;
+#                  NONMEM 7.6.0 also with NONINFETA=0, checked for case 1)
 focei_ofv <- function(fit, noninfeta = 0) {
     d <- obs_derivatives(unname(fit$eta), fit$spec, fit$pat)
     A <- crossprod(d$G / sqrt(d$v)) + 0.5 * crossprod(d$dV / d$v)
@@ -1153,7 +1180,7 @@ cmp_ofv |>
         NONMEM = nonmem, `R (NONINFETA=0)` = r, `R - NONMEM` = abs_diff, pass,
         `R textbook (NONINFETA=1)` = textbook, `EBE objective` = ebe_objective
     ) |>
-    kable(caption = "OFV per patient: NONMEM vs R", align = "llrrrcrr")
+    kable(caption = "OFV per patient: NONMEM 7.5.1 vs R", align = "llrrrcrr")
 
 ofv_shift <- with(cmp_ofv, setNames(textbook - r, paste(case, model)))
 # variance of eta_aCOV given eta_CL and eta_V
@@ -1162,7 +1189,7 @@ omega_acov_given_pk <- drop(frem_matrix[3, 3] - frem_matrix[3, 1:2] %*% solve(fr
 
 - **EBE objective vs OFV:** the EBE objective is the quantity that the EBE search minimises. The
   OFV adds the two log-determinants. For FFEM without TDM, there are no observations and both are 0.
-- **Textbook vs NONMEM default:** the two differ only for FREM without TDM. NONMEM's value is
+- **Textbook vs NONMEM 7.5.1 default:** the two differ only for FREM without TDM. NONMEM's value is
   lower by `r sprintf("%.4f", ofv_shift["miss_0 FREM"])` (case 1) and
   `r sprintf("%.4f", ofv_shift["both_0 FREM"])` (case 3a).
   In case 1 this equals
@@ -1177,9 +1204,11 @@ omega_acov_given_pk <- drop(frem_matrix[3, 3] - frem_matrix[3, 1:2] %*% solve(fr
 
 With `run_nonmem: true`, this section rebuilds the 8 one-patient NONMEM runs, plus 2
 `NONINFETA=1` variants (see below), e.g.
-`quarto render src/06_reproduce_EBE_in_R.qmd -P run_nonmem:true -P nm_version:nm75`.
+`quarto render src/06_reproduce_EBE_in_R.qmd -P run_nonmem:true`.
 `nm_version` is the PsN label of the NONMEM installation (`-nm_version`, defined in `psn.conf`).
-The reference values were produced with NONMEM 7.5.1.
+The default, `nm75`, is NONMEM 7.5.1, which produced the reference values. Adapt it to the label
+in your `psn.conf`. With NONMEM 7.6.0, the OFV of the FREM runs without TDM differs from the
+7.5.1 reference values (see the NONMEM 7.6.0 note in @sec-ofv).
 
 - FREM and FFEM, each for 0 and 1 TDM, with mCOV missing and with both covariates observed.
 - The models are built from the templates in `config/NONMEM_templates/` with the same token values
@@ -1352,8 +1381,9 @@ imap_dfr(all_fits, function(fits, case_key) {
   10 significant digits (@sec-rerun), the agreement is within 2·10⁻⁷.
 - **NONMEM's OFV can be reproduced as well** (@sec-ofv). The OFV is the FOCE-I (Laplace)
   approximation of the marginal likelihood at the EBE, including the `INTER` term. For FREM
-  without TDM, NONMEM's default handling of non-influential ETAs (`NONINFETA=0`) makes the OFV
-  depend on the ETA order. This has to be mimicked to match. The EBEs are not affected.
+  without TDM, the default handling of non-influential ETAs (`NONINFETA=0`) in NONMEM 7.5.1 makes
+  the OFV depend on the ETA order. This has to be mimicked to match. NONMEM 7.6.0 reports the
+  order-independent textbook value. The EBEs are not affected.
 - **The R objective mirrors NONMEM's model code.** For FREM, three things are needed: the
   covariate records as additional normal observations with near-zero variance, missing covariate
   records left out of the likelihood, and the 4×4 joint $\Omega$ as the prior. `INTER` has to be
@@ -1372,4 +1402,5 @@ imap_dfr(all_fits, function(fits, case_key) {
   `-nm_output=phi`). The OFV reference values therefore come from the one-patient runs.
 - The R version of NONMEM's default handling of non-influential ETAs (`NONINFETA=0`) is an
   empirical reconstruction for NONMEM 7.5.1. It was verified for the ETA orders used here (PK ETAs
-  first, and covariate ETAs first), not for every possible model.
+  first, and covariate ETAs first), not for every possible model. NONMEM 7.6.0 does not show the
+  order dependence (compared for case 1 only).
