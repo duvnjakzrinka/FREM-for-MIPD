@@ -1,5 +1,5 @@
 library(ggplot2)
-library(tidytable)
+library(purrr)
 
 # Create a simple multi-dose concentration curve
 time <- seq(0, 48, by = 0.5)
