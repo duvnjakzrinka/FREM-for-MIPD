@@ -37,6 +37,5 @@
 **/*.quarto_ipynb
 
 # Latex folder
-LaTeX_reports/build/
-LaTeX_reports/images/
+/LaTeX_reports/
 *.docx

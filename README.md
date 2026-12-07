@@ -130,7 +130,6 @@ Scenarios that already have all requested per-scenario summary CSVs in `output/t
 - `src/`: Pipeline scripts, Quarto reports, and utility functions.
 - `artifacts/`: Generated datasets (`data/`), variance-covariance bundles (`varcov/`), and NONMEM models/tables (`NONMEM/`). Ignored by Git except for the reference scenario files listed above.
 - `output/`: Per-scenario and merged summary tables (`tables/`), figures (`figures/`), rendered Quarto reports (`src/`), and error logs (`logs/`). Ignored by Git except for `output/tables/summary_scenario_results.csv`.
-- `LaTeX_reports/`: Mathematical derivations of EBEs and FREM in LaTeX.
 
 ### Scripts in `src/`
 
